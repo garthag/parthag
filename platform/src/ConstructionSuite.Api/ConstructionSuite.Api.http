@@ -1,0 +1,117 @@
+# Try the Project module from Visual Studio, VS Code (REST Client) or Rider.
+# Start the API first:  dotnet run --project src/ConstructionSuite.Api
+@api = http://localhost:5094/api
+
+### The catalogue: templates (SP3D, E3D, BUILDING, INFRA), node types, disciplines
+GET {{api}}/hierarchy-templates
+###
+GET {{api}}/disciplines
+
+### 1. Industrial plant, SP3D style, with a starting tree
+# @name plant
+POST {{api}}/projects
+Content-Type: application/json
+
+{
+  "code": "RFY-2026",
+  "name": "Panipat Refinery Expansion",
+  "type": "IndustrialPlant",
+  "clientName": "IOCL",
+  "contractorName": "L&T Energy",
+  "location": { "city": "Panipat", "state": "Haryana", "country": "India", "latitude": 29.39, "longitude": 76.97 },
+  "coordinates": { "originEasting": 1000, "originNorthing": 2000, "originElevation": 100, "trueNorthRotationDeg": 12.5 },
+  "measurement": { "system": "Metric", "currency": "INR" },
+  "plotArea": 250000,
+  "plannedStart": "2027-01-01",
+  "plannedFinish": "2029-06-30",
+  "hierarchy": [
+    { "nodeTypeCode": "AREA", "code": "A100", "name": "Process Area", "children": [
+      { "nodeTypeCode": "UNIT", "code": "U110", "name": "Crude Distillation Unit", "children": [
+        { "nodeTypeCode": "DISCIPLINE", "code": "CIV", "name": "Civil", "disciplineCode": "CIV", "children": [
+          { "nodeTypeCode": "FOUNDATION", "code": "F-101", "name": "Column C-101 foundation" } ] },
+        { "nodeTypeCode": "DISCIPLINE", "code": "STR", "name": "Structural", "disciplineCode": "STR", "children": [
+          { "nodeTypeCode": "STRUCTURE", "code": "PR-01", "name": "Main pipe rack" } ] },
+        { "nodeTypeCode": "DISCIPLINE", "code": "EQP", "name": "Equipment", "disciplineCode": "EQP", "children": [
+          { "nodeTypeCode": "EQUIPMENT", "code": "C-101", "name": "Crude column",
+            "attributes": { "tag": "C-101", "designPressure": "3.5 barg" } } ] },
+        { "nodeTypeCode": "BUILDING", "code": "SUB-1", "name": "Substation" }
+      ] }
+    ] }
+  ]
+}
+
+### Tree
+GET {{api}}/projects/{{plant.response.body.id}}/tree
+
+### Everything in the Equipment discipline
+GET {{api}}/projects/{{plant.response.body.id}}/nodes?discipline=EQP
+
+### 2. Residential tower: Building template + floor generator
+# @name tower
+POST {{api}}/projects
+Content-Type: application/json
+
+{
+  "code": "TWR-A",
+  "name": "Green Heights Tower A",
+  "type": "Building",
+  "location": { "city": "Pune", "state": "Maharashtra", "country": "India" },
+  "plotArea": 8000,
+  "builtUpArea": 42000,
+  "hierarchy": [ { "nodeTypeCode": "BUILDING", "code": "T1", "name": "Tower 1" } ]
+}
+
+### Find the building node
+# @name t1
+GET {{api}}/projects/{{tower.response.body.id}}/nodes?type=BUILDING
+
+### B2, B1, GF, L01–L12, TER with elevations, and Civil/Structural/Electrical groups on each floor
+POST {{api}}/projects/{{tower.response.body.id}}/nodes/{{t1.response.body.$[0].id}}/floors
+Content-Type: application/json
+
+{
+  "basements": 2,
+  "aboveGroundFloors": 12,
+  "groundElevation": 0,
+  "basementHeight": 3.6,
+  "groundFloorHeight": 4.5,
+  "typicalFloorHeight": 3.15,
+  "includeTerrace": true,
+  "disciplinesPerFloor": ["CIV", "STR", "ELE", "PLB"]
+}
+
+### What may be added under the building?
+GET {{api}}/projects/{{tower.response.body.id}}/nodes/{{t1.response.body.$[0].id}}/allowed-children
+
+### 3. Offshore platform, E3D style (World › Site › Zone › element)
+POST {{api}}/projects
+Content-Type: application/json
+
+{
+  "code": "OFF-1",
+  "name": "Wellhead Platform WHP-1",
+  "type": "OilAndGas",
+  "hierarchy": [
+    { "nodeTypeCode": "SITE", "code": "SITE-TOPSIDE", "name": "Topside", "children": [
+      { "nodeTypeCode": "ZONE", "code": "ZONE-STR-MD", "name": "Main deck steel", "disciplineCode": "STR" },
+      { "nodeTypeCode": "ZONE", "code": "ZONE-PIP-MD", "name": "Main deck piping", "disciplineCode": "PIP" }
+    ] }
+  ]
+}
+
+### 4. Your own breakdown template
+POST {{api}}/hierarchy-templates
+Content-Type: application/json
+
+{
+  "code": "WAREHOUSE",
+  "name": "Warehouse (Site › Shed › Discipline)",
+  "rootNodeTypeCode": "CAMPUS",
+  "rules": [
+    { "parentTypeCode": "CAMPUS", "childTypeCode": "BUILDING" },
+    { "parentTypeCode": "BUILDING", "childTypeCode": "SECTOR" },
+    { "parentTypeCode": "SECTOR", "childTypeCode": "DISCIPLINE" },
+    { "parentTypeCode": "DISCIPLINE", "childTypeCode": "FOUNDATION" },
+    { "parentTypeCode": "DISCIPLINE", "childTypeCode": "STRUCTURE" }
+  ]
+}

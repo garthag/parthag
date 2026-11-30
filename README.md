@@ -8,6 +8,10 @@ It works fully **offline** on site. You can optionally turn on **Google sign-in 
 |---|---|---|---|---|---|
 | ![](docs/screenshots/home.png) | ![](docs/screenshots/dashboard.png) | ![](docs/screenshots/dpr_general.png) | ![](docs/screenshots/dpr_manpower.png) | ![](docs/screenshots/dpr_work.png) | ![](docs/screenshots/pdf_report.png) |
 
+> **New: Construction Suite platform.** [`platform/`](platform/) holds a C# / .NET 8 + PostgreSQL backend for
+> project management, built module by module. Module 1 covers project setup and an SP3D / E3D / building-style
+> hierarchy. See [platform/README.md](platform/README.md).
+
 ## Features
 
 **Projects**
