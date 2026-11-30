@@ -1,4 +1,5 @@
 using ConstructionSuite.Domain.Hierarchy;
+using ConstructionSuite.Domain.Scheduling;
 using ConstructionSuite.Domain.Structural;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,9 @@ public static class DbSeeder
             RequiredShape = c.RequiredShape, SortOrder = c.SortOrder
         }, ct);
         await AddMissing(db.SteelSections, StructuralCatalogue.Sections(), s => s.Designation, s => s, ct);
+
+        var globalCalendars = await db.Calendars.Where(c => c.ProjectId == null).Select(c => c.Code).ToListAsync(ct);
+        db.Calendars.AddRange(CalendarCatalogue.Calendars().Where(c => !globalCalendars.Contains(c.Code)));
 
         var templates = await db.Templates.Include(t => t.Rules).ToDictionaryAsync(t => t.Code, ct);
         foreach (var shipped in ReferenceData.Templates())

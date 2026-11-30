@@ -8,8 +8,8 @@ organise project data. It is built one module at a time:
 |---|--------|--------|
 | 1 | **Project setup & hierarchy (PBS)** | ✅ done |
 | 1a | **Structural steel to SP 6(1)–6(6)**: section library, members, steel take-off | ✅ done |
-| 2 | WBS & activities (P6-style) linked to hierarchy nodes | planned |
-| 3 | Schedule: CPM, calendars, baselines | planned |
+| 2 | **WBS, activities and CPM scheduling (P6-style)**: calendars, links, progress, fragnets, Gantt | ✅ done |
+| 3 | Baselines, schedule comparison, resources and S-curves | planned |
 | 4 | BOQ / quantities & cost (SAP-style cost codes) | planned |
 | 5 | Progress & DPR, fed by the Site DPR mobile app in this repo | planned |
 | 6 | Documents & drawings register | planned |
@@ -27,13 +27,15 @@ platform/
 │   ├── ConstructionSuite.Domain/          entities and rules, no dependencies
 │   │   ├── Projects/                      Project, location, coordinates, units
 │   │   ├── Hierarchy/                     nodes, node types, templates, disciplines, catalogue
-│   │   └── Structural/                    SP 6 references, member roles, steel sections, members
+│   │   ├── Structural/                    SP 6 references, member roles, steel sections, members
+│   │   └── Scheduling/                    calendars, WBS, activities, relationships, CPM scheduler
 │   ├── ConstructionSuite.Infrastructure/  EF Core DbContext, seeding, services
 │   └── ConstructionSuite.Api/             REST endpoints, Swagger, sample requests (.http)
-├── tests/ConstructionSuite.Tests/         59 tests (service + HTTP), SQLite or PostgreSQL
+├── tests/ConstructionSuite.Tests/         86 tests (service + HTTP + CPM), SQLite or PostgreSQL
 ├── database/postgres-schema.sql           generated DDL
 ├── docs/01-project-module.md              data-structure design (read this)
 ├── docs/02-structural-steel-sp6.md        structural steel: SP 6 parts, sections, take-off
+├── docs/03-planning-wbs-cpm.md            WBS, activities and CPM scheduling
 └── docs/preview/project-explorer.html     clickable browser preview with sample data (open the file directly)
 ```
 
@@ -104,6 +106,26 @@ dotnet run --project src/ConstructionSuite.Api -- --export-sql postgres > databa
 | GET / PUT | `/api/projects/{id}/nodes/{nodeId}/member` | Section, grade, length and quantity of a MEMBER node |
 | GET | `/api/projects/{id}/steel-takeoff?under=` | Tonnage by SP 6 part, role, section, grade and structure |
 | POST | `/api/samples/steel-project` | Sample warehouse shed and pipe rack (about 93 t) |
+
+**Planning (P6-style)**: all under `/api/projects/{id}`
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET / POST | `/calendars` | Global 6-DAY / 5-DAY / 7-DAY calendars and project calendars with holidays |
+| GET / PUT | `/schedule-settings` | Data date, default calendar, must-finish-by, critical threshold, activity ID numbering |
+| GET / POST | `/wbs` | WBS tree with rolled-up dates and % / add an element |
+| POST | `/wbs/generate` | WBS from the hierarchy, optionally under phases (ENG / PRC / CON) |
+| PUT / DELETE | `/wbs/{wbsId}` | Rename / delete (with `recursive=true` for a branch with activities) |
+| GET / POST | `/activities?wbs=&critical=` | List / add (ID generated A1000, A1010…; predecessors inline) |
+| PUT / DELETE | `/activities/{id}` | Edit / delete |
+| POST | `/activities/{id}/progress` | Actual start / finish, remaining duration |
+| POST | `/activities/fragnet` | Repeat a chain for every node of a type (e.g. a floor cycle) |
+| GET / POST / DELETE | `/relationships` | FS / SS / FF / SF links with lag; loops refused |
+| POST | `/schedule` | Run CPM (F9) |
+| GET | `/gantt` | WBS bands, activities and links in P6 layout |
+
+`POST /api/samples/steel-project` now also builds an engineering → procurement → fabrication → erection schedule with progress,
+and `POST /api/samples/tower-project` creates a G+12 tower with a floor-cycle schedule.
 
 Errors come back as RFC 7807 problem details: **400** when a rule is broken
 (e.g. *"Template SP3D does not allow FLOOR under PLANT (allowed: AREA)"*),

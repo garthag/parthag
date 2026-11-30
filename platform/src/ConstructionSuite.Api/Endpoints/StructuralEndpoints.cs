@@ -44,6 +44,14 @@ public static class StructuralEndpoints
                 return Results.Created($"/api/projects/{p.Id}", p);
             })
             .WithTags("Samples").AddEndpointFilter<DomainExceptionFilter>()
-            .WithSummary("Create the sample warehouse shed + pipe rack project (SP 6)");
+            .WithSummary("Create the sample warehouse shed + pipe rack project (SP 6) with an E-P-F-C schedule");
+
+        app.MapPost("/api/samples/tower-project", async (string? code, SampleProjects s, CancellationToken ct) =>
+            {
+                var p = await s.CreateTowerProjectAsync(code, ct);
+                return Results.Created($"/api/projects/{p.Id}", p);
+            })
+            .WithTags("Samples").AddEndpointFilter<DomainExceptionFilter>()
+            .WithSummary("Create a sample G+12 tower with a floor-cycle schedule");
     }
 }

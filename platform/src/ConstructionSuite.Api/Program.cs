@@ -53,6 +53,7 @@ app.MapReferenceEndpoints();
 app.MapProjectEndpoints();
 app.MapHierarchyEndpoints();
 app.MapStructuralEndpoints();
+app.MapPlanningEndpoints();
 
 app.Run();
 

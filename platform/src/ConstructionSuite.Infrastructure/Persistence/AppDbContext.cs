@@ -1,6 +1,7 @@
 using System.Text;
 using ConstructionSuite.Domain.Hierarchy;
 using ConstructionSuite.Domain.Projects;
+using ConstructionSuite.Domain.Scheduling;
 using ConstructionSuite.Domain.Structural;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -19,6 +20,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<MemberCategory> MemberCategories => Set<MemberCategory>();
     public DbSet<SteelSection> SteelSections => Set<SteelSection>();
     public DbSet<StructuralMember> Members => Set<StructuralMember>();
+    public DbSet<WorkCalendar> Calendars => Set<WorkCalendar>();
+    public DbSet<CalendarHoliday> Holidays => Set<CalendarHoliday>();
+    public DbSet<WbsNode> Wbs => Set<WbsNode>();
+    public DbSet<Activity> Activities => Set<Activity>();
+    public DbSet<ActivityRelationship> Relationships => Set<ActivityRelationship>();
+    public DbSet<ScheduleSettings> ScheduleSettings => Set<ScheduleSettings>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -194,6 +201,85 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionDesignation).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.SectionDesignation);
             e.HasIndex(x => x.CategoryCode);
+        });
+
+        // Scheduling tables all hang off the project and are removed with it in one cascade,
+        // so links between them are NO ACTION (checked at the end of the statement) rather than RESTRICT.
+        b.Entity<WorkCalendar>(e =>
+        {
+            e.ToTable("work_calendar");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.WorkWeek).HasMaxLength(7).IsFixedLength();
+            e.Property(x => x.HoursPerDay).HasPrecision(5, 2);
+            e.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Holidays).WithOne().HasForeignKey(h => h.CalendarId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CalendarHoliday>(e =>
+        {
+            e.ToTable("calendar_holiday");
+            e.HasKey(x => new { x.CalendarId, x.Date });
+            e.Property(x => x.Name).HasMaxLength(200);
+        });
+
+        b.Entity<WbsNode>(e =>
+        {
+            e.ToTable("wbs_node");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Path).HasMaxLength(1000).IsRequired();
+            e.HasIndex(x => new { x.ProjectId, x.Path }).IsUnique();
+            e.HasIndex(x => new { x.ProjectId, x.ParentId, x.SortOrder });
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<WbsNode>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<HierarchyNode>().WithMany().HasForeignKey(x => x.HierarchyNodeId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<Activity>(e =>
+        {
+            e.ToTable("activity");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Code).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(300).IsRequired();
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Constraint).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.DisciplineCode).HasMaxLength(10);
+            e.Ignore(x => x.Status);
+            e.Ignore(x => x.PercentComplete);
+            e.Ignore(x => x.IsMilestone);
+            e.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
+            e.HasIndex(x => x.WbsNodeId);
+            e.HasIndex(x => x.HierarchyNodeId);
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<WbsNode>().WithMany().HasForeignKey(x => x.WbsNodeId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<WorkCalendar>().WithMany().HasForeignKey(x => x.CalendarId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<HierarchyNode>().WithMany().HasForeignKey(x => x.HierarchyNodeId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Discipline>().WithMany().HasForeignKey(x => x.DisciplineCode).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ActivityRelationship>(e =>
+        {
+            e.ToTable("activity_relationship");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(2);
+            e.HasIndex(x => new { x.PredecessorId, x.SuccessorId }).IsUnique();
+            e.HasIndex(x => x.SuccessorId);
+            e.HasIndex(x => x.ProjectId);
+            e.HasOne<Activity>().WithMany().HasForeignKey(x => x.PredecessorId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Activity>().WithMany().HasForeignKey(x => x.SuccessorId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<ScheduleSettings>(e =>
+        {
+            e.ToTable("schedule_settings");
+            e.HasKey(x => x.ProjectId);
+            e.Property(x => x.ActivityPrefix).HasMaxLength(10);
+            e.HasOne<Project>().WithOne().HasForeignKey<ScheduleSettings>(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<WorkCalendar>().WithMany().HasForeignKey(x => x.DefaultCalendarId).OnDelete(DeleteBehavior.NoAction);
         });
 
         ApplySnakeCase(b);

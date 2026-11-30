@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<ReferenceService>();
         services.AddScoped<StructuralService>();
         services.AddScoped<SampleProjects>();
+        services.AddScoped<PlanningService>();
         return services;
     }
 

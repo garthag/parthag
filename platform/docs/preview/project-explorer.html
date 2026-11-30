@@ -9,9 +9,10 @@
    COLOUR white, black ink, cobalt #1240e0 strip, pale #eef2ff zones, discipline colours as chips
    TYPE Space Grotesk 600 + Inter
    LAYOUT laptop: tree left (wide), detail + section right; phone: strip, tree, detail stacked */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e8ebf5);--mute:light-dark(#5a6072,#9aa2b8);--line:light-dark(#d6dbe8,#262c40);--zone:light-dark(#eef2ff,#121831);--co:#1240e0;--co2:light-dark(#1240e0,#7d97ff);--err:light-dark(#b3261e,#ff8a80);--ok:light-dark(#0f7b45,#6fdc9f)}
+:root{--crit:light-dark(#d92d20,#ff6b5e);--done:light-dark(#12924f,#4cd08a);--dd:light-dark(#b54708,#f7b955);--warn:light-dark(#b54708,#f7b955);color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e8ebf5);--mute:light-dark(#5a6072,#9aa2b8);--line:light-dark(#d6dbe8,#262c40);--zone:light-dark(#eef2ff,#121831);--co:#1240e0;--co2:light-dark(#1240e0,#7d97ff);--err:light-dark(#b3261e,#ff8a80);--ok:light-dark(#0f7b45,#6fdc9f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
 .pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
@@ -85,6 +86,49 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 td.w{white-space:normal;min-width:14em}
 .ref{font:600 12px Inter,sans-serif;color:var(--co2);border:1px solid var(--co2);border-radius:3px;padding:0 4px;white-space:nowrap}
 .memf{border:1px dashed var(--line);border-radius:6px;padding:10px;display:grid;gap:10px}
+.views{display:flex;gap:4px;background:#ffffff22;border-radius:8px;padding:3px}
+.views button{font:600 14px Inter,sans-serif;border:0;background:transparent;color:#fff;padding:8px 14px;border-radius:6px;cursor:pointer;min-height:38px}
+.views button[aria-pressed=true]{background:#fff;color:var(--co)}
+.hdr-r{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.kpis div{padding:10px 14px;border-right:1px solid var(--line);margin-right:-1px}
+.kpis b{display:block;font:600 20px "Space Grotesk",sans-serif;white-space:nowrap}
+.kpis span{color:var(--mute);font-size:13px}
+.kpis .bad b{color:var(--crit)}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-bottom:10px}
+.tools label{min-width:0}
+.tools .chk{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px;min-height:40px}
+.tools .chk input{width:auto;min-height:0}
+.dirty{color:var(--warn);font-weight:600;font-size:14px}
+.sgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 330px;align-items:start}
+.gwrap{overflow:auto;max-height:640px;border:1px solid var(--line);border-radius:8px}
+table.g{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
+table.g th,table.g td{padding:0 8px;height:28px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--bg)}
+table.g thead th{position:sticky;top:0;z-index:3;background:var(--zone);height:34px;font-size:12px}
+table.g .c1{position:sticky;left:0;z-index:2;width:72px;min-width:72px}
+table.g .c2{position:sticky;left:72px;z-index:2;width:270px;min-width:270px;max-width:270px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
+table.g thead .c1,table.g thead .c2{z-index:4}
+table.g tr.w td{background:var(--zone);font-weight:600}
+table.g tr.a{cursor:pointer}
+table.g tr.a:hover td{background:color-mix(in srgb,var(--co2) 7%,var(--bg))}
+table.g tr.sel td{background:color-mix(in srgb,var(--co2) 15%,var(--bg))}
+table.g td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.g td.crit{color:var(--crit);font-weight:600}
+td.tl,th.tl{position:relative;padding:0!important}
+.tlh{position:relative;height:34px}
+.tlh span{position:absolute;top:9px;font-size:12px;color:var(--mute);padding-left:4px;border-left:1px solid var(--line);height:25px}
+.gb{position:absolute;top:8px;height:12px;border-radius:2px;background:var(--co2)}
+.gb.c{background:var(--crit)}
+.gb .act{position:absolute;left:0;top:0;bottom:0;background:var(--done);border-radius:2px 0 0 2px}
+.gb.w{background:var(--ink);height:6px;top:11px;border-radius:0}
+.flt{position:absolute;top:13px;height:2px;background:var(--mute);opacity:.5}
+.ms{position:absolute;top:8px;width:11px;height:11px;transform:translateX(-5px) rotate(45deg);background:var(--ink)}
+.ms.c{background:var(--crit)}.ms.d{background:var(--done)}
+.ddl{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--dd);z-index:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.links{font-size:13px;margin:0;padding-left:18px}
+@media(max-width:1500px){.sgrid{grid-template-columns:minmax(0,1fr)}#viewSched .sgrid>.panel{max-width:760px}}
 details.panel summary{padding:12px 14px;cursor:pointer;font:600 17px "Space Grotesk",sans-serif;background:var(--zone);border-radius:8px}
 details[open].panel summary{border-bottom:1px solid var(--line);border-radius:8px 8px 0 0}
 @media(max-width:700px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -92,11 +136,12 @@ details[open].panel summary{border-bottom:1px solid var(--line);border-radius:8p
 </style>
 
 <header class="strip pad"><div class="in">
-  <div><h1>Project Hierarchy Explorer</h1><p>Module 1 preview · project setup and breakdown structure</p></div>
-  <div class="tabs" id="tabs" role="group" aria-label="Projects"></div>
+  <div><h1>Construction Suite</h1><p id="sub">Module 1 · project setup, hierarchy and SP 6 structural steel</p></div>
+  <div class="hdr-r"><div class="views" role="group" aria-label="View"><button type="button" id="vH" aria-pressed="true">Hierarchy</button><button type="button" id="vS" aria-pressed="false">Schedule</button></div>
+  <div class="tabs" id="tabs" role="group" aria-label="Projects"></div><div class="tabs" id="stabs" role="group" aria-label="Scheduled projects" hidden></div></div>
 </div></header>
 
-<main class="pad">
+<main class="pad" id="viewHier">
   <h2 class="pname" id="pname"></h2>
   <div class="facts" id="facts"></div>
   <div class="grid">
@@ -159,6 +204,30 @@ details[open].panel summary{border-bottom:1px solid var(--line);border-radius:8p
     </div>
   </details>
   <p class="note">Sample data. This preview runs the same rules as the .NET API in your browser; changes are not saved.</p>
+</main>
+
+<main class="pad" id="viewSched" hidden>
+  <h2 class="pname" id="sName"></h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="tools">
+    <button class="b" type="button" id="f9">Schedule (F9)</button>
+    <label>Data date<input type="date" id="dd"></label>
+    <label>Must finish by<input type="date" id="mfb"></label>
+    <label>Timescale<select id="zoom"><option value="w">Weeks</option><option value="m">Months</option></select></label>
+    <label class="chk"><input type="checkbox" id="critOnly">Critical only</label>
+    <span class="dirty" id="dirty" hidden>Changes not scheduled yet. Press F9.</span>
+  </div>
+  <div class="sgrid">
+    <div style="min-width:0">
+      <div class="gwrap" id="gwrap"><table class="g" id="gt"></table></div>
+      <div class="legend"><span><i style="background:var(--co2)"></i>Activity</span><span><i style="background:var(--crit)"></i>Critical (total float ≤ 0)</span><span><i style="background:var(--done)"></i>Actual</span><span><i style="background:var(--ink);height:5px"></i>WBS summary</span><span><i style="background:var(--mute);height:2px;opacity:.6"></i>Total float</span><span><i style="border-left:2px dashed var(--dd);width:2px;border-radius:0"></i>Data date</span></div>
+    </div>
+    <section class="panel">
+      <div class="ph"><h2 id="aTitle">Activity</h2><small id="aType"></small></div>
+      <div class="body" id="aDetail"></div>
+    </section>
+  </div>
+  <p class="note">Module 2 preview. Sample schedules exported from the .NET API; the browser runs the same CPM engine (it gives identical dates and floats on these samples). Changes are not saved.</p>
 </main>
 
 <script>
@@ -362,5 +431,156 @@ $("newForm").addEventListener("submit",e=>{e.preventDefault();const code=$("np-c
   P.sel=P.root;projects.push(P);cur=P;msg.className="msg k";msg.textContent=`Created ${code} with root ${TPL[P.tpl].root} node. Add children from the Node panel.`;render();scrollTo({top:0,behavior:"smooth"});});
 
 renderLibrary();render();
+
+// CPM engine: a line-by-line port of CpmScheduler.cs (day numbers since 1970-01-01).
+const DN=s=>Math.round(Date.parse(s+"T00:00:00Z")/864e5);
+const DS=n=>new Date(n*864e5).toISOString().slice(0,10);
+function makeCal(week,hols){const H=new Set(hols.map(DN));const isW=d=>week[(d+3)%7]==="1"&&!H.has(d);
+  const c={isW,
+    nextStart(b){for(let i=0;i<3660;i++,b++)if(isW(b))return b;throw Error("no work days")},
+    prevStart(b){for(let i=0;i<3660;i++,b--)if(isW(b))return b;throw Error("no work days")},
+    prevEnd(b){return c.prevStart(b-1)+1},
+    nextEnd(b){return isW(b-1)?b:c.nextStart(b)+1},
+    shift(b,n){if(!n)return b;if(n>0){let d=c.nextStart(b);for(let k=1;k<n;k++)d=c.nextStart(d+1);return d+1}
+      let s=c.prevStart(b-1);for(let k=1;k<-n;k++)s=c.prevStart(s-1);return s},
+    between(a,b){if(b<a)return -c.between(b,a);let n=0;for(let d=a;d<b;d++)if(isW(d))n++;return n}};
+  return c}
+function schedule(P){
+  const cals={};for(const k in P.cals)cals[k]=makeCal(P.cals[k][0],P.cals[k][1]);
+  const dd=DN(P.dataDate),N={};
+  for(const a of P.acts){const [code,name,wbs,type,cal,od,rd,as,af,con,cd]=a;
+    N[code]={code,type,cal:cals[cal],od,rd,as:as&&DN(as),af:af&&DN(af),con,cd:cd&&DN(cd),preds:[],succs:[],ms:type!=="TaskDependent",
+      status:af?"Completed":as?"InProgress":"NotStarted"}}
+  for(const [p,s,t,lag] of P.links){if(N[p]&&N[s]){N[p].succs.push([N[s],t,lag]);N[s].preds.push([N[p],t,lag])}}
+  // Kahn, roots in code order (same as the server)
+  const indeg=new Map(Object.values(N).map(n=>[n,n.preds.length]));
+  const q=Object.values(N).filter(n=>!n.preds.length).sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0),order=[];
+  while(q.length){const n=q.shift();order.push(n);for(const [s] of n.succs){indeg.set(s,indeg.get(s)-1);if(!indeg.get(s))q.push(s)}}
+  if(order.length!==Object.keys(N).length){const loop=Object.values(N).filter(n=>indeg.get(n)>0).map(n=>n.code).sort().slice(0,10);throw Error("The logic has a loop: "+loop.join(", "))}
+  const mx=(a,b)=>b==null?a:a==null?b:Math.max(a,b),mn=(a,b)=>b==null?a:a==null?b:Math.min(a,b);
+  for(const n of order){const c=n.cal;
+    if(n.status==="Completed"){n.ES=n.as;n.EF=n.af+1;n.dur=0;continue}
+    let es=dd,ef=null;
+    for(const [p,t,lag] of n.preds){const pc=p.cal;
+      if(t==="FS")es=mx(es,pc.shift(p.EF,lag));else if(t==="SS")es=mx(es,pc.shift(p.ES,lag));
+      else if(t==="FF")ef=mx(ef,pc.shift(p.EF,lag));else ef=mx(ef,pc.shift(p.ES,lag))}
+    if(n.con==="StartOnOrAfter")es=mx(es,n.cd);else if(n.con==="FinishOnOrAfter")ef=mx(ef,n.cd+1);else if(n.con==="MandatoryStart")es=n.cd;
+    if(n.status==="InProgress"){n.ES=n.as;n.dur=n.rd;n.EF=n.dur===0?Math.max(dd,n.ES+1):c.shift(c.nextStart(es),n.dur);continue}
+    n.dur=n.ms?0:n.rd;
+    if(n.type==="StartMilestone")n.ES=n.EF=c.nextStart(mx(es,ef));
+    else if(n.type==="FinishMilestone")n.ES=n.EF=c.nextEnd(mx(es,ef));
+    else{n.ES=c.nextStart(es);n.EF=c.shift(n.ES,n.dur);if(ef!=null&&ef>n.EF){n.EF=c.nextEnd(ef);n.ES=c.shift(n.EF,-n.dur)}}
+    if(n.con==="MandatoryFinish"){n.EF=n.cd+1;n.ES=n.ms?n.EF:c.shift(n.EF,-n.dur)}}
+  const start=Math.min(...order.map(n=>n.ES)),fin=Math.max(...order.map(n=>n.EF));
+  const lateB=P.mustFinishBy?DN(P.mustFinishBy)+1:fin;
+  for(let i=order.length-1;i>=0;i--){const n=order[i],c=n.cal;
+    if(n.status==="Completed"){n.LS=n.ES;n.LF=n.EF;continue}
+    let lf=lateB,ls=null;
+    for(const [s,t,lag] of n.succs){
+      if(t==="FS")lf=Math.min(lf,c.shift(s.LS,-lag));else if(t==="SS")ls=mn(ls,c.shift(s.LS,-lag));
+      else if(t==="FF")lf=Math.min(lf,c.shift(s.LF,-lag));else ls=mn(ls,c.shift(s.LF,-lag))}
+    if(n.con==="FinishOnOrBefore")lf=Math.min(lf,n.cd+1);else if(n.con==="StartOnOrBefore")ls=mn(ls,n.cd);
+    if(n.status==="InProgress"){n.LF=c.prevEnd(lf);n.LS=n.dur===0?n.LF:c.shift(n.LF,-n.dur);continue}
+    if(n.type==="StartMilestone")n.LS=n.LF=c.prevStart(Math.min(lf,ls??lf));
+    else if(n.type==="FinishMilestone")n.LS=n.LF=c.prevEnd(Math.min(lf,ls??lf));
+    else{n.LF=c.prevEnd(lf);n.LS=c.shift(n.LF,-n.dur);if(ls!=null&&ls<n.LS){n.LS=c.prevStart(ls);n.LF=c.shift(n.LS,n.dur)}}
+    if(n.con==="MandatoryStart"){n.LS=n.cd;n.LF=n.ms?n.LS:c.shift(n.LS,n.dur)}
+    else if(n.con==="MandatoryFinish"){n.LF=n.cd+1;n.LS=n.ms?n.LF:c.shift(n.LF,-n.dur)}}
+  const disp=(n,s,f)=>n.type==="StartMilestone"?[s,s]:n.type==="FinishMilestone"?[f-1,f-1]:[s,f>s?f-1:s];
+  const ffTo=(n,s,t,lag)=>{const c=n.cal;return t==="FS"?c.between(c.shift(n.EF,lag),s.ES):t==="SS"?c.between(c.shift(n.ES,lag),s.ES):t==="FF"?c.between(c.shift(n.EF,lag),s.EF):c.between(c.shift(n.ES,lag),s.EF)};
+  let crit=0;const R={};
+  for(const n of order){const c=n.cal;
+    if(n.status==="Completed"){R[n.code]={es:n.as,ef:n.af,ls:n.as,lf:n.af,tf:null,ff:null,crit:false};continue}
+    const tf=c.between(n.EF,n.LF);const ff=n.succs.length?Math.min(...n.succs.map(([s,t,l])=>ffTo(n,s,t,l))):c.between(n.EF,lateB);
+    const [es,ef]=disp(n,n.ES,n.EF),[ls,lf]=disp(n,n.LS,n.LF);const cr=tf<=0;if(cr)crit++;
+    R[n.code]={es,ef,ls,lf,tf,ff:Math.min(Math.max(ff,0),Math.max(tf,0)),crit:cr}}
+  return{R,start,finish:fin-1,crit,late:P.mustFinishBy&&fin>lateB}
+}
+
+
+const SCH={"SHED-01":{"name":"Warehouse Shed & Pipe Rack, Dahej","dataDate":"2027-04-01","mustFinishBy":null,"wbs":[["SHED-01","Warehouse Shed & Pipe Rack, Dahej",0],["SHED-01.ENG","Engineering",1],["SHED-01.PRC","Procurement",1],["SHED-01.FAB","Fabrication",1],["SHED-01.FAB.WH-1","Warehouse 30 m \u00d7 60 m, 11 portal frames @ 6 m",2],["SHED-01.FAB.PR-01","Pipe rack, 8 bents @ 6 m, 6 m wide",2],["SHED-01.ERC","Erection",1],["SHED-01.ERC.WH-1","Warehouse 30 m \u00d7 60 m, 11 portal frames @ 6 m",2],["SHED-01.ERC.PR-01","Pipe rack, 8 bents @ 6 m, 6 m wide",2]],"cals":{"6-DAY":["1111110",["2026-01-26","2026-08-15","2026-10-02","2027-01-26","2027-08-15","2027-10-02","2028-01-26","2028-08-15","2028-10-02","2029-01-26","2029-08-15","2029-10-02","2030-01-26","2030-08-15","2030-10-02"]]},"acts":[["A1000","Notice to proceed","SHED-01.ENG","StartMilestone","6-DAY",0,0,"2027-03-01","2027-03-01","None",null],["A1010","Design basis, loads and wind data (IS 875)","SHED-01.ENG","TaskDependent","6-DAY",5,0,"2027-03-01","2027-03-06","None",null],["A1020","WH-1 portal frame design (SP 6(6) plastic method)","SHED-01.ENG","TaskDependent","6-DAY",15,6,"2027-03-08",null,"None",null],["A1090","HSFG bolts and anchor bolts","SHED-01.PRC","TaskDependent","6-DAY",10,0,"2027-03-08","2027-03-20","None",null],["A1030","PR-01 pipe rack design","SHED-01.ENG","TaskDependent","6-DAY",10,4,"2027-03-15",null,"None",null],["A1060","Rolled sections (ISMB / ISHB / ISMC / ISA) from mill","SHED-01.PRC","TaskDependent","6-DAY",20,12,"2027-03-22",null,"None",null],["A1050","PR-01 fabrication drawings and BOM","SHED-01.ENG","TaskDependent","6-DAY",8,8,null,null,"None",null],["A1040","WH-1 fabrication drawings and BOM","SHED-01.ENG","TaskDependent","6-DAY",12,12,null,null,"None",null],["A1070","Plates for crane girders (IS 2062 E350)","SHED-01.PRC","TaskDependent","6-DAY",15,15,null,null,"None",null],["A1130","Fabricate pipe rack bents and beams","SHED-01.FAB.PR-01","TaskDependent","6-DAY",15,15,null,null,"None",null],["A1080","Cold-formed purlins, girts and sheeting","SHED-01.PRC","TaskDependent","6-DAY",15,15,null,null,"None",null],["A1100","Fabricate portal columns and rafters","SHED-01.FAB.WH-1","TaskDependent","6-DAY",20,20,null,null,"None",null],["A1110","Fabricate crane girders (plate girders)","SHED-01.FAB.WH-1","TaskDependent","6-DAY",12,12,null,null,"None",null],["A1140","Shot blasting and primer painting","SHED-01.FAB","TaskDependent","6-DAY",25,25,null,null,"None",null],["A1120","Fabricate bracing and gable columns","SHED-01.FAB.WH-1","TaskDependent","6-DAY",8,8,null,null,"None",null],["A1150","Foundations handed over by civil","SHED-01.ERC","StartMilestone","6-DAY",0,0,null,null,"StartOnOrAfter","2027-06-01"],["A1160","Erect portal columns and gable columns","SHED-01.ERC.WH-1","TaskDependent","6-DAY",10,10,null,null,"None",null],["A1210","Erect pipe rack","SHED-01.ERC.PR-01","TaskDependent","6-DAY",12,12,null,null,"None",null],["A1170","Erect rafters and roof bracing","SHED-01.ERC.WH-1","TaskDependent","6-DAY",12,12,null,null,"None",null],["A1190","Purlins, girts and roof / wall sheeting","SHED-01.ERC.WH-1","TaskDependent","6-DAY",18,18,null,null,"None",null],["A1180","Erect crane girders","SHED-01.ERC.WH-1","TaskDependent","6-DAY",6,6,null,null,"None",null],["A1200","Alignment, grouting and bolt tightening","SHED-01.ERC.WH-1","TaskDependent","6-DAY",5,5,null,null,"None",null],["A1220","Final touch-up painting and inspection","SHED-01.ERC","TaskDependent","6-DAY",6,6,null,null,"None",null],["A1230","Structure handed over for equipment and piping","SHED-01.ERC","FinishMilestone","6-DAY",0,0,null,null,"None",null]],"links":[["A1000","A1010","FS",0],["A1010","A1020","FS",0],["A1010","A1090","FS",0],["A1020","A1030","SS",5],["A1020","A1040","FS",0],["A1020","A1060","SS",10],["A1020","A1070","FS",0],["A1030","A1050","FS",0],["A1040","A1080","FS",0],["A1040","A1100","FS",0],["A1050","A1130","FS",0],["A1060","A1100","FS",0],["A1060","A1130","FS",0],["A1070","A1110","FS",0],["A1080","A1190","FS",0],["A1090","A1160","FS",0],["A1100","A1110","SS",5],["A1100","A1120","FF",0],["A1100","A1140","SS",5],["A1100","A1160","FS",3],["A1110","A1180","FS",0],["A1120","A1170","FS",0],["A1130","A1140","FF",3],["A1130","A1210","FS",5],["A1140","A1220","FS",0],["A1150","A1160","FS",0],["A1150","A1210","FS",0],["A1160","A1170","SS",4],["A1170","A1180","FS",0],["A1170","A1190","SS",6],["A1180","A1200","FF",2],["A1190","A1200","FS",-3],["A1200","A1220","FS",0],["A1210","A1220","FS",0],["A1220","A1230","FS",0]],"expect":{"A1000":["2027-03-01","2027-03-01","2027-03-01","2027-03-01",null,null,false],"A1010":["2027-03-01","2027-03-06","2027-03-01","2027-03-06",null,null,false],"A1020":["2027-03-08","2027-04-07","2027-04-14","2027-04-20",11,0,false],"A1090":["2027-03-08","2027-03-20","2027-03-08","2027-03-20",null,null,false],"A1030":["2027-03-15","2027-04-05","2027-05-15","2027-05-19",38,0,false],"A1060":["2027-03-22","2027-04-14","2027-04-21","2027-05-04",17,0,false],"A1050":["2027-04-06","2027-04-14","2027-05-20","2027-05-28",38,0,false],"A1040":["2027-04-08","2027-04-21","2027-04-21","2027-05-04",11,0,false],"A1070":["2027-04-08","2027-04-24","2027-05-26","2027-06-11",41,2,false],"A1130":["2027-04-15","2027-05-01","2027-05-29","2027-06-15",38,18,false],"A1080":["2027-04-22","2027-05-08","2027-05-26","2027-06-11",29,29,false],"A1100":["2027-04-22","2027-05-14","2027-05-05","2027-05-27",11,0,false],"A1110":["2027-04-28","2027-05-11","2027-06-12","2027-06-25",39,33,false],"A1140":["2027-04-28","2027-05-26","2027-06-07","2027-07-05",34,34,false],"A1120":["2027-05-06","2027-05-14","2027-05-27","2027-06-04",18,18,false],"A1150":["2027-06-01","2027-06-01","2027-06-01","2027-06-01",0,0,true],"A1160":["2027-06-01","2027-06-11","2027-06-01","2027-06-11",0,0,true],"A1210":["2027-06-01","2027-06-14","2027-06-22","2027-07-05",18,18,false],"A1170":["2027-06-05","2027-06-18","2027-06-05","2027-06-18",0,0,true],"A1190":["2027-06-12","2027-07-02","2027-06-12","2027-07-02",0,0,true],"A1180":["2027-06-19","2027-06-25","2027-06-26","2027-07-02",6,6,false],"A1200":["2027-06-30","2027-07-05","2027-06-30","2027-07-05",0,0,true],"A1220":["2027-07-06","2027-07-12","2027-07-06","2027-07-12",0,0,true],"A1230":["2027-07-12","2027-07-12","2027-07-12","2027-07-12",0,0,true]}},"TWR-A":{"name":"Green Heights Tower A, Pune","dataDate":"2027-02-01","mustFinishBy":null,"wbs":[["TWR-A","Green Heights Tower A, Pune",0],["TWR-A.T1","Tower 1",1],["TWR-A.T1.B2","Basement 2",2],["TWR-A.T1.B1","Basement 1",2],["TWR-A.T1.GF","Ground Floor",2],["TWR-A.T1.L01","Level 01",2],["TWR-A.T1.L02","Level 02",2],["TWR-A.T1.L03","Level 03",2],["TWR-A.T1.L04","Level 04",2],["TWR-A.T1.L05","Level 05",2],["TWR-A.T1.L06","Level 06",2],["TWR-A.T1.L07","Level 07",2],["TWR-A.T1.L08","Level 08",2],["TWR-A.T1.L09","Level 09",2],["TWR-A.T1.L10","Level 10",2],["TWR-A.T1.L11","Level 11",2],["TWR-A.T1.L12","Level 12",2],["TWR-A.T1.TER","Terrace",2]],"cals":{"6-DAY":["1111110",["2026-01-26","2026-08-15","2026-10-02","2027-01-26","2027-08-15","2027-10-02","2028-01-26","2028-08-15","2028-10-02","2029-01-26","2029-08-15","2029-10-02","2030-01-26","2030-08-15","2030-10-02"]]},"acts":[["A1000","Site mobilisation","TWR-A.T1","TaskDependent","6-DAY",10,10,null,null,"None",null],["A1010","Excavation and shoring for 2 basements","TWR-A.T1","TaskDependent","6-DAY",25,25,null,null,"None",null],["A1020","Raft foundation","TWR-A.T1","TaskDependent","6-DAY",15,15,null,null,"None",null],["A1030","B2 \u2013 Column rebar and shuttering","TWR-A.T1.B2","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1040","B2 \u2013 Column concreting","TWR-A.T1.B2","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1050","B2 \u2013 Slab shuttering","TWR-A.T1.B2","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1060","B2 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.B2","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1070","B2 \u2013 Slab concreting","TWR-A.T1.B2","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1080","B1 \u2013 Column rebar and shuttering","TWR-A.T1.B1","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1090","B1 \u2013 Column concreting","TWR-A.T1.B1","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1100","B1 \u2013 Slab shuttering","TWR-A.T1.B1","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1110","B1 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.B1","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1120","B1 \u2013 Slab concreting","TWR-A.T1.B1","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1130","GF \u2013 Column rebar and shuttering","TWR-A.T1.GF","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1140","GF \u2013 Column concreting","TWR-A.T1.GF","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1150","GF \u2013 Slab shuttering","TWR-A.T1.GF","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1160","GF \u2013 Slab rebar and MEP sleeves","TWR-A.T1.GF","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1170","GF \u2013 Slab concreting","TWR-A.T1.GF","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1180","L01 \u2013 Column rebar and shuttering","TWR-A.T1.L01","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1190","L01 \u2013 Column concreting","TWR-A.T1.L01","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1200","L01 \u2013 Slab shuttering","TWR-A.T1.L01","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1210","L01 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L01","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1220","L01 \u2013 Slab concreting","TWR-A.T1.L01","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1230","L02 \u2013 Column rebar and shuttering","TWR-A.T1.L02","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1240","L02 \u2013 Column concreting","TWR-A.T1.L02","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1250","L02 \u2013 Slab shuttering","TWR-A.T1.L02","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1260","L02 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L02","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1270","L02 \u2013 Slab concreting","TWR-A.T1.L02","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1280","L03 \u2013 Column rebar and shuttering","TWR-A.T1.L03","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1290","L03 \u2013 Column concreting","TWR-A.T1.L03","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1300","L03 \u2013 Slab shuttering","TWR-A.T1.L03","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1310","L03 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L03","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1320","L03 \u2013 Slab concreting","TWR-A.T1.L03","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1330","L04 \u2013 Column rebar and shuttering","TWR-A.T1.L04","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1340","L04 \u2013 Column concreting","TWR-A.T1.L04","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1350","L04 \u2013 Slab shuttering","TWR-A.T1.L04","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1360","L04 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L04","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1370","L04 \u2013 Slab concreting","TWR-A.T1.L04","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1380","L05 \u2013 Column rebar and shuttering","TWR-A.T1.L05","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1390","L05 \u2013 Column concreting","TWR-A.T1.L05","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1400","L05 \u2013 Slab shuttering","TWR-A.T1.L05","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1410","L05 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L05","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1420","L05 \u2013 Slab concreting","TWR-A.T1.L05","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1430","L06 \u2013 Column rebar and shuttering","TWR-A.T1.L06","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1440","L06 \u2013 Column concreting","TWR-A.T1.L06","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1450","L06 \u2013 Slab shuttering","TWR-A.T1.L06","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1460","L06 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L06","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1470","L06 \u2013 Slab concreting","TWR-A.T1.L06","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1480","L07 \u2013 Column rebar and shuttering","TWR-A.T1.L07","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1490","L07 \u2013 Column concreting","TWR-A.T1.L07","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1500","L07 \u2013 Slab shuttering","TWR-A.T1.L07","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1510","L07 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L07","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1520","L07 \u2013 Slab concreting","TWR-A.T1.L07","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1530","L08 \u2013 Column rebar and shuttering","TWR-A.T1.L08","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1540","L08 \u2013 Column concreting","TWR-A.T1.L08","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1550","L08 \u2013 Slab shuttering","TWR-A.T1.L08","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1560","L08 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L08","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1570","L08 \u2013 Slab concreting","TWR-A.T1.L08","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1580","L09 \u2013 Column rebar and shuttering","TWR-A.T1.L09","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1590","L09 \u2013 Column concreting","TWR-A.T1.L09","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1600","L09 \u2013 Slab shuttering","TWR-A.T1.L09","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1610","L09 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L09","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1620","L09 \u2013 Slab concreting","TWR-A.T1.L09","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1630","L10 \u2013 Column rebar and shuttering","TWR-A.T1.L10","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1640","L10 \u2013 Column concreting","TWR-A.T1.L10","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1650","L10 \u2013 Slab shuttering","TWR-A.T1.L10","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1660","L10 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L10","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1670","L10 \u2013 Slab concreting","TWR-A.T1.L10","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1680","L11 \u2013 Column rebar and shuttering","TWR-A.T1.L11","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1690","L11 \u2013 Column concreting","TWR-A.T1.L11","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1700","L11 \u2013 Slab shuttering","TWR-A.T1.L11","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1710","L11 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L11","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1720","L11 \u2013 Slab concreting","TWR-A.T1.L11","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1730","L12 \u2013 Column rebar and shuttering","TWR-A.T1.L12","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1740","L12 \u2013 Column concreting","TWR-A.T1.L12","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1750","L12 \u2013 Slab shuttering","TWR-A.T1.L12","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1760","L12 \u2013 Slab rebar and MEP sleeves","TWR-A.T1.L12","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1770","L12 \u2013 Slab concreting","TWR-A.T1.L12","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1780","TER \u2013 Column rebar and shuttering","TWR-A.T1.TER","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1790","TER \u2013 Column concreting","TWR-A.T1.TER","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1800","TER \u2013 Slab shuttering","TWR-A.T1.TER","TaskDependent","6-DAY",4,4,null,null,"None",null],["A1810","TER \u2013 Slab rebar and MEP sleeves","TWR-A.T1.TER","TaskDependent","6-DAY",3,3,null,null,"None",null],["A1820","TER \u2013 Slab concreting","TWR-A.T1.TER","TaskDependent","6-DAY",1,1,null,null,"None",null],["A1830","Structure complete","TWR-A.T1","FinishMilestone","6-DAY",0,0,null,null,"None",null]],"links":[["A1000","A1010","FS",0],["A1010","A1020","FS",0],["A1020","A1030","FS",0],["A1030","A1040","FS",0],["A1040","A1050","FS",0],["A1050","A1060","SS",2],["A1060","A1070","FS",0],["A1070","A1080","FS",3],["A1080","A1090","FS",0],["A1090","A1100","FS",0],["A1100","A1110","SS",2],["A1110","A1120","FS",0],["A1120","A1130","FS",3],["A1130","A1140","FS",0],["A1140","A1150","FS",0],["A1150","A1160","SS",2],["A1160","A1170","FS",0],["A1170","A1180","FS",3],["A1180","A1190","FS",0],["A1190","A1200","FS",0],["A1200","A1210","SS",2],["A1210","A1220","FS",0],["A1220","A1230","FS",3],["A1230","A1240","FS",0],["A1240","A1250","FS",0],["A1250","A1260","SS",2],["A1260","A1270","FS",0],["A1270","A1280","FS",3],["A1280","A1290","FS",0],["A1290","A1300","FS",0],["A1300","A1310","SS",2],["A1310","A1320","FS",0],["A1320","A1330","FS",3],["A1330","A1340","FS",0],["A1340","A1350","FS",0],["A1350","A1360","SS",2],["A1360","A1370","FS",0],["A1370","A1380","FS",3],["A1380","A1390","FS",0],["A1390","A1400","FS",0],["A1400","A1410","SS",2],["A1410","A1420","FS",0],["A1420","A1430","FS",3],["A1430","A1440","FS",0],["A1440","A1450","FS",0],["A1450","A1460","SS",2],["A1460","A1470","FS",0],["A1470","A1480","FS",3],["A1480","A1490","FS",0],["A1490","A1500","FS",0],["A1500","A1510","SS",2],["A1510","A1520","FS",0],["A1520","A1530","FS",3],["A1530","A1540","FS",0],["A1540","A1550","FS",0],["A1550","A1560","SS",2],["A1560","A1570","FS",0],["A1570","A1580","FS",3],["A1580","A1590","FS",0],["A1590","A1600","FS",0],["A1600","A1610","SS",2],["A1610","A1620","FS",0],["A1620","A1630","FS",3],["A1630","A1640","FS",0],["A1640","A1650","FS",0],["A1650","A1660","SS",2],["A1660","A1670","FS",0],["A1670","A1680","FS",3],["A1680","A1690","FS",0],["A1690","A1700","FS",0],["A1700","A1710","SS",2],["A1710","A1720","FS",0],["A1720","A1730","FS",3],["A1730","A1740","FS",0],["A1740","A1750","FS",0],["A1750","A1760","SS",2],["A1760","A1770","FS",0],["A1770","A1780","FS",3],["A1780","A1790","FS",0],["A1790","A1800","FS",0],["A1800","A1810","SS",2],["A1810","A1820","FS",0],["A1820","A1830","FS",7]],"expect":{"A1000":["2027-02-01","2027-02-11","2027-02-01","2027-02-11",0,0,true],"A1010":["2027-02-12","2027-03-12","2027-02-12","2027-03-12",0,0,true],"A1020":["2027-03-13","2027-03-30","2027-03-13","2027-03-30",0,0,true],"A1030":["2027-03-31","2027-04-02","2027-03-31","2027-04-02",0,0,true],"A1040":["2027-04-03","2027-04-03","2027-04-03","2027-04-03",0,0,true],"A1050":["2027-04-05","2027-04-08","2027-04-05","2027-04-08",0,0,true],"A1060":["2027-04-07","2027-04-09","2027-04-07","2027-04-09",0,0,true],"A1070":["2027-04-10","2027-04-10","2027-04-10","2027-04-10",0,0,true],"A1080":["2027-04-15","2027-04-17","2027-04-15","2027-04-17",0,0,true],"A1090":["2027-04-19","2027-04-19","2027-04-19","2027-04-19",0,0,true],"A1100":["2027-04-20","2027-04-23","2027-04-20","2027-04-23",0,0,true],"A1110":["2027-04-22","2027-04-24","2027-04-22","2027-04-24",0,0,true],"A1120":["2027-04-26","2027-04-26","2027-04-26","2027-04-26",0,0,true],"A1130":["2027-04-30","2027-05-03","2027-04-30","2027-05-03",0,0,true],"A1140":["2027-05-04","2027-05-04","2027-05-04","2027-05-04",0,0,true],"A1150":["2027-05-05","2027-05-08","2027-05-05","2027-05-08",0,0,true],"A1160":["2027-05-07","2027-05-10","2027-05-07","2027-05-10",0,0,true],"A1170":["2027-05-11","2027-05-11","2027-05-11","2027-05-11",0,0,true],"A1180":["2027-05-15","2027-05-18","2027-05-15","2027-05-18",0,0,true],"A1190":["2027-05-19","2027-05-19","2027-05-19","2027-05-19",0,0,true],"A1200":["2027-05-20","2027-05-24","2027-05-20","2027-05-24",0,0,true],"A1210":["2027-05-22","2027-05-25","2027-05-22","2027-05-25",0,0,true],"A1220":["2027-05-26","2027-05-26","2027-05-26","2027-05-26",0,0,true],"A1230":["2027-05-31","2027-06-02","2027-05-31","2027-06-02",0,0,true],"A1240":["2027-06-03","2027-06-03","2027-06-03","2027-06-03",0,0,true],"A1250":["2027-06-04","2027-06-08","2027-06-04","2027-06-08",0,0,true],"A1260":["2027-06-07","2027-06-09","2027-06-07","2027-06-09",0,0,true],"A1270":["2027-06-10","2027-06-10","2027-06-10","2027-06-10",0,0,true],"A1280":["2027-06-15","2027-06-17","2027-06-15","2027-06-17",0,0,true],"A1290":["2027-06-18","2027-06-18","2027-06-18","2027-06-18",0,0,true],"A1300":["2027-06-19","2027-06-23","2027-06-19","2027-06-23",0,0,true],"A1310":["2027-06-22","2027-06-24","2027-06-22","2027-06-24",0,0,true],"A1320":["2027-06-25","2027-06-25","2027-06-25","2027-06-25",0,0,true],"A1330":["2027-06-30","2027-07-02","2027-06-30","2027-07-02",0,0,true],"A1340":["2027-07-03","2027-07-03","2027-07-03","2027-07-03",0,0,true],"A1350":["2027-07-05","2027-07-08","2027-07-05","2027-07-08",0,0,true],"A1360":["2027-07-07","2027-07-09","2027-07-07","2027-07-09",0,0,true],"A1370":["2027-07-10","2027-07-10","2027-07-10","2027-07-10",0,0,true],"A1380":["2027-07-15","2027-07-17","2027-07-15","2027-07-17",0,0,true],"A1390":["2027-07-19","2027-07-19","2027-07-19","2027-07-19",0,0,true],"A1400":["2027-07-20","2027-07-23","2027-07-20","2027-07-23",0,0,true],"A1410":["2027-07-22","2027-07-24","2027-07-22","2027-07-24",0,0,true],"A1420":["2027-07-26","2027-07-26","2027-07-26","2027-07-26",0,0,true],"A1430":["2027-07-30","2027-08-02","2027-07-30","2027-08-02",0,0,true],"A1440":["2027-08-03","2027-08-03","2027-08-03","2027-08-03",0,0,true],"A1450":["2027-08-04","2027-08-07","2027-08-04","2027-08-07",0,0,true],"A1460":["2027-08-06","2027-08-09","2027-08-06","2027-08-09",0,0,true],"A1470":["2027-08-10","2027-08-10","2027-08-10","2027-08-10",0,0,true],"A1480":["2027-08-14","2027-08-17","2027-08-14","2027-08-17",0,0,true],"A1490":["2027-08-18","2027-08-18","2027-08-18","2027-08-18",0,0,true],"A1500":["2027-08-19","2027-08-23","2027-08-19","2027-08-23",0,0,true],"A1510":["2027-08-21","2027-08-24","2027-08-21","2027-08-24",0,0,true],"A1520":["2027-08-25","2027-08-25","2027-08-25","2027-08-25",0,0,true],"A1530":["2027-08-30","2027-09-01","2027-08-30","2027-09-01",0,0,true],"A1540":["2027-09-02","2027-09-02","2027-09-02","2027-09-02",0,0,true],"A1550":["2027-09-03","2027-09-07","2027-09-03","2027-09-07",0,0,true],"A1560":["2027-09-06","2027-09-08","2027-09-06","2027-09-08",0,0,true],"A1570":["2027-09-09","2027-09-09","2027-09-09","2027-09-09",0,0,true],"A1580":["2027-09-14","2027-09-16","2027-09-14","2027-09-16",0,0,true],"A1590":["2027-09-17","2027-09-17","2027-09-17","2027-09-17",0,0,true],"A1600":["2027-09-18","2027-09-22","2027-09-18","2027-09-22",0,0,true],"A1610":["2027-09-21","2027-09-23","2027-09-21","2027-09-23",0,0,true],"A1620":["2027-09-24","2027-09-24","2027-09-24","2027-09-24",0,0,true],"A1630":["2027-09-29","2027-10-01","2027-09-29","2027-10-01",0,0,true],"A1640":["2027-10-04","2027-10-04","2027-10-04","2027-10-04",0,0,true],"A1650":["2027-10-05","2027-10-08","2027-10-05","2027-10-08",0,0,true],"A1660":["2027-10-07","2027-10-09","2027-10-07","2027-10-09",0,0,true],"A1670":["2027-10-11","2027-10-11","2027-10-11","2027-10-11",0,0,true],"A1680":["2027-10-15","2027-10-18","2027-10-15","2027-10-18",0,0,true],"A1690":["2027-10-19","2027-10-19","2027-10-19","2027-10-19",0,0,true],"A1700":["2027-10-20","2027-10-23","2027-10-20","2027-10-23",0,0,true],"A1710":["2027-10-22","2027-10-25","2027-10-22","2027-10-25",0,0,true],"A1720":["2027-10-26","2027-10-26","2027-10-26","2027-10-26",0,0,true],"A1730":["2027-10-30","2027-11-02","2027-10-30","2027-11-02",0,0,true],"A1740":["2027-11-03","2027-11-03","2027-11-03","2027-11-03",0,0,true],"A1750":["2027-11-04","2027-11-08","2027-11-04","2027-11-08",0,0,true],"A1760":["2027-11-06","2027-11-09","2027-11-06","2027-11-09",0,0,true],"A1770":["2027-11-10","2027-11-10","2027-11-10","2027-11-10",0,0,true],"A1780":["2027-11-15","2027-11-17","2027-11-15","2027-11-17",0,0,true],"A1790":["2027-11-18","2027-11-18","2027-11-18","2027-11-18",0,0,true],"A1800":["2027-11-19","2027-11-23","2027-11-19","2027-11-23",0,0,true],"A1810":["2027-11-22","2027-11-24","2027-11-22","2027-11-24",0,0,true],"A1820":["2027-11-25","2027-11-25","2027-11-25","2027-11-25",0,0,true],"A1830":["2027-12-03","2027-12-03","2027-12-03","2027-12-03",0,0,true]}}};
+const fmt=n=>{if(n==null)return"";const d=new Date(n*864e5);return String(d.getUTCDate()).padStart(2,"0")+"-"+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]+"-"+String(d.getUTCFullYear()).slice(2)};
+const A=k=>SCH[k].acts,byCode=(k,c)=>A(k).find(a=>a[0]===c);
+let sCur="SHED-01",sSel=null,sRes={},sDirty={};
+for(const k in SCH)sRes[k]=schedule(SCH[k]);
+sSel=(A(sCur).find(a=>a[7]&&!a[8])||[])[0]||null;
+function pct(a){const [,, ,type,,od,rd,as,af]=a;return af?100:as&&od?Math.round(1000*Math.max(0,od-rd)/od)/10:0}
+function renderSched(){
+  const P=SCH[sCur],R=sRes[sCur];$("sName").textContent=P.name;
+  $("stabs").innerHTML=Object.keys(SCH).map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===sCur}">${k}</button>`).join("");
+  $("dd").value=P.dataDate;$("mfb").value=P.mustFinishBy||"";$("dirty").hidden=!sDirty[sCur];
+  const acts=A(sCur),tot=acts.reduce((s,a)=>s+a[5],0),done=acts.reduce((s,a)=>s+pct(a)*a[5],0);
+  const late=R.late;
+  $("kpis").innerHTML=[[fmt(DN(P.dataDate)),"Data date"],[fmt(R.start),"Start"],[fmt(R.finish),"Forecast finish",late],[P.mustFinishBy?fmt(DN(P.mustFinishBy)):"—","Must finish by"],[acts.length,"Activities"],[R.crit,"Critical"],[(tot?Math.round(10*done/tot)/10:0)+"%","Complete (duration-weighted)"]]
+    .map(([v,l,b])=>`<div class="${b?"bad":""}"><b>${v}</b><span>${l}</span></div>`).join("");
+  // timeline
+  const t0=R.start-3,t1=R.finish+10,ppd=$("zoom").value==="w"?(t1-t0>200?5:8):2.2,W=Math.ceil((t1-t0)*ppd);
+  const X=d=>(d-t0)*ppd;let head="";
+  let lastX=-1e9;for(let d=t0;d<=t1;d++){const dt=new Date(d*864e5);if((dt.getUTCDate()===1||(d===t0&&dt.getUTCDate()<=20))&&X(d)-lastX>70){lastX=X(d);head+=`<span style="left:${X(d)}px">${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getUTCMonth()]} ${dt.getUTCFullYear()}</span>`}}
+  const ddx=X(DN(P.dataDate)),crit=$("critOnly").checked;
+  // rows: WBS order, activities by early start
+  const rows=[];
+  for(const [path,name,depth] of P.wbs){const list=acts.filter(a=>a[2]===path&&(!crit||R.R[a[0]].crit)).sort((a,b)=>R.R[a[0]].es-R.R[b[0]].es||(a[0]<b[0]?-1:1));
+    const all=acts.filter(a=>a[2]===path||a[2].startsWith(path+"."));if(!all.length)continue;
+    const es=Math.min(...all.map(a=>R.R[a[0]].es)),ef=Math.max(...all.map(a=>R.R[a[0]].ef));
+    if(crit&&!all.some(a=>R.R[a[0]].crit))continue;
+    rows.push(`<tr class="w"><td class="c1"></td><td class="c2" style="padding-left:${8+depth*14}px" title="${esc(path)}">${esc(name)}</td><td></td><td></td><td>${fmt(es)}</td><td>${fmt(ef)}</td><td></td><td class="tl" style="width:${W}px"><div class="ddl" style="left:${ddx}px"></div><div class="gb w" style="left:${X(es)}px;width:${Math.max(2,X(ef+1)-X(es))}px"></div></td></tr>`);
+    for(const a of list){const r=R.R[a[0]],ms=a[3]!=="TaskDependent",st=a[8]?"d":a[7]?"p":"";
+      let g=`<div class="ddl" style="left:${ddx}px"></div>`;
+      if(r.tf>0&&!ms)g+=`<div class="flt" style="left:${X(r.ef+1)}px;width:${X(r.lf+1)-X(r.ef+1)}px"></div>`;
+      if(ms)g+=`<div class="ms ${a[8]?"d":r.crit?"c":""}" style="left:${X(r.es)+(a[3]==="FinishMilestone"?ppd:0)}px" title="${fmt(r.es)}"></div>`;
+      else{const w=Math.max(3,X(r.ef+1)-X(r.es));const actW=a[8]?w:a[7]?Math.max(0,Math.min(w,ddx-X(r.es))):0;
+        g+=`<div class="gb ${r.crit?"c":""}" style="left:${X(r.es)}px;width:${w}px"><div class="act" style="width:${actW}px"></div></div>`}
+      rows.push(`<tr class="a${a[0]===sSel?" sel":""}" data-c="${esc(a[0])}"><td class="c1">${esc(a[0])}</td><td class="c2" style="padding-left:${22+depth*14}px" title="${esc(a[1])}">${esc(a[1])}</td><td class="n">${ms?0:a[5]}</td><td class="n">${ms?0:a[6]}</td><td>${fmt(r.es)}${a[7]?" A":""}</td><td>${fmt(r.ef)}${a[8]?" A":""}</td><td class="n${r.crit?" crit":""}">${r.tf??""}</td><td class="tl">${g}</td></tr>`)}}
+  $("gt").innerHTML=`<thead><tr><th class="c1">Activity ID</th><th class="c2">Activity name</th><th class="n">Orig</th><th class="n">Rem</th><th>Start</th><th>Finish</th><th class="n">Total float</th><th class="tl" style="width:${W}px;min-width:${W}px"><div class="tlh" style="width:${W}px">${head}</div></th></tr></thead><tbody>${rows.join("")}</tbody>`;
+  renderAct();
+}
+function renderAct(){
+  const k=sCur,a=sSel&&byCode(k,sSel);
+  if(!a){$("aTitle").textContent="Activity";$("aType").textContent="";$("aDetail").innerHTML=`<p class="msg">Click an activity row to see its logic and update progress.</p>`;return}
+  const r=sRes[k].R[a[0]],P=SCH[k],ms=a[3]!=="TaskDependent";
+  const preds=P.links.filter(l=>l[1]===a[0]),succs=P.links.filter(l=>l[0]===a[0]);
+  const L=(code,t,lag)=>`${esc(code)} <span class="ref">${t}${lag?(lag>0?" +":" ")+lag:""}</span> ${esc((byCode(k,code)||[])[1]||"")}`;
+  $("aTitle").textContent=a[0];$("aType").textContent=a[3].replace(/([a-z])([A-Z])/g,"$1 $2")+" · "+a[4];
+  $("aDetail").innerHTML=`<p style="margin:0 0 10px;font-weight:600">${esc(a[1])}</p><p class="path">${esc(a[2])}</p>
+  <dl><dt>Early</dt><dd>${fmt(r.es)} → ${fmt(r.ef)}</dd><dt>Late</dt><dd>${fmt(r.ls)} → ${fmt(r.lf)}</dd><dt>Total float</dt><dd>${r.tf??"—"}${r.crit?" · critical":""}</dd><dt>Free float</dt><dd>${r.ff??"—"}</dd>${a[9]!=="None"?`<dt>Constraint</dt><dd>${a[9]} ${fmt(DN(a[10]))}</dd>`:""}<dt>Complete</dt><dd>${pct(a)}%</dd></dl>
+  <h3 style="font-size:14px;margin:0 0 4px">Predecessors</h3><ul class="links">${preds.map(l=>`<li>${L(l[0],l[2],l[3])}</li>`).join("")||"<li>none</li>"}</ul>
+  <h3 style="font-size:14px;margin:10px 0 4px">Successors</h3><ul class="links">${succs.map(l=>`<li>${L(l[1],l[2],l[3])}</li>`).join("")||"<li>none</li>"}</ul>
+  <form id="pf" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+   <div class="f2">${ms?"":`<label>Original duration<input id="p-od" type="number" min="1" max="5000" value="${a[5]}"></label><label>Remaining<input id="p-rd" type="number" min="0" max="5000" value="${a[6]}"></label>`}
+   <label>Actual start<input id="p-as" type="date" value="${a[7]||""}"></label><label>Actual finish<input id="p-af" type="date" value="${a[8]||""}"></label></div>
+   <div class="btns"><button class="b" type="submit">Apply</button></div></form>
+  <form id="lf" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><h3 style="font-size:14px;margin:0">Add predecessor</h3>
+   <div class="f2"><label>Activity ID<input id="l-c" placeholder="e.g. ${esc(A(k)[0][0])}"></label><label>Type<select id="l-t"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select></label><label>Lag (days)<input id="l-g" type="number" value="0" min="-1000" max="1000"></label></div>
+   <div class="btns"><button class="b g" type="submit">Add link</button></div></form>
+  <p class="msg" id="pmsg"></p>`;
+}
+function smsg(t,ok){const m=$("pmsg");if(m){m.className="msg "+(ok?"k":"e");m.textContent=t}}
+function f9(){try{sRes[sCur]=schedule(SCH[sCur]);sDirty[sCur]=false;renderSched();return true}catch(e){sDirty[sCur]=true;renderSched();smsg(e.message);$("dirty").hidden=false;$("dirty").textContent=e.message;return false}}
+$("vH").addEventListener("click",()=>setView("h"));$("vS").addEventListener("click",()=>setView("s"));
+function setView(v){const s=v==="s";$("viewHier").hidden=s;$("viewSched").hidden=!s;$("tabs").hidden=s;$("stabs").hidden=!s;$("vH").setAttribute("aria-pressed",!s);$("vS").setAttribute("aria-pressed",s);
+  $("sub").textContent=s?"Module 2 · WBS, activities and CPM schedule (P6-style)":"Module 1 · project setup, hierarchy and SP 6 structural steel";if(s)renderSched()}
+$("stabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){sCur=b.dataset.k;sSel=(A(sCur).find(a=>a[7]&&!a[8])||A(sCur).find(a=>sRes[sCur].R[a[0]].crit)||[])[0]||null;renderSched()}});
+$("gt").addEventListener("click",e=>{const r=e.target.closest("tr.a");if(r){sSel=r.dataset.c;renderSched()}});
+$("f9").addEventListener("click",()=>{$("dirty").textContent="Changes not scheduled yet. Press F9.";f9()});
+$("zoom").addEventListener("change",renderSched);$("critOnly").addEventListener("change",renderSched);
+$("dd").addEventListener("change",e=>{if(!e.target.value)return;SCH[sCur].dataDate=e.target.value;sDirty[sCur]=true;$("dirty").hidden=false});
+$("mfb").addEventListener("change",e=>{SCH[sCur].mustFinishBy=e.target.value||null;sDirty[sCur]=true;$("dirty").hidden=false});
+$("aDetail").addEventListener("submit",e=>{e.preventDefault();const k=sCur,a=byCode(k,sSel),P=SCH[k];
+  if(e.target.id==="pf"){const ms=a[3]!=="TaskDependent";const as=$("p-as").value||null,af=$("p-af").value||null;
+    const od=ms?0:Math.floor(+$("p-od").value),rd=ms?0:Math.floor(+$("p-rd").value);
+    if(!ms&&!(od>=1&&od<=5000))return smsg("A task needs a duration of 1 to 5000 working days.");
+    if(af&&!as)return smsg("An activity cannot finish before it has started.");
+    if(af&&as&&af<as)return smsg("Actual finish cannot be before actual start.");
+    if((as&&as>P.dataDate)||(af&&af>P.dataDate))return smsg(`Actual dates cannot be after the data date (${fmt(DN(P.dataDate))}). Move the data date forward first.`);
+    if(ms&&as&&af!==as)return smsg("A milestone's actual start and finish are the same day.");
+    a[5]=od;a[7]=as;a[8]=af;a[6]=af?0:as?Math.min(Math.max(rd,0),5000):od;
+    sDirty[k]=true;renderSched();smsg("Updated. Press Schedule (F9) to recalculate.",true)}
+  if(e.target.id==="lf"){const c=$("l-c").value.trim().toUpperCase(),t=$("l-t").value,g=Math.trunc(+$("l-g").value)||0;
+    if(!byCode(k,c))return smsg(`Activity '${c}' does not exist in this project.`);if(c===a[0])return smsg("An activity cannot be its own predecessor.");
+    if(P.links.some(l=>l[0]===c&&l[1]===a[0]))return smsg(`${c} is already a predecessor of ${a[0]}.`);
+    P.links.push([c,a[0],t,g]);try{schedule(P)}catch(err){P.links.pop();return smsg(`Linking ${c} → ${a[0]} would create a loop.`)}
+    sDirty[k]=true;renderSched();smsg("Link added. Press Schedule (F9) to recalculate.",true)}});
+document.addEventListener("keydown",e=>{if(e.key==="F9"&&!$("viewSched").hidden){e.preventDefault();f9()}});
 }
 </script>

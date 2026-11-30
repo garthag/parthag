@@ -1,5 +1,6 @@
 using ConstructionSuite.Domain.Common;
 using ConstructionSuite.Domain.Projects;
+using ConstructionSuite.Domain.Scheduling;
 using ConstructionSuite.Domain.Structural;
 using ConstructionSuite.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ConstructionSuite.Infrastructure.Services;
 
 /// <summary>Ready-made demo projects for trying the platform.</summary>
-public class SampleProjects(AppDbContext db, ProjectService projects)
+public class SampleProjects(AppDbContext db, ProjectService projects, HierarchyService hierarchy, PlanningService planning)
 {
     public const string CraneGirder = "PG 700x300x10x20";
 
@@ -69,7 +70,7 @@ public class SampleProjects(AppDbContext db, ProjectService projects)
                 G("BR", "Rack bracing", M("PR-B", "Vertical bracing", "BRACING", "ISA 75x75x6", 7.81m, 8)),
             ]);
 
-        return await projects.CreateAsync(new CreateProjectRequest(
+        var project = await projects.CreateAsync(new CreateProjectRequest(
             Code: code ?? "SHED-01",
             Name: "Warehouse Shed & Pipe Rack, Dahej",
             Type: ProjectType.StructuralSteel,
@@ -81,5 +82,124 @@ public class SampleProjects(AppDbContext db, ProjectService projects)
             PlotArea: 12000, BuiltUpArea: 1800 + 336,
             PlannedStart: new DateOnly(2027, 3, 1), PlannedFinish: new DateOnly(2027, 12, 31),
             Hierarchy: [shed, rack]), ct);
+        await AddSteelScheduleAsync(project, ct);
+        return project;
+    }
+
+    /// <summary>
+    /// Engineering → procurement → fabrication → erection for the shed and pipe rack,
+    /// with the data date one month in and some progress recorded.
+    /// </summary>
+    private async Task AddSteelScheduleAsync(ProjectDto p, CancellationToken ct)
+    {
+        var id = p.Id;
+        await planning.UpdateSettingsAsync(id, new UpdateScheduleSettingsRequest(new DateOnly(2027, 3, 1)), ct);
+        await planning.GenerateWbsAsync(id, new GenerateWbsRequest(["STEEL_STRUCTURE"],
+        [
+            new("ENG", "Engineering"), new("PRC", "Procurement"),
+            new("FAB", "Fabrication", MirrorHierarchy: true), new("ERC", "Erection", MirrorHierarchy: true),
+        ]), ct);
+        var wbs = (await db.Wbs.AsNoTracking().Where(w => w.ProjectId == id).ToListAsync(ct)).ToDictionary(w => w.Path, w => w.Id);
+        var c = p.Code;
+        var nodes = await db.Nodes.AsNoTracking().Where(n => n.ProjectId == id && n.NodeTypeCode == "STEEL_STRUCTURE")
+            .ToDictionaryAsync(n => n.Code, n => n.Id, ct);
+
+        async Task<string> Add(string wbsPath, string name, int days, string? disc = null, string? node = null,
+            ActivityType type = ActivityType.TaskDependent, ConstraintType con = ConstraintType.None, DateOnly? conDate = null,
+            params LinkInput[] preds) =>
+            (await planning.AddActivityAsync(id, new CreateActivityRequest(wbs[$"{c}.{wbsPath}"], name, days, Type: type,
+                Constraint: con, ConstraintDate: conDate, DisciplineCode: disc, HierarchyNodeId: node is null ? null : nodes[node],
+                Predecessors: [.. preds]), ct)).Code;
+        static LinkInput FS(string a, int lag = 0) => new(a, RelationshipType.FS, lag);
+        static LinkInput SS(string a, int lag = 0) => new(a, RelationshipType.SS, lag);
+        static LinkInput FF(string a, int lag = 0) => new(a, RelationshipType.FF, lag);
+
+        var ntp = await Add("ENG", "Notice to proceed", 0, type: ActivityType.StartMilestone);
+        var basis = await Add("ENG", "Design basis, loads and wind data (IS 875)", 5, "STR", preds: FS(ntp));
+        var whDesign = await Add("ENG", "WH-1 portal frame design (SP 6(6) plastic method)", 15, "STR", "WH-1", preds: FS(basis));
+        var prDesign = await Add("ENG", "PR-01 pipe rack design", 10, "STR", "PR-01", preds: SS(whDesign, 5));
+        var whDwg = await Add("ENG", "WH-1 fabrication drawings and BOM", 12, "STR", "WH-1", preds: FS(whDesign));
+        var prDwg = await Add("ENG", "PR-01 fabrication drawings and BOM", 8, "STR", "PR-01", preds: FS(prDesign));
+
+        var rolled = await Add("PRC", "Rolled sections (ISMB / ISHB / ISMC / ISA) from mill", 20, "STR", preds: SS(whDesign, 10));
+        var plates = await Add("PRC", "Plates for crane girders (IS 2062 E350)", 15, "STR", preds: FS(whDesign));
+        var cold = await Add("PRC", "Cold-formed purlins, girts and sheeting", 15, "STR", preds: FS(whDwg));
+        var bolts = await Add("PRC", "HSFG bolts and anchor bolts", 10, "STR", preds: FS(basis));
+
+        var fFrames = await Add("FAB.WH-1", "Fabricate portal columns and rafters", 20, "STR", "WH-1", preds: [FS(whDwg), FS(rolled)]);
+        var fGirders = await Add("FAB.WH-1", "Fabricate crane girders (plate girders)", 12, "STR", "WH-1", preds: [FS(plates), SS(fFrames, 5)]);
+        var fSecondary = await Add("FAB.WH-1", "Fabricate bracing and gable columns", 8, "STR", "WH-1", preds: FF(fFrames));
+        var fRack = await Add("FAB.PR-01", "Fabricate pipe rack bents and beams", 15, "STR", "PR-01", preds: [FS(prDwg), FS(rolled)]);
+        var paint = await Add("FAB", "Shot blasting and primer painting", 25, "STR", preds: [SS(fFrames, 5), FF(fRack, 3)]);
+
+        var civil = await Add("ERC", "Foundations handed over by civil", 0, "CIV", type: ActivityType.StartMilestone,
+            con: ConstraintType.StartOnOrAfter, conDate: new DateOnly(2027, 6, 1));
+        var eCols = await Add("ERC.WH-1", "Erect portal columns and gable columns", 10, "STR", "WH-1",
+            preds: [FS(civil), FS(fFrames, 3), FS(bolts)]);
+        var eRafters = await Add("ERC.WH-1", "Erect rafters and roof bracing", 12, "STR", "WH-1", preds: [SS(eCols, 4), FS(fSecondary)]);
+        var eGirders = await Add("ERC.WH-1", "Erect crane girders", 6, "STR", "WH-1", preds: [FS(eRafters), FS(fGirders)]);
+        var eSheeting = await Add("ERC.WH-1", "Purlins, girts and roof / wall sheeting", 18, "STR", "WH-1", preds: [SS(eRafters, 6), FS(cold)]);
+        var align = await Add("ERC.WH-1", "Alignment, grouting and bolt tightening", 5, "STR", "WH-1", preds: [FF(eGirders, 2), FS(eSheeting, -3)]);
+        var eRack = await Add("ERC.PR-01", "Erect pipe rack", 12, "STR", "PR-01", preds: [FS(civil), FS(fRack, 5)]);
+        var touch = await Add("ERC", "Final touch-up painting and inspection", 6, "STR", preds: [FS(align), FS(eRack), FS(paint)]);
+        await Add("ERC", "Structure handed over for equipment and piping", 0, type: ActivityType.FinishMilestone, preds: FS(touch));
+
+        // Progress as of 1 April 2027
+        await planning.UpdateSettingsAsync(id, new UpdateScheduleSettingsRequest(new DateOnly(2027, 4, 1)), ct);
+        var acts = await db.Activities.AsNoTracking().Where(a => a.ProjectId == id).ToDictionaryAsync(a => a.Code, a => a.Id, ct);
+        await planning.UpdateProgressAsync(id, acts[ntp], new ProgressRequest(new DateOnly(2027, 3, 1), new DateOnly(2027, 3, 1)), ct);
+        await planning.UpdateProgressAsync(id, acts[basis], new ProgressRequest(new DateOnly(2027, 3, 1), new DateOnly(2027, 3, 6)), ct);
+        await planning.UpdateProgressAsync(id, acts[bolts], new ProgressRequest(new DateOnly(2027, 3, 8), new DateOnly(2027, 3, 20)), ct);
+        await planning.UpdateProgressAsync(id, acts[whDesign], new ProgressRequest(new DateOnly(2027, 3, 8), RemainingDuration: 6), ct);
+        await planning.UpdateProgressAsync(id, acts[prDesign], new ProgressRequest(new DateOnly(2027, 3, 15), RemainingDuration: 4), ct);
+        await planning.UpdateProgressAsync(id, acts[rolled], new ProgressRequest(new DateOnly(2027, 3, 22), RemainingDuration: 12), ct);
+        await planning.ScheduleAsync(id, ct);
+    }
+
+    /// <summary>
+    /// A G+12 residential tower with two basements, scheduled with a repeated floor cycle
+    /// (columns → slab shuttering → rebar → pour) for every floor of the tower.
+    /// </summary>
+    public async Task<ProjectDto> CreateTowerProjectAsync(string? code, CancellationToken ct = default)
+    {
+        var p = await projects.CreateAsync(new CreateProjectRequest(
+            Code: code ?? "TWR-A",
+            Name: "Green Heights Tower A, Pune",
+            Type: ProjectType.Building,
+            Description: "Sample G+12 tower with a floor-cycle schedule.",
+            ClientName: "Sample Developers",
+            Location: new LocationDto(City: "Pune", State: "Maharashtra", Country: "India"),
+            PlotArea: 8000, BuiltUpArea: 42000,
+            PlannedStart: new DateOnly(2027, 2, 1), PlannedFinish: new DateOnly(2028, 3, 31),
+            Hierarchy: [new("BUILDING", "T1", "Tower 1")]), ct);
+        var tower = await db.Nodes.AsNoTracking().FirstAsync(n => n.ProjectId == p.Id && n.Code == "T1", ct);
+        await hierarchy.GenerateFloorsAsync(p.Id, tower.Id, new GenerateFloorsRequest(12, 2, 0, 3.15m, 4.5m, 3.6m), ct);
+
+        await planning.UpdateSettingsAsync(p.Id, new UpdateScheduleSettingsRequest(new DateOnly(2027, 2, 1)), ct);
+        await planning.GenerateWbsAsync(p.Id, new GenerateWbsRequest(["BUILDING", "FLOOR"]), ct);
+        var t1Wbs = await db.Wbs.AsNoTracking().FirstAsync(w => w.ProjectId == p.Id && w.HierarchyNodeId == tower.Id, ct);
+
+        var mob = await planning.AddActivityAsync(p.Id, new CreateActivityRequest(t1Wbs.Id, "Site mobilisation", 10, DisciplineCode: "CIV"), ct);
+        var exc = await planning.AddActivityAsync(p.Id, new CreateActivityRequest(t1Wbs.Id, "Excavation and shoring for 2 basements", 25,
+            DisciplineCode: "CIV", HierarchyNodeId: tower.Id, Predecessors: [new(mob.Code)]), ct);
+        var raft = await planning.AddActivityAsync(p.Id, new CreateActivityRequest(t1Wbs.Id, "Raft foundation", 15,
+            DisciplineCode: "STR", HierarchyNodeId: tower.Id, Predecessors: [new(exc.Code)]), ct);
+
+        var cycle = await planning.GenerateFragnetAsync(p.Id, new FragnetRequest("FLOOR",
+        [
+            new("Column rebar and shuttering", 3, "STR"),
+            new("Column concreting", 1, "STR"),
+            new("Slab shuttering", 4, "STR"),
+            new("Slab rebar and MEP sleeves", 3, "STR", RelationshipType.SS, 2),
+            new("Slab concreting", 1, "STR"),
+        ], Under: tower.Path, RepeatLink: RelationshipType.FS, RepeatLag: 3), ct);
+
+        var first = cycle.First(a => a.Name == "B2 – Column rebar and shuttering");
+        await planning.AddRelationshipAsync(p.Id, new CreateRelationshipRequest(raft.Code, first.Code), ct);
+        var lastPour = cycle.First(a => a.Name == "TER – Slab concreting");
+        await planning.AddActivityAsync(p.Id, new CreateActivityRequest(t1Wbs.Id, "Structure complete", 0,
+            Type: ActivityType.FinishMilestone, Predecessors: [new(lastPour.Code, RelationshipType.FS, 7)]), ct);
+        await planning.ScheduleAsync(p.Id, ct);
+        return p;
     }
 }

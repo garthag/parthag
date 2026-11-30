@@ -121,6 +121,8 @@ public class ProjectService(AppDbContext db, HierarchyService hierarchy)
             root.Code = code;
         }
 
+        await new PlanningService(db).SyncRootAsync(id, code, p.Name, ct);
+
         p.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return p.ToDto(root.Id);
