@@ -115,3 +115,29 @@ Content-Type: application/json
     { "parentTypeCode": "DISCIPLINE", "childTypeCode": "STRUCTURE" }
   ]
 }
+
+### 5. Structural steel (SP 6): SP 6(1)–6(6), member roles, section library
+GET {{api}}/design-references
+###
+GET {{api}}/member-categories
+###
+GET {{api}}/steel-sections?series=ISMB
+###
+GET {{api}}/steel-sections?reference=SP6-4
+
+### A plate girder section built from its dimensions (SP 6(2))
+POST {{api}}/steel-sections
+Content-Type: application/json
+
+{ "shape": "BuiltUpI", "depth": 1200, "width": 400, "thickness": 12, "flangeThickness": 25 }
+
+### Sample: 30 m × 60 m portal-frame warehouse + two-tier pipe rack (about 93 t of steel)
+# @name shed
+POST {{api}}/samples/steel-project
+
+### Member schedule and steel take-off (by SP 6 part, category, section, grade, structure)
+GET {{api}}/projects/{{shed.response.body.id}}/members
+###
+GET {{api}}/projects/{{shed.response.body.id}}/steel-takeoff
+###
+GET {{api}}/projects/{{shed.response.body.id}}/steel-takeoff?under=/SHED-01/PR-01

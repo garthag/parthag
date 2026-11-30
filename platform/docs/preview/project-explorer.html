@@ -1,0 +1,366 @@
+<title>Project Hierarchy Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering workspace, like the SP3D / E3D model explorer
+   IDEA an engineering datasheet: cobalt title strip, exact ruled panels
+   PICTURE the live hierarchy tree itself, plus a section drawing of floors at true elevation
+   COLOUR white, black ink, cobalt #1240e0 strip, pale #eef2ff zones, discipline colours as chips
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT laptop: tree left (wide), detail + section right; phone: strip, tree, detail stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e8ebf5);--mute:light-dark(#5a6072,#9aa2b8);--line:light-dark(#d6dbe8,#262c40);--zone:light-dark(#eef2ff,#121831);--co:#1240e0;--co2:light-dark(#1240e0,#7d97ff);--err:light-dark(#b3261e,#ff8a80);--ok:light-dark(#0f7b45,#6fdc9f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.strip{background:var(--co);color:#fff;padding-block:18px 16px}
+.strip .in{max-width:1320px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.strip h1{font-size:clamp(26px,3.4vw,38px);font-weight:600}
+.strip p{margin:4px 0 0;opacity:.85;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{font:500 14px Inter,sans-serif;border:1px solid #ffffff66;background:transparent;color:#fff;padding:8px 12px;border-radius:6px;cursor:pointer;min-height:40px}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--co)}
+.tabs button:hover{border-color:#fff}
+main{max-width:1320px;margin:auto;padding-block:20px 40px}
+.pname{font-size:clamp(24px,3vw,32px);font-weight:600;margin:0 0 12px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.facts div{padding:10px 14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 -1px -1px 0}
+.facts b{display:block;font:600 16px "Space Grotesk",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facts span{color:var(--mute);font-size:13px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+.panel{border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--zone);border-radius:8px 8px 0 0}
+.ph h2{font-size:17px;font-weight:600}
+.ph small{color:var(--mute);font-size:13px}
+.tree{padding:8px 6px 12px;max-height:640px;overflow:auto}
+.row{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 0;border-radius:5px;cursor:pointer;white-space:nowrap}
+.row:hover{background:var(--zone)}
+.row.sel{background:color-mix(in srgb,var(--co2) 16%,transparent);outline:1px solid var(--co2)}
+.tw{width:18px;text-align:center;color:var(--mute);flex:none;font-size:12px}
+.ty{font:600 11px Inter,sans-serif;padding:1px 5px;border-radius:3px;border:1px solid var(--line);color:var(--mute);flex:none}
+.cd{font-weight:600}
+.nm{color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.dc{width:9px;height:9px;border-radius:2px;flex:none}
+.el{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;padding-left:10px}
+.side{display:grid;gap:16px}
+.body{padding:14px}
+.path{font:500 13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:var(--zone);padding:6px 8px;border-radius:5px;margin:0 0 12px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 14px}
+dt{color:var(--mute);font-size:13px}dd{margin:0}
+form{display:grid;gap:10px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px}
+label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:40px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--co2);outline-offset:1px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.b{font:600 14px Inter,sans-serif;border-radius:6px;padding:8px 14px;min-height:40px;cursor:pointer;border:1px solid var(--co2);background:var(--co2);color:var(--bg)}
+.b.g{background:transparent;color:var(--co2)}
+.b.r{background:transparent;color:var(--err);border-color:var(--err)}
+.b:hover{filter:brightness(1.1)}
+.msg{font-size:14px;margin:0;min-height:1.4em}
+.msg.e{color:var(--err)}.msg.k{color:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:5px;padding:4px 8px;color:var(--ink);cursor:pointer}
+.chips input{width:auto;min-height:0}
+.fig{position:relative;height:340px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.note{color:var(--mute);font-size:13px;margin:14px 0 0}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline}
+.bar .t{font-size:14px}.bar .v{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.bar .k{grid-column:1/-1;height:10px;background:var(--zone);border-radius:3px;overflow:hidden}
+.bar .k i{display:block;height:100%;background:var(--co2)}
+.tot{font:600 clamp(30px,4vw,44px)/1 "Space Grotesk",sans-serif;margin:0 0 4px}
+.tot small{font:500 15px Inter,sans-serif;color:var(--mute)}
+.tk{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));margin-top:16px}
+.tk h3{font-size:15px;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.w{white-space:normal;min-width:14em}
+.ref{font:600 12px Inter,sans-serif;color:var(--co2);border:1px solid var(--co2);border-radius:3px;padding:0 4px;white-space:nowrap}
+.memf{border:1px dashed var(--line);border-radius:6px;padding:10px;display:grid;gap:10px}
+details.panel summary{padding:12px 14px;cursor:pointer;font:600 17px "Space Grotesk",sans-serif;background:var(--zone);border-radius:8px}
+details[open].panel summary{border-bottom:1px solid var(--line);border-radius:8px 8px 0 0}
+@media(max-width:700px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.tree{max-height:460px}}
+</style>
+
+<header class="strip pad"><div class="in">
+  <div><h1>Project Hierarchy Explorer</h1><p>Module 1 preview · project setup and breakdown structure</p></div>
+  <div class="tabs" id="tabs" role="group" aria-label="Projects"></div>
+</div></header>
+
+<main class="pad">
+  <h2 class="pname" id="pname"></h2>
+  <div class="facts" id="facts"></div>
+  <div class="grid">
+    <section class="panel">
+      <div class="ph"><h2 id="treeTitle">Hierarchy</h2><small id="treeCount"></small></div>
+      <div class="tree" id="tree" role="tree"></div>
+    </section>
+    <div class="side">
+      <section class="panel">
+        <div class="ph"><h2 id="selTitle">Node</h2><small id="selType"></small></div>
+        <div class="body" id="detail"></div>
+      </section>
+      <section class="panel" id="secPanel">
+        <div class="ph"><h2>Section view</h2><small id="secName"></small></div>
+        <div class="body"><div class="fig" id="fig"></div></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" id="tkPanel" style="margin-top:16px" hidden>
+    <div class="ph"><h2>Steel take-off</h2><small>weight = kg/m × length × quantity</small></div>
+    <div class="body" id="takeoff"></div>
+  </section>
+
+  <details class="panel" id="libPanel" style="margin-top:16px">
+    <summary>SP 6 references and section library</summary>
+    <div class="body">
+      <div class="scroll"><table id="refTable"></table></div>
+      <div class="f2" style="margin:16px 0 10px;max-width:520px"><label>Series<select id="lib-series"></select></label><label>Reference<select id="lib-ref"></select></label></div>
+      <div class="scroll"><table id="libTable"></table></div>
+      <p class="note">Rolled sections (ISMB, ISHB, ISMC) follow the SP 6(1) tables. Angles, tubes and cold-formed channels are computed from their dimensions. Check against current BIS tables before issuing drawings.</p>
+    </div>
+  </details>
+
+  <details class="panel" id="newPanel" style="margin-top:16px">
+    <summary>New project</summary>
+    <div class="body">
+      <form id="newForm">
+        <div class="f2">
+          <label>Project code<input id="np-code" required value="HSP-2027"></label>
+          <label>Project name<input id="np-name" required value="District Hospital, Nashik"></label>
+          <label>Type<select id="np-type"></select></label>
+          <label>Hierarchy template<select id="np-tpl"></select></label>
+        </div>
+        <div class="f2">
+          <label>Client<input id="np-client" value="PWD Maharashtra"></label>
+          <label>City<input id="np-city" value="Nashik"></label>
+          <label>State<input id="np-state" value="Maharashtra"></label>
+          <label>Country<input id="np-country" value="India"></label>
+        </div>
+        <div class="f2">
+          <label>Unit system<select id="np-units"><option>Metric</option><option>Imperial</option></select></label>
+          <label>Plot area<input id="np-plot" type="number" min="0" value="24000"></label>
+          <label>Built-up area<input id="np-built" type="number" min="0" value="31500"></label>
+          <label>Planned start<input id="np-start" type="date" value="2027-04-01"></label>
+        </div>
+        <div class="btns"><button class="b" type="submit">Create project</button></div>
+        <p class="msg" id="np-msg"></p>
+      </form>
+    </div>
+  </details>
+  <p class="note">Sample data. This preview runs the same rules as the .NET API in your browser; changes are not saved.</p>
+</main>
+
+<script>
+{
+const DISC={ARC:["Architectural","#8E6C8A"],CIV:["Civil","#9C7B4F"],STR:["Structural","#5B7083"],EQP:["Equipment","#C0504D"],PIP:["Piping","#4F81BD"],ELE:["Electrical","#E3A21A"],INS:["Instrumentation","#2E9E6B"],HVAC:["HVAC","#4BACC6"],PLB:["Plumbing","#6A8CAF"],FPS:["Fire Protection","#D9534F"],TEL:["Telecom","#7F7F7F"]};
+const TYPES={PLANT:"Plant",AREA:"Area",UNIT:"Unit",SYSTEM:"System",WORLD:"World",SITE:"Site",ZONE:"Zone",CAMPUS:"Site / Campus",BUILDING:"Building",FLOOR:"Floor / Level",SECTOR:"Sector",ROOM:"Room",ROUTE:"Route",SECTION:"Section",DISCIPLINE:"Discipline",EQUIPMENT:"Equipment",PIPELINE:"Pipeline",STRUCTURE:"Structure",FOUNDATION:"Foundation",CIVIL_WORK:"Civil work",CABLEWAY:"Cableway",HVAC_DUCT:"HVAC duct",STEEL_STRUCTURE:"Steel structure",MEMBER_GROUP:"Member group",MEMBER:"Steel member"};
+const NEEDS_DISC=["ZONE","DISCIPLINE"];
+const SECTIONS=[["CHS 33.7x3.25","CHS","Chs",33.7,33.7,3.25,0.0,3.11,2.44,"SP6-5"],["CHS 42.4x3.25","CHS","Chs",42.4,42.4,3.25,0.0,4.0,3.14,"SP6-5"],["CHS 48.3x3.25","CHS","Chs",48.3,48.3,3.25,0.0,4.6,3.61,"SP6-5"],["CHS 48.3x4.05","CHS","Chs",48.3,48.3,4.05,0.0,5.63,4.42,"SP6-5"],["CHS 60.3x3.65","CHS","Chs",60.3,60.3,3.65,0.0,6.5,5.1,"SP6-5"],["CHS 76.1x3.65","CHS","Chs",76.1,76.1,3.65,0.0,8.31,6.52,"SP6-5"],["CHS 88.9x4.05","CHS","Chs",88.9,88.9,4.05,0.0,10.8,8.48,"SP6-5"],["CHS 114.3x4.5","CHS","Chs",114.3,114.3,4.5,0.0,15.52,12.18,"SP6-5"],["CHS 139.7x4.85","CHS","Chs",139.7,139.7,4.85,0.0,20.55,16.13,"SP6-5"],["CHS 165.1x4.85","CHS","Chs",165.1,165.1,4.85,0.0,24.42,19.17,"SP6-5"],["CHS 219.1x5.9","CHS","Chs",219.1,219.1,5.9,0.0,39.52,31.02,"SP6-5"],["ISA 50x50x5","ISA","Angle",50.0,50.0,5.0,0.0,4.75,3.73,"SP6-1"],["ISA 50x50x6","ISA","Angle",50.0,50.0,6.0,0.0,5.64,4.43,"SP6-1"],["ISA 65x65x6","ISA","Angle",65.0,65.0,6.0,0.0,7.44,5.84,"SP6-1"],["ISA 65x65x8","ISA","Angle",65.0,65.0,8.0,0.0,9.76,7.66,"SP6-1"],["ISA 75x75x6","ISA","Angle",75.0,75.0,6.0,0.0,8.64,6.78,"SP6-1"],["ISA 75x75x8","ISA","Angle",75.0,75.0,8.0,0.0,11.36,8.92,"SP6-1"],["ISA 90x90x8","ISA","Angle",90.0,90.0,8.0,0.0,13.76,10.8,"SP6-1"],["ISA 90x90x10","ISA","Angle",90.0,90.0,10.0,0.0,17.0,13.34,"SP6-1"],["ISA 100x100x8","ISA","Angle",100.0,100.0,8.0,0.0,15.36,12.06,"SP6-1"],["ISA 100x100x10","ISA","Angle",100.0,100.0,10.0,0.0,19.0,14.92,"SP6-1"],["ISA 110x110x10","ISA","Angle",110.0,110.0,10.0,0.0,21.0,16.48,"SP6-1"],["ISA 130x130x10","ISA","Angle",130.0,130.0,10.0,0.0,25.0,19.62,"SP6-1"],["ISA 150x150x12","ISA","Angle",150.0,150.0,12.0,0.0,34.56,27.13,"SP6-1"],["ISA 200x200x16","ISA","Angle",200.0,200.0,16.0,0.0,61.44,48.23,"SP6-1"],["ISHB 150","ISHB","IBeam",150.0,150.0,5.4,9.0,34.48,27.1,"SP6-1"],["ISHB 200","ISHB","IBeam",200.0,200.0,6.1,9.0,47.54,37.3,"SP6-1"],["ISHB 225","ISHB","IBeam",225.0,225.0,6.5,9.1,54.94,43.1,"SP6-1"],["ISHB 250","ISHB","IBeam",250.0,250.0,6.9,9.7,64.97,51.0,"SP6-1"],["ISHB 300","ISHB","IBeam",300.0,250.0,7.6,10.6,74.85,58.8,"SP6-1"],["ISHB 350","ISHB","IBeam",350.0,250.0,8.3,11.6,85.91,67.4,"SP6-1"],["ISHB 400","ISHB","IBeam",400.0,250.0,9.1,12.7,98.66,77.4,"SP6-1"],["ISHB 450","ISHB","IBeam",450.0,250.0,9.8,13.7,111.14,87.2,"SP6-1"],["ISMB 100","ISMB","IBeam",100.0,75.0,4.0,7.2,14.6,11.5,"SP6-1"],["ISMB 125","ISMB","IBeam",125.0,75.0,4.4,7.6,16.6,13.0,"SP6-1"],["ISMB 150","ISMB","IBeam",150.0,80.0,4.8,7.6,19.0,14.9,"SP6-1"],["ISMB 175","ISMB","IBeam",175.0,90.0,5.5,8.6,24.62,19.3,"SP6-1"],["ISMB 200","ISMB","IBeam",200.0,100.0,5.7,10.8,32.33,25.4,"SP6-1"],["ISMB 225","ISMB","IBeam",225.0,110.0,6.5,11.8,39.72,31.2,"SP6-1"],["ISMB 250","ISMB","IBeam",250.0,125.0,6.9,12.5,47.55,37.3,"SP6-1"],["ISMB 300","ISMB","IBeam",300.0,140.0,7.5,12.4,56.26,44.2,"SP6-1"],["ISMB 350","ISMB","IBeam",350.0,140.0,8.1,14.2,66.71,52.4,"SP6-1"],["ISMB 400","ISMB","IBeam",400.0,140.0,8.9,16.0,78.46,61.6,"SP6-1"],["ISMB 450","ISMB","IBeam",450.0,150.0,9.4,17.4,92.27,72.4,"SP6-1"],["ISMB 500","ISMB","IBeam",500.0,180.0,10.2,17.2,110.74,86.9,"SP6-1"],["ISMB 550","ISMB","IBeam",550.0,190.0,11.2,19.3,132.11,103.7,"SP6-1"],["ISMB 600","ISMB","IBeam",600.0,210.0,12.0,20.8,156.21,122.6,"SP6-1"],["ISMC 75","ISMC","Channel",75.0,40.0,4.4,7.3,8.67,6.8,"SP6-1"],["ISMC 100","ISMC","Channel",100.0,50.0,4.7,7.5,11.7,9.2,"SP6-1"],["ISMC 125","ISMC","Channel",125.0,65.0,5.0,8.1,16.19,12.7,"SP6-1"],["ISMC 150","ISMC","Channel",150.0,75.0,5.4,9.0,20.88,16.4,"SP6-1"],["ISMC 175","ISMC","Channel",175.0,75.0,5.7,10.2,24.38,19.1,"SP6-1"],["ISMC 200","ISMC","Channel",200.0,75.0,6.1,11.4,28.21,22.1,"SP6-1"],["ISMC 225","ISMC","Channel",225.0,80.0,6.4,12.4,33.01,25.9,"SP6-1"],["ISMC 250","ISMC","Channel",250.0,80.0,7.1,14.1,38.67,30.4,"SP6-1"],["ISMC 300","ISMC","Channel",300.0,90.0,7.6,13.6,45.64,35.8,"SP6-1"],["ISMC 350","ISMC","Channel",350.0,100.0,8.1,13.5,53.66,42.1,"SP6-1"],["ISMC 400","ISMC","Channel",400.0,100.0,8.6,15.3,62.93,49.4,"SP6-1"],["LC 120x50x15x1.6","LC","LippedChannel",120.0,50.0,1.6,0.0,3.9,3.06,"SP6-4"],["LC 150x60x20x2.0","LC","LippedChannel",150.0,60.0,2.0,0.0,6.04,4.74,"SP6-4"],["LC 175x65x20x2.0","LC","LippedChannel",175.0,65.0,2.0,0.0,6.74,5.29,"SP6-4"],["LC 200x75x20x2.0","LC","LippedChannel",200.0,75.0,2.0,0.0,7.64,6.0,"SP6-4"],["LC 200x75x20x2.5","LC","LippedChannel",200.0,75.0,2.5,0.0,9.5,7.46,"SP6-4"],["LC 250x75x25x2.5","LC","LippedChannel",250.0,75.0,2.5,0.0,11.0,8.64,"SP6-4"],["LC 250x75x25x3.15","LC","LippedChannel",250.0,75.0,3.15,0.0,13.78,10.82,"SP6-4"],["PG 700x300x10x20","PG","BuiltUpI",700.0,300.0,10.0,20.0,186.0,146.01,"SP6-2"]];
+const SEC=Object.fromEntries(SECTIONS.map(r=>[r[0],{d:r[0],series:r[1],shape:r[2],D:r[3],B:r[4],tw:r[5],tf:r[6],A:r[7],m:r[8],ref:r[9]}]));
+const REFS={"SP6-1":["SP 6(1)","Structural steel sections","Rolled beams, columns, channels, angles: dimensions and properties"],"SP6-2":["SP 6(2)","Steel beams and plate girders","Beams, built-up plate girders, crane girders"],"SP6-3":["SP 6(3)","Steel columns and struts","Columns, struts, bracing, ties, laced and battened columns"],"SP6-4":["SP 6(4)","Cold-formed light gauge steel members","Lipped channels and Z sections for purlins, girts, light framing"],"SP6-5":["SP 6(5)","Use of steel tubes in structures","Tubular trusses, columns and space frames"],"SP6-6":["SP 6(6)","Plastic theory in steel design","Plastic design of continuous beams and portal frames"]};
+const CATS={COLUMN:["Column","SP6-3",null],BEAM:["Beam","SP6-2",null],PLATE_GIRDER:["Plate girder","SP6-2","BuiltUpI"],BRACING:["Bracing / strut / tie","SP6-3",null],PURLIN:["Purlin / girt (cold-formed)","SP6-4","LippedChannel"],TUBULAR:["Tubular member","SP6-5","Chs"],PORTAL:["Portal frame (plastic design)","SP6-6",null]};
+const GRADES=["E250","E275","E300","E350","E410","E450"];
+const wt=mb=>SEC[mb.sec].m*mb.len*mb.qty/1000;
+const t3=v=>v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+function memberErr(mb){const c=CATS[mb.cat],sc=SEC[mb.sec];if(!c)return"Choose a member category.";if(!sc)return"Choose a section.";
+  if(!(mb.len>0&&mb.len<=200))return"Member length must be between 0 and 200 m.";if(!(mb.qty>=1))return"Quantity must be at least 1.";
+  if(c[2]&&sc.shape!==c[2])return`A ${c[0].toLowerCase()} must use a ${c[2]} section; ${sc.d} is ${sc.shape}.`;return null}
+const ITEMS=["EQUIPMENT","PIPELINE","STRUCTURE","FOUNDATION","CIVIL_WORK","CABLEWAY","HVAC_DUCT"];
+const TPL={
+ SP3D:{name:"SP3D style",root:"PLANT",r:{PLANT:["AREA"],AREA:["AREA","UNIT","BUILDING","DISCIPLINE"],UNIT:["SYSTEM","BUILDING","DISCIPLINE"],SYSTEM:["SYSTEM","DISCIPLINE"],BUILDING:["FLOOR","DISCIPLINE"],FLOOR:["DISCIPLINE"],DISCIPLINE:ITEMS,STRUCTURE:["STRUCTURE","MEMBER_GROUP"],MEMBER_GROUP:["MEMBER_GROUP","MEMBER"]}},
+ E3D:{name:"E3D / PDMS style",root:"WORLD",r:{WORLD:["SITE"],SITE:["ZONE"],ZONE:ITEMS,STRUCTURE:["STRUCTURE","MEMBER_GROUP"],MEMBER_GROUP:["MEMBER_GROUP","MEMBER"]}},
+ BUILDING:{name:"Building",root:"CAMPUS",r:{CAMPUS:["BUILDING","DISCIPLINE"],BUILDING:["FLOOR","DISCIPLINE"],FLOOR:["SECTOR","ROOM","DISCIPLINE"],SECTOR:["ROOM","DISCIPLINE"],ROOM:["DISCIPLINE"],DISCIPLINE:ITEMS,STRUCTURE:["STRUCTURE","MEMBER_GROUP"],MEMBER_GROUP:["MEMBER_GROUP","MEMBER"]}},
+ INFRA:{name:"Infrastructure",root:"ROUTE",r:{ROUTE:["SECTION","DISCIPLINE"],SECTION:["SECTION","DISCIPLINE"],DISCIPLINE:ITEMS,STRUCTURE:["STRUCTURE","MEMBER_GROUP"],MEMBER_GROUP:["MEMBER_GROUP","MEMBER"]}},
+ STEEL:{name:"Structural steel (SP 6)",root:"CAMPUS",r:{CAMPUS:["STEEL_STRUCTURE"],STEEL_STRUCTURE:["STEEL_STRUCTURE","FLOOR","MEMBER_GROUP"],FLOOR:["MEMBER_GROUP"],MEMBER_GROUP:["MEMBER_GROUP","MEMBER"]}}};
+const PTYPES={IndustrialPlant:"SP3D",OilAndGas:"E3D",PowerPlant:"SP3D",Building:"BUILDING",Infrastructure:"INFRA",StructuralSteel:"STEEL",Other:"BUILDING"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let seq=0;const nid=()=>"n"+(++seq);
+
+function makeProject(p,tree){
+  const P={...p,nodes:{},open:{}};const root=nid();
+  P.root=root;P.nodes[root]={id:root,parent:null,type:TPL[p.tpl].root,code:p.code,name:p.name};P.open[root]=true;
+  const walk=(par,list)=>list.forEach(([type,code,name,disc,kids,extra])=>{const r=addNode(P,par,type,code,name,disc,extra);if(r.err)throw r.err;P.open[r.id]=true;if(kids)walk(r.id,kids)});
+  walk(root,tree);return P;
+}
+function kids(P,id){return Object.values(P.nodes).filter(n=>n.parent===id).sort((a,b)=>a.sort-b.sort)}
+function pathOf(P,id){const s=[];for(let n=P.nodes[id];n;n=P.nodes[n.parent])s.unshift(n.code);return "/"+s.join("/")}
+function allowed(P,type){return TPL[P.tpl].r[type]||[]}
+function addNode(P,parent,type,code,name,disc,extra={}){
+  const par=P.nodes[parent];code=String(code||"").trim().toUpperCase();
+  if(!/^[A-Z0-9][A-Z0-9._-]*$/.test(code))return{err:"Code may use letters, digits, - _ . and must start with a letter or digit."};
+  if(!String(name||"").trim())return{err:"Name is required."};
+  if(!allowed(P,par.type).includes(type)){const a=allowed(P,par.type);return{err:`Template ${P.tpl} does not allow ${type} under ${par.type} (${a.length?"allowed: "+a.join(", "):"nothing can be added there"}).`}}
+  if(kids(P,parent).some(k=>k.code===code))return{err:`'${code}' already exists under ${pathOf(P,parent)}.`};
+  const d=disc||par.disc||null;
+  if(!d&&NEEDS_DISC.includes(type))return{err:`A ${TYPES[type]} node must have a discipline (e.g. CIV, STR, PIP).`};
+  if(extra.mb){if(type!=="MEMBER")return{err:`Steel details can only be given for MEMBER nodes, not ${type}.`};const me=memberErr(extra.mb);if(me)return{err:me}}
+  const id=nid();P.nodes[id]={id,parent,type,code,name:String(name).trim(),disc:d,sort:kids(P,parent).length,...extra};return{id};
+}
+function removeNode(P,id){kids(P,id).forEach(k=>removeNode(P,k.id));delete P.nodes[id]}
+function count(P,id){return kids(P,id).reduce((s,k)=>s+1+count(P,k.id),0)}
+function genFloors(P,bld,{b,n,gh,th,bh,discs,ter}){
+  const L=[];
+  for(let i=b;i>=1;i--)L.push([`B${i}`,`Basement ${i}`,-i*bh,bh]);
+  L.push(["GF","Ground Floor",0,gh]);
+  for(let i=1;i<=n;i++)L.push([`L${String(i).padStart(2,"0")}`,`Level ${String(i).padStart(2,"0")}`,gh+(i-1)*th,th]);
+  if(ter)L.push(["TER","Terrace",gh+n*th,null]);
+  const dupe=L.find(([c])=>kids(P,bld).some(k=>k.code===c));if(dupe)return`'${dupe[0]}' already exists under ${pathOf(P,bld)}. Nothing was created.`;
+  if(!allowed(P,P.nodes[bld].type).includes("FLOOR"))return`Template ${P.tpl} does not allow FLOOR under ${P.nodes[bld].type}.`;
+  L.forEach(([c,nm,e,h])=>{const r=addNode(P,bld,"FLOOR",c,nm,null,{elev:+e.toFixed(3),height:h});discs.forEach(dc=>addNode(P,r.id,"DISCIPLINE",dc,DISC[dc][0],dc))});
+  P.open[bld]=true;return null;
+}
+
+const projects=[
+ makeProject({code:"RFY-2026",name:"Panipat Refinery Expansion",ptype:"IndustrialPlant",tpl:"SP3D",client:"IOCL",place:"Panipat, Haryana",units:"Metric · m, m², t, INR",plot:"2,50,000 m²",built:"—",dates:"01-01-2027 → 30-06-2029",origin:"E 1000 · N 2000 · El 100"},
+  [["AREA","A100","Process Area",null,[["UNIT","U110","Crude Distillation Unit",null,[
+     ["SYSTEM","CW","Cooling water",null,[["DISCIPLINE","PIP","Piping","PIP",[["PIPELINE","110-CW-2001","CW supply header"]]]]],
+     ["DISCIPLINE","CIV","Civil","CIV",[["FOUNDATION","F-101","Column C-101 foundation"],["CIVIL_WORK","RD-01","Unit road and drain"]]],
+     ["DISCIPLINE","STR","Structural","STR",[["STRUCTURE","PR-01","Main pipe rack",null,[["STRUCTURE","PR-01-T1","Tier 1 framing"]]]]],
+     ["DISCIPLINE","EQP","Equipment","EQP",[["EQUIPMENT","C-101","Crude column"],["EQUIPMENT","E-101A","Crude preheat exchanger"],["EQUIPMENT","P-101A","Crude feed pump"]]],
+     ["DISCIPLINE","PIP","Piping","PIP",[["PIPELINE","110-P-1001","Crude feed line"]]],
+     ["DISCIPLINE","INS","Instrumentation","INS",[["CABLEWAY","IT-110","Instrument tray route"]]],
+     ["BUILDING","SUB-1","Substation 1",null,[]]]],
+   ["UNIT","U120","Vacuum Distillation Unit",null,[]]]],
+   ["AREA","A900","Offsites & Utilities",null,[["DISCIPLINE","CIV","Civil","CIV",[["CIVIL_WORK","BW-01","Boundary wall"]]]]]]),
+ makeProject({code:"TWR-A",name:"Green Heights Tower A",ptype:"Building",tpl:"BUILDING",client:"Green Heights Developers",place:"Pune, Maharashtra",units:"Metric · m, m², t, INR",plot:"8,000 m²",built:"42,000 m²",dates:"01-02-2027 → 31-12-2029",origin:"E 0 · N 0 · El 560"},
+  [["DISCIPLINE","CIV","Civil","CIV",[["CIVIL_WORK","EXT-RD","External roads and drains"]]],["BUILDING","T1","Tower 1",null,[["DISCIPLINE","STR","Structural","STR",[["FOUNDATION","RAFT","Raft foundation"]]]]]]),
+ makeProject({code:"OFF-1",name:"Wellhead Platform WHP-1",ptype:"OilAndGas",tpl:"E3D",client:"ONGC",place:"Mumbai High, Arabian Sea",units:"Metric · m, m², t, USD",plot:"—",built:"1,850 m²",dates:"01-10-2027 → 30-09-2028",origin:"E 712340 · N 2117600 · El 0"},
+  [["SITE","SITE-TOPSIDE","Topside",null,[["ZONE","ZONE-STR-MD","Main deck steel","STR",[["STRUCTURE","FRMW-MD","Main deck framework"]]],["ZONE","ZONE-EQP-MD","Main deck equipment","EQP",[["EQUIPMENT","V-1001","Test separator"],["EQUIPMENT","P-1001A","Produced water pump"]]],["ZONE","ZONE-PIP-MD","Main deck piping","PIP",[["PIPELINE","6-HC-1001","Production header"]]]]],["SITE","SITE-JACKET","Jacket",null,[["ZONE","ZONE-STR-JK","Jacket steel","STR",[]]]]]),
+ makeProject({code:"SHED-01",name:"Warehouse Shed & Pipe Rack, Dahej",ptype:"StructuralSteel",tpl:"STEEL",client:"Sample Chemicals Ltd",place:"Dahej, Gujarat",units:"Metric · m, m², t, INR",plot:"12,000 m²",built:"2,136 m²",dates:"01-03-2027 → 31-12-2027",origin:"E 0 · N 0 · El 0"},
+  [["STEEL_STRUCTURE","WH-1","Warehouse 30 m × 60 m, 11 portal frames @ 6 m",null,[["MEMBER_GROUP","PF","Portal frames (plastic design)",null,[["MEMBER","PF-COL","Portal column",null,null,{mb:{cat:"PORTAL",sec:"ISMB 500",len:9,qty:22,grade:"E350"}}],["MEMBER","PF-RAF","Portal rafter",null,null,{mb:{cat:"PORTAL",sec:"ISMB 450",len:15.075,qty:22,grade:"E350"}}]]],["MEMBER_GROUP","GC","Gable end columns",null,[["MEMBER","GC-1","Gable column",null,null,{mb:{cat:"COLUMN",sec:"ISMB 300",len:10,qty:8,grade:"E250"}}]]],["MEMBER_GROUP","CG","Crane girders (10 t EOT)",null,[["MEMBER","CG-1","Crane girder",null,null,{mb:{cat:"PLATE_GIRDER",sec:"PG 700x300x10x20",len:6,qty:20,grade:"E350"}}]]],["MEMBER_GROUP","PUR","Roof purlins",null,[["MEMBER","PUR-1","Roof purlin, 22 lines × 10 bays",null,null,{mb:{cat:"PURLIN",sec:"LC 200x75x20x2.5",len:6,qty:220,grade:"E250"}}]]],["MEMBER_GROUP","GRT","Side girts",null,[["MEMBER","GRT-1","Side girt, 2 sides × 5 lines × 10 bays",null,null,{mb:{cat:"PURLIN",sec:"LC 150x60x20x2.0",len:6,qty:100,grade:"E250"}}]]],["MEMBER_GROUP","BR","Bracing",null,[["MEMBER","RB-1","Roof X-bracing",null,null,{mb:{cat:"BRACING",sec:"ISA 75x75x8",len:9.605,qty:16,grade:"E250"}}],["MEMBER","WB-1","Wall X-bracing",null,null,{mb:{cat:"BRACING",sec:"ISA 90x90x8",len:10.817,qty:8,grade:"E250"}}]]]]],["STEEL_STRUCTURE","PR-01","Pipe rack, 8 bents @ 6 m, 6 m wide",null,[["MEMBER_GROUP","COL","Rack columns",null,[["MEMBER","PR-C","Bent column",null,null,{mb:{cat:"COLUMN",sec:"ISHB 250",len:8,qty:16,grade:"E250"}}]]],["FLOOR","EL5000","Tier 1, EL +5.000",null,[["MEMBER_GROUP","BM","Tier 1 beams",null,[["MEMBER","T1-TB","Transverse beam",null,null,{mb:{cat:"BEAM",sec:"ISMB 300",len:6,qty:8,grade:"E250"}}],["MEMBER","T1-LB","Longitudinal beam",null,null,{mb:{cat:"BEAM",sec:"ISMC 200",len:6,qty:14,grade:"E250"}}]]]],{elev:5}],["FLOOR","EL7500","Tier 2, EL +7.500",null,[["MEMBER_GROUP","BM","Tier 2 beams",null,[["MEMBER","T2-TB","Transverse beam",null,null,{mb:{cat:"BEAM",sec:"ISMB 300",len:6,qty:8,grade:"E250"}}],["MEMBER","T2-LB","Longitudinal beam",null,null,{mb:{cat:"BEAM",sec:"ISMC 200",len:6,qty:14,grade:"E250"}}]]],["MEMBER_GROUP","WW","Tubular walkway frame",null,[["MEMBER","WW-1","Walkway chord",null,null,{mb:{cat:"TUBULAR",sec:"CHS 88.9x4.05",len:6,qty:14,grade:"E250"}}]]]],{elev:7.5}],["MEMBER_GROUP","BR","Rack bracing",null,[["MEMBER","PR-B","Vertical bracing",null,null,{mb:{cat:"BRACING",sec:"ISA 75x75x6",len:7.81,qty:8,grade:"E250"}}]]]]]]),
+];
+{const P=projects[1];const t1=Object.values(P.nodes).find(n=>n.code==="T1");genFloors(P,t1.id,{b:2,n:12,gh:4.5,th:3.15,bh:3.6,discs:["CIV","STR","ELE"],ter:true});P.open[t1.id]=true;P.sel=t1.id}
+{const P=projects[0];P.sel=Object.values(P.nodes).find(n=>n.code==="U110").id}
+{const P=projects[2];P.sel=Object.values(P.nodes).find(n=>n.code==="ZONE-EQP-MD").id}
+{const P=projects[3];P.sel=Object.values(P.nodes).find(n=>n.code==="PF-COL").id}
+let cur=projects[3];let flash=null;
+
+function renderTabs(){$("tabs").innerHTML=projects.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="${p===cur}">${esc(p.code)}</button>`).join("")}
+function renderFacts(){const p=cur;$("pname").textContent=p.name;$("facts").innerHTML=[[TPL[p.tpl].name,"Hierarchy template"],[p.client,"Client"],[p.place,"Place"],[p.units,"Units"],[p.plot,"Plot area"],[p.built,"Built-up area"],[p.dates,"Planned dates"],[p.origin,"Plant origin"]].map(([v,l])=>`<div><b title="${esc(v)}">${esc(v)}</b><span>${l}</span></div>`).join("")}
+function renderTree(){
+  const P=cur;const rows=[];
+  const walk=(id,depth)=>{const n=P.nodes[id];const k=kids(P,id);const open=P.open[id];
+    rows.push(`<div class="row${P.sel===id?" sel":""}" role="treeitem" data-id="${id}" style="padding-left:${depth*18}px"><span class="tw" data-tg="${id}">${k.length?(open?"▾":"▸"):""}</span>${n.disc?`<span class="dc" style="background:${DISC[n.disc][1]}" title="${DISC[n.disc][0]}"></span>`:""}<span class="ty">${n.type}</span><span class="cd">${esc(n.code)}</span><span class="nm">${esc(n.name)}</span>${n.elev!=null?`<span class="el">${n.elev>=0?"+":""}${n.elev.toFixed(2)}</span>`:""}${n.mb?`<span class="el">${esc(n.mb.sec)} · ${t3(wt(n.mb))} t</span>`:""}</div>`);
+    if(open)k.forEach(c=>walk(c.id,depth+1));};
+  walk(P.root,0);$("tree").innerHTML=rows.join("");
+  $("treeTitle").textContent="Hierarchy · "+TPL[P.tpl].name;$("treeCount").textContent=Object.keys(P.nodes).length+" nodes";
+}
+function renderDetail(){
+  const P=cur;const n=P.nodes[P.sel]||P.nodes[P.root];P.sel=n.id;const al=allowed(P,n.type);const isRoot=n.id===P.root;
+  $("selTitle").textContent=n.code;$("selType").textContent=TYPES[n.type];
+  const discOpts=(sel)=>`<option value="">${n.disc?"Inherit ("+n.disc+")":"None"}</option>`+Object.entries(DISC).map(([c,[nm]])=>`<option value="${c}"${c===sel?" selected":""}>${c} · ${nm}</option>`).join("");
+  $("detail").innerHTML=`<p class="path">${esc(pathOf(P,n.id))}</p>
+  <dl><dt>Name</dt><dd>${esc(n.name)}</dd><dt>Discipline</dt><dd>${n.disc?esc(n.disc+" · "+DISC[n.disc][0]):"—"}</dd>${n.elev!=null?`<dt>Elevation</dt><dd>${n.elev.toFixed(2)} m${n.height?` · height ${n.height.toFixed(2)} m`:""}</dd>`:""}<dt>Below it</dt><dd>${count(P,n.id)} node(s)</dd><dt>Can contain</dt><dd>${al.length?al.map(t=>TYPES[t]).join(", "):"nothing (leaf)"}</dd>${branchWt(P,n.id)&&!n.mb?`<dt>Steel below</dt><dd>${t3(branchWt(P,n.id))} t</dd>`:""}</dl>
+  ${n.type==="MEMBER"?memberBlock(n):""}
+  ${al.length?`<form id="addForm"><div class="f2"><label>Add child type<select id="a-type">${al.map(t=>`<option value="${t}">${TYPES[t]}</option>`).join("")}</select></label><label>Code<input id="a-code" placeholder="e.g. ${n.type==="AREA"?"U130":n.type==="DISCIPLINE"?"P-102":"A200"}"></label></div><div class="f2"><label>Name<input id="a-name"></label><label>Discipline<select id="a-disc">${discOpts("")}</select></label></div><div id="a-mem" ${al[0]==="MEMBER"?"":"hidden"}>${memFields("a",{cat:"BEAM",sec:"ISMB 300",len:6,qty:1,grade:"E250"})}</div><div class="btns"><button class="b" type="submit">Add child</button>${isRoot?"":`<button class="b r" type="button" id="delBtn">Delete${count(P,n.id)?" branch":""}</button>`}</div></form>`:(isRoot?"":`<div class="btns"><button class="b r" type="button" id="delBtn">Delete</button></div>`)}
+  ${al.includes("FLOOR")?`<form id="flForm" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><h3 style="font-size:16px">Generate floors</h3><div class="f2"><label>Basements<input id="f-b" type="number" min="0" max="20" value="1"></label><label>Floors above GF<input id="f-n" type="number" min="0" max="300" value="4"></label><label>Typical height (m)<input id="f-th" type="number" step="0.05" min="0.5" value="3.5"></label><label>Ground height (m)<input id="f-gh" type="number" step="0.05" min="0.5" value="4.5"></label></div><div class="chips">${["CIV","STR","ELE","PLB","HVAC"].map(c=>`<label><input type="checkbox" value="${c}"${c!=="HVAC"&&c!=="PLB"?" checked":""}>${c}</label>`).join("")}</div><div class="btns"><button class="b g" type="submit">Generate B…GF…L…TER</button></div></form>`:""}
+  <p class="msg ${flash?.[0]||""}" id="msg">${esc(flash?.[1]||"")}</p>`;
+  flash=null;
+}
+function memFields(px,mb){
+  return `<div class="memf"><div class="f2"><label>Member category<select id="${px}-cat">${Object.entries(CATS).map(([c,[nm,r]])=>`<option value="${c}"${c===mb.cat?" selected":""}>${nm} · ${REFS[r][0]}</option>`).join("")}</select></label><label>Section<select id="${px}-sec">${SECTIONS.map(r=>`<option${r[0]===mb.sec?" selected":""}>${esc(r[0])}</option>`).join("")}</select></label></div>
+  <div class="f2"><label>Length (m)<input id="${px}-len" type="number" step="0.001" min="0" value="${mb.len}"></label><label>Quantity<input id="${px}-qty" type="number" min="1" value="${mb.qty}"></label><label>Grade (IS 2062)<select id="${px}-grade">${GRADES.map(g=>`<option${g===mb.grade?" selected":""}>${g}</option>`).join("")}</select></label></div></div>`}
+function readMem(px){return{cat:$(px+"-cat").value,sec:$(px+"-sec").value,len:+$(px+"-len").value,qty:Math.floor(+$(px+"-qty").value),grade:$(px+"-grade").value}}
+function memberBlock(n){
+  if(!n.mb)return`<form id="memForm"><h3 style="font-size:16px">Steel details</h3>${memFields("m",{cat:"BEAM",sec:"ISMB 300",len:6,qty:1,grade:"E250"})}<div class="btns"><button class="b" type="submit">Save steel details</button></div></form>`;
+  const sc=SEC[n.mb.sec],c=CATS[n.mb.cat];
+  return`<div class="scroll"><table><tbody>
+  <tr><th>Role</th><td>${c[0]} <span class="ref">${REFS[c[1]][0]}</span></td></tr>
+  <tr><th>Section</th><td>${esc(sc.d)} <span class="ref">${REFS[sc.ref][0]}</span></td></tr>
+  <tr><th>D × B × tw × tf</th><td>${sc.D} × ${sc.B} × ${sc.tw} × ${sc.tf} mm</td></tr>
+  <tr><th>Area · mass</th><td>${sc.A} cm² · ${sc.m} kg/m</td></tr>
+  <tr><th>Grade</th><td>IS 2062 ${n.mb.grade}</td></tr>
+  <tr><th>Length × qty</th><td>${n.mb.len} m × ${n.mb.qty}</td></tr>
+  <tr><th>Weight</th><td><b>${t3(wt(n.mb))} t</b> <span style="color:var(--mute)">= ${sc.m} × ${n.mb.len} × ${n.mb.qty} ÷ 1000</span></td></tr>
+  </tbody></table></div>
+  <form id="memForm" style="margin-top:12px"><details><summary style="cursor:pointer;color:var(--co2);font-weight:600">Change section, length or quantity</summary><div style="margin-top:10px;display:grid;gap:10px">${memFields("m",n.mb)}<div class="btns"><button class="b" type="submit">Save steel details</button></div></div></details></form>`}
+function branchWt(P,id){const n=P.nodes[id];return(n.mb?wt(n.mb):0)+kids(P,id).reduce((a,k)=>a+branchWt(P,k.id),0)}
+function membersOf(P){return Object.values(P.nodes).filter(n=>n.mb)}
+function structureOf(P,id){let s=null;for(let n=P.nodes[id];n;n=P.nodes[n.parent])if(n.type==="STEEL_STRUCTURE"||n.type==="STRUCTURE")s=n;return s}
+function renderTakeoff(){
+  const P=cur,ms=membersOf(P);$("tkPanel").hidden=!ms.length;if(!ms.length)return;
+  const total=ms.reduce((a,n)=>a+wt(n.mb),0),pieces=ms.reduce((a,n)=>a+n.mb.qty,0);
+  const group=(f,lab)=>{const g={};ms.forEach(n=>{const k=f(n);g[k]=(g[k]||0)+wt(n.mb)});const e=Object.entries(g).sort((a,b)=>b[1]-a[1]);const mx=e[0][1];
+    return`<div class="bars">${e.map(([k,v])=>`<div class="bar"><span class="t">${lab(k)}</span><span class="v">${t3(v)} t</span><span class="k"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span></div>`).join("")}</div>`};
+  $("takeoff").innerHTML=`<p class="tot">${t3(total)} t <small>${pieces.toLocaleString("en-IN")} pieces · ${ms.length} member records</small></p>
+  <div class="tk"><div><h3>By SP 6 design part</h3>${group(n=>CATS[n.mb.cat][1],k=>`<span class="ref">${REFS[k][0]}</span> ${REFS[k][1]}`)}</div>
+  <div><h3>By structure</h3>${group(n=>{const s=structureOf(P,n.id);return s?s.id:"-"},k=>k==="-"?"(none)":esc(P.nodes[k].code+" · "+P.nodes[k].name))}</div>
+  <div><h3>By section library part</h3>${group(n=>SEC[n.mb.sec].ref,k=>`<span class="ref">${REFS[k][0]}</span> ${REFS[k][1]}`)}<h3 style="margin-top:16px">By grade</h3>${group(n=>n.mb.grade,k=>"IS 2062 "+k)}</div></div>
+  <h3 style="font-size:15px;margin:20px 0 8px">Member schedule</h3>
+  <div class="scroll"><table><thead><tr><th>Member</th><th>Role</th><th>Section</th><th class="n">kg/m</th><th class="n">Length m</th><th class="n">Qty</th><th>Grade</th><th class="n">Weight t</th></tr></thead><tbody>
+  ${ms.sort((a,b)=>pathOf(P,a.id)<pathOf(P,b.id)?-1:1).map(n=>`<tr><td>${esc(pathOf(P,n.id).split("/").slice(2).join("/"))}</td><td>${CATS[n.mb.cat][0]} <span class="ref">${REFS[CATS[n.mb.cat][1]][0]}</span></td><td>${esc(n.mb.sec)}</td><td class="n">${SEC[n.mb.sec].m}</td><td class="n">${n.mb.len}</td><td class="n">${n.mb.qty}</td><td>${n.mb.grade}</td><td class="n">${t3(wt(n.mb))}</td></tr>`).join("")}
+  <tr><th colspan="7">Total</th><th class="n">${t3(total)}</th></tr></tbody></table></div>`;
+}
+function renderLibrary(){
+  $("refTable").innerHTML=`<thead><tr><th>Part</th><th>Title</th><th>Used for</th><th class="n">Sections</th><th>Member roles</th></tr></thead><tbody>${Object.entries(REFS).map(([k,[c,t,cov]])=>`<tr><td><span class="ref">${c}</span></td><td>${t}</td><td class="w">${cov}</td><td class="n">${SECTIONS.filter(r=>r[9]===k).length}</td><td class="w">${Object.values(CATS).filter(x=>x[1]===k).map(x=>x[0]).join(", ")||"—"}</td></tr>`).join("")}</tbody>`;
+  const se=$("lib-series").value,re=$("lib-ref").value;
+  const rows=SECTIONS.filter(r=>(!se||r[1]===se)&&(!re||r[9]===re));
+  $("libTable").innerHTML=`<thead><tr><th>Designation</th><th>Shape</th><th class="n">D</th><th class="n">B</th><th class="n">tw</th><th class="n">tf</th><th class="n">Area cm²</th><th class="n">kg/m</th><th>Part</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${r[2]}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td><td class="n">${r[5]}</td><td class="n">${r[6]}</td><td class="n">${r[7]}</td><td class="n">${r[8]}</td><td><span class="ref">${REFS[r[9]][0]}</span></td></tr>`).join("")}</tbody>`;
+}
+$("lib-series").innerHTML=`<option value="">All series</option>`+[...new Set(SECTIONS.map(r=>r[1]))].map(x=>`<option>${x}</option>`).join("");
+$("lib-ref").innerHTML=`<option value="">All parts</option>`+Object.entries(REFS).map(([k,[c]])=>`<option value="${k}">${c}</option>`).join("");
+$("lib-series").addEventListener("change",renderLibrary);$("lib-ref").addEventListener("change",renderLibrary);
+function buildingFor(P,id){for(let n=P.nodes[id];n;n=P.nodes[n.parent])if(n.type==="BUILDING")return n;return null}
+const fig=$("fig");
+function drawSection(){
+  const P=cur;const b=buildingFor(P,P.sel)||Object.values(P.nodes).find(n=>n.type==="BUILDING"&&kids(P,n.id).some(k=>k.type==="FLOOR"));
+  const fl=b?kids(P,b.id).filter(k=>k.type==="FLOOR").sort((x,y)=>x.elev-y.elev):[];
+  $("secName").textContent=b?b.code+" · "+b.name:"";
+  const W=fig.clientWidth,H=fig.clientHeight;
+  if(!fl.length){fig.innerHTML=`<svg><text x="${W/2}" y="${H/2}" text-anchor="middle" style="fill:var(--mute)">${b?"Select "+esc(b.code)+" and generate floors":"No building in this project. Add one to see floors at true elevation."}</text></svg>`;return}
+  const top=fl[fl.length-1].elev+(fl[fl.length-1].height||1.2),bot=fl[0].elev;const m={t:12,b:12,l:66,r:120};
+  const y=e=>m.t+(top-e)/(top-bot)*(H-m.t-m.b);const x0=m.l,x1=W-m.r;const selF=P.nodes[P.sel];
+  const step=Math.ceil(fl.length*16/(H-24));
+  let s=`<line x1="${x0-20}" x2="${x1+10}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ok)" stroke-dasharray="4 3"/><text x="${x1+14}" y="${y(0)+4}" style="fill:var(--ok)">Ground ±0.00</text>`;
+  fl.forEach((f,i)=>{const hh=f.height||1.2;const yt=y(f.elev+hh),yb=y(f.elev);const on=selF&&(selF.id===f.id||buildingFor(P,selF.id)&&pathOf(P,selF.id).startsWith(pathOf(P,f.id)+"/"));
+    s+=`<rect data-id="${f.id}" x="${x0}" y="${yt}" width="${x1-x0}" height="${Math.max(1,yb-yt-1)}" fill="${on?"var(--co2)":f.elev<0?"color-mix(in srgb,var(--mute) 30%,transparent)":"var(--zone)"}" stroke="var(--line)" style="cursor:pointer"/>`;
+    if(i%step===0||on||i===fl.length-1)s+=`<text x="${x0-8}" y="${yb-2}" text-anchor="end">${f.elev>=0?"+":""}${f.elev.toFixed(2)}</text><text x="${x1+8}" y="${(yt+yb)/2+4}"${on?' style="font-weight:600"':""}>${esc(f.code)}</text>`;});
+  fig.innerHTML=`<svg>${s}</svg>`;
+}
+const ro=new ResizeObserver(drawSection);ro.observe(fig);
+function render(){renderTabs();renderFacts();renderTree();renderDetail();$("secPanel").hidden=!Object.values(cur.nodes).some(n=>n.type==="BUILDING");drawSection();renderTakeoff()}
+
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cur=projects[+b.dataset.i];render()}});
+$("tree").addEventListener("click",e=>{const tg=e.target.closest("[data-tg]");if(tg&&tg.textContent){cur.open[tg.dataset.tg]=!cur.open[tg.dataset.tg];renderTree();return}const r=e.target.closest(".row");if(r){cur.sel=r.dataset.id;renderTree();renderDetail();drawSection()}});
+fig.addEventListener("click",e=>{const r=e.target.closest("rect[data-id]");if(r){cur.sel=r.dataset.id;for(let n=cur.nodes[cur.sel];n;n=cur.nodes[n.parent])cur.open[n.id]=true;render()}});
+$("detail").addEventListener("submit",e=>{e.preventDefault();const P=cur;
+  const fail=t=>{const m=$("msg");m.className="msg e";m.textContent=t};
+  if(e.target.id==="memForm"){const mb=readMem("m");const er=memberErr(mb);if(er){fail(er);return}
+    P.nodes[P.sel].mb=mb;flash=["k",`Saved: ${t3(wt(mb))} t`];render();return}
+  if(e.target.id==="addForm"){const ty=$("a-type").value;const r=addNode(P,P.sel,ty,$("a-code").value,$("a-name").value,$("a-disc").value,ty==="MEMBER"?{mb:readMem("a")}:{});
+    if(r.err){fail(r.err);return}P.open[P.sel]=true;flash=["k",`Added ${pathOf(P,r.id)}`];render();}
+  if(e.target.id==="flForm"){const discs=[...e.target.querySelectorAll(".chips input:checked")].map(i=>i.value);
+    const err=genFloors(P,P.sel,{b:+$("f-b").value,n:+$("f-n").value,th:+$("f-th").value,gh:+$("f-gh").value,bh:+$("f-th").value,discs,ter:true});
+    flash=err?["e",err]:["k","Floors generated with elevations."];render();}});
+$("detail").addEventListener("change",e=>{if(e.target.id==="a-type")$("a-mem").hidden=e.target.value!=="MEMBER"});
+let armed=null;
+$("detail").addEventListener("click",e=>{if(e.target.id!=="delBtn")return;const P=cur;const n=P.nodes[P.sel];const c=count(P,n.id);
+  if(c&&armed!==n.id){armed=n.id;e.target.textContent=`Confirm: delete ${c+1} nodes`;return}
+  armed=null;const parent=n.parent;removeNode(P,n.id);P.sel=parent;flash=["k",`Deleted ${c+1} node(s).`];render();});
+
+$("np-type").innerHTML=Object.keys(PTYPES).map(t=>`<option${t==="Building"?" selected":""}>${t}</option>`).join("");
+const syncTpl=()=>{$("np-tpl").innerHTML=Object.entries(TPL).map(([c,t])=>`<option value="${c}"${c===PTYPES[$("np-type").value]?" selected":""}>${c} · ${t.name}</option>`).join("")};
+syncTpl();$("np-type").addEventListener("change",syncTpl);
+$("newForm").addEventListener("submit",e=>{e.preventDefault();const code=$("np-code").value.trim().toUpperCase();const msg=$("np-msg");
+  if(!/^[A-Z0-9][A-Z0-9._-]*$/.test(code)){msg.className="msg e";msg.textContent="Project code may use letters, digits, - _ . only.";return}
+  if(projects.some(p=>p.code===code)){msg.className="msg e";msg.textContent=`A project with code '${code}' already exists.`;return}
+  if(!$("np-name").value.trim()){msg.className="msg e";msg.textContent="Project name is required.";return}
+  const imp=$("np-units").value==="Imperial";const au=imp?"ft²":"m²";const fmt=v=>v?Number(v).toLocaleString("en-IN")+" "+au:"—";
+  const P=makeProject({code,name:$("np-name").value.trim(),ptype:$("np-type").value,tpl:$("np-tpl").value,client:$("np-client").value||"—",place:[$("np-city").value,$("np-state").value,$("np-country").value].filter(Boolean).join(", ")||"—",units:imp?"Imperial · ft, ft², lb, USD":"Metric · m, m², t, INR",plot:fmt($("np-plot").value),built:fmt($("np-built").value),dates:$("np-start").value?$("np-start").value.split("-").reverse().join("-")+" →":"—",origin:"E 0 · N 0 · El 0"},[]);
+  P.sel=P.root;projects.push(P);cur=P;msg.className="msg k";msg.textContent=`Created ${code} with root ${TPL[P.tpl].root} node. Add children from the Node panel.`;render();scrollTo({top:0,behavior:"smooth"});});
+
+renderLibrary();render();
+}
+</script>

@@ -8,6 +8,7 @@ public enum ProjectType
     PowerPlant,
     Building,          // residential / commercial: building-floor breakdown
     Infrastructure,    // road, bridge, metro, pipeline: chainage / segment breakdown
+    StructuralSteel,   // sheds, pipe racks, steel buildings: structure / level / member breakdown (SP 6)
     Other
 }
 

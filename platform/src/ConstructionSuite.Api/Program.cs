@@ -52,6 +52,7 @@ app.MapGet("/", () => Results.Redirect("/swagger"));
 app.MapReferenceEndpoints();
 app.MapProjectEndpoints();
 app.MapHierarchyEndpoints();
+app.MapStructuralEndpoints();
 
 app.Run();
 

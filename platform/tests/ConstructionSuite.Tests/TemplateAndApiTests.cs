@@ -95,7 +95,7 @@ public class ApiTests : IClassFixture<ApiTests.Factory>
     public async Task Catalogue_lists_templates_and_disciplines()
     {
         var templates = await _http.GetFromJsonAsync<List<TemplateDto>>("/api/hierarchy-templates", Json);
-        Assert.Equal(["BUILDING", "E3D", "INFRA", "SP3D"], templates!.Select(x => x.Code));
+        Assert.Equal(["BUILDING", "E3D", "INFRA", "SP3D", "STEEL"], templates!.Select(x => x.Code));
         var disciplines = await _http.GetStringAsync("/api/disciplines");
         Assert.Contains("Structural", disciplines);
     }

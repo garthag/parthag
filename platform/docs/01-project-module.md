@@ -109,7 +109,9 @@ FPS Fire Protection · TEL Telecom.
 A node with no discipline of its own **inherits** it from its parent, so a pump
 under a `DISCIPLINE (EQP)` group is an EQP item. Changing the group's discipline updates the inherited items.
 
-## 2. The four built-in templates
+## 2. The built-in templates
+
+Five templates ship: SP3D, E3D, Building, Infrastructure, and Structural steel (STEEL, see [02-structural-steel-sp6.md](02-structural-steel-sp6.md)).
 
 **SP3D style**, the default for industrial plants and power plants:
 ```

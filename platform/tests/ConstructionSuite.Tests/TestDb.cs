@@ -17,6 +17,8 @@ public sealed class TestDb : IAsyncDisposable
     public HierarchyService Hierarchy { get; }
     public ProjectService Projects { get; }
     public ReferenceService Reference { get; }
+    public StructuralService Structural { get; }
+    public SampleProjects Samples { get; }
 
     private TestDb()
     {
@@ -36,6 +38,8 @@ public sealed class TestDb : IAsyncDisposable
         Hierarchy = new HierarchyService(Db);
         Projects = new ProjectService(Db, Hierarchy);
         Reference = new ReferenceService(Db);
+        Structural = new StructuralService(Db);
+        Samples = new SampleProjects(Db, Projects);
     }
 
     public static async Task<TestDb> CreateAsync()

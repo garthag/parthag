@@ -6,7 +6,8 @@ organise project data. It is built one module at a time:
 
 | # | Module | Status |
 |---|--------|--------|
-| 1 | **Project setup & hierarchy (PBS)** | ✅ this release |
+| 1 | **Project setup & hierarchy (PBS)** | ✅ done |
+| 1a | **Structural steel to SP 6(1)–6(6)**: section library, members, steel take-off | ✅ done |
 | 2 | WBS & activities (P6-style) linked to hierarchy nodes | planned |
 | 3 | Schedule: CPM, calendars, baselines | planned |
 | 4 | BOQ / quantities & cost (SAP-style cost codes) | planned |
@@ -25,12 +26,15 @@ platform/
 ├── src/
 │   ├── ConstructionSuite.Domain/          entities and rules, no dependencies
 │   │   ├── Projects/                      Project, location, coordinates, units
-│   │   └── Hierarchy/                     nodes, node types, templates, disciplines, catalogue
+│   │   ├── Hierarchy/                     nodes, node types, templates, disciplines, catalogue
+│   │   └── Structural/                    SP 6 references, member roles, steel sections, members
 │   ├── ConstructionSuite.Infrastructure/  EF Core DbContext, seeding, services
 │   └── ConstructionSuite.Api/             REST endpoints, Swagger, sample requests (.http)
-├── tests/ConstructionSuite.Tests/         35 tests (service + HTTP), SQLite or PostgreSQL
+├── tests/ConstructionSuite.Tests/         59 tests (service + HTTP), SQLite or PostgreSQL
 ├── database/postgres-schema.sql           generated DDL
-└── docs/01-project-module.md              data-structure design (read this)
+├── docs/01-project-module.md              data-structure design (read this)
+├── docs/02-structural-steel-sp6.md        structural steel: SP 6 parts, sections, take-off
+└── docs/preview/project-explorer.html     clickable browser preview with sample data (open the file directly)
 ```
 
 ## Run it
@@ -88,6 +92,18 @@ dotnet run --project src/ConstructionSuite.Api -- --export-sql postgres > databa
 | PUT | `/api/projects/{id}/nodes/{nodeId}` | Rename, re-code, change discipline, levels, attributes |
 | POST | `/api/projects/{id}/nodes/{nodeId}/move` | Move to a new parent / position |
 | DELETE | `/api/projects/{id}/nodes/{nodeId}?recursive=true` | Delete a node or branch |
+
+**Structural steel (SP 6)**
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/design-references` | SP 6(1) … SP 6(6) and what each covers |
+| GET | `/api/member-categories` | Column, beam, plate girder, bracing, purlin, tubular, portal, each with its SP 6 part |
+| GET / POST | `/api/steel-sections?series=&shape=&reference=` | Section library / add a plate girder, tube, angle or cold-formed section from dimensions |
+| GET | `/api/projects/{id}/members?under=` | Member schedule |
+| GET / PUT | `/api/projects/{id}/nodes/{nodeId}/member` | Section, grade, length and quantity of a MEMBER node |
+| GET | `/api/projects/{id}/steel-takeoff?under=` | Tonnage by SP 6 part, role, section, grade and structure |
+| POST | `/api/samples/steel-project` | Sample warehouse shed and pipe rack (about 93 t) |
 
 Errors come back as RFC 7807 problem details: **400** when a rule is broken
 (e.g. *"Template SP3D does not allow FLOOR under PLANT (allowed: AREA)"*),

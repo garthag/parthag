@@ -1,6 +1,7 @@
 using System.Text;
 using ConstructionSuite.Domain.Hierarchy;
 using ConstructionSuite.Domain.Projects;
+using ConstructionSuite.Domain.Structural;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -14,6 +15,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<HierarchyRule> Rules => Set<HierarchyRule>();
     public DbSet<NodeType> NodeTypes => Set<NodeType>();
     public DbSet<Discipline> Disciplines => Set<Discipline>();
+    public DbSet<DesignReference> DesignReferences => Set<DesignReference>();
+    public DbSet<MemberCategory> MemberCategories => Set<MemberCategory>();
+    public DbSet<SteelSection> SteelSections => Set<SteelSection>();
+    public DbSet<StructuralMember> Members => Set<StructuralMember>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -136,6 +141,59 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.ProjectId, x.ParentId, x.SortOrder });
             e.HasIndex(x => new { x.ProjectId, x.NodeTypeCode });
             e.HasIndex(x => new { x.ProjectId, x.DisciplineCode });
+        });
+
+        b.Entity<DesignReference>(e =>
+        {
+            e.ToTable("design_reference");
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Title).HasMaxLength(300).IsRequired();
+            e.Property(x => x.Covers).HasMaxLength(1000);
+        });
+
+        b.Entity<MemberCategory>(e =>
+        {
+            e.ToTable("member_category");
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(30);
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.DesignReferenceCode).HasMaxLength(20);
+            e.Property(x => x.RequiredShape).HasConversion<string>().HasMaxLength(20);
+            e.HasOne<DesignReference>().WithMany().HasForeignKey(x => x.DesignReferenceCode).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<SteelSection>(e =>
+        {
+            e.ToTable("steel_section");
+            e.HasKey(x => x.Designation);
+            e.Property(x => x.Designation).HasMaxLength(60);
+            e.Property(x => x.Series).HasMaxLength(10);
+            e.Property(x => x.Shape).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.DesignReferenceCode).HasMaxLength(20);
+            foreach (var p in new[] { nameof(SteelSection.Depth), nameof(SteelSection.Width), nameof(SteelSection.WebThickness),
+                         nameof(SteelSection.FlangeThickness), nameof(SteelSection.Lip) })
+                e.Property(p).HasPrecision(9, 2);
+            e.Property(x => x.AreaCm2).HasPrecision(10, 2);
+            e.Property(x => x.MassKgPerM).HasPrecision(10, 2);
+            e.HasIndex(x => new { x.Series, x.Depth });
+            e.HasOne<DesignReference>().WithMany().HasForeignKey(x => x.DesignReferenceCode).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<StructuralMember>(e =>
+        {
+            e.ToTable("structural_member");
+            e.HasKey(x => x.NodeId);
+            e.Property(x => x.CategoryCode).HasMaxLength(30);
+            e.Property(x => x.SectionDesignation).HasMaxLength(60);
+            e.Property(x => x.Grade).HasMaxLength(10);
+            e.Property(x => x.LengthM).HasPrecision(10, 3);
+            e.Property(x => x.Remarks).HasMaxLength(500);
+            e.HasOne(x => x.Node).WithOne().HasForeignKey<StructuralMember>(x => x.NodeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryCode).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionDesignation).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.SectionDesignation);
+            e.HasIndex(x => x.CategoryCode);
         });
 
         ApplySnakeCase(b);

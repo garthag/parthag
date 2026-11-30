@@ -41,6 +41,9 @@ public static class ReferenceData
         // Containers – linear infrastructure
         new() { Code = "ROUTE",   Name = "Route / Corridor", Category = NodeCategory.Container, Description = "Root for road, rail, pipeline projects" },
         new() { Code = "SECTION", Name = "Section / Chainage", Category = NodeCategory.Container, Description = "Stretch between two chainages" },
+        // Containers – structural steel
+        new() { Code = "STEEL_STRUCTURE", Name = "Steel structure", Category = NodeCategory.Container, Description = "Shed, pipe rack, technological structure, platform" },
+        new() { Code = "MEMBER_GROUP", Name = "Member group", Category = NodeCategory.Container, Description = "Columns, rafters, bracing, purlins... of one structure or level" },
         // Discipline group
         new() { Code = "DISCIPLINE", Name = "Discipline", Category = NodeCategory.DisciplineGroup, RequiresDiscipline = true },
         // Items
@@ -51,6 +54,7 @@ public static class ReferenceData
         new() { Code = "CIVIL_WORK", Name = "Civil work", Category = NodeCategory.Item, Description = "Roads, drains, paving, trenches" },
         new() { Code = "CABLEWAY",   Name = "Cableway / Cable tray", Category = NodeCategory.Item },
         new() { Code = "HVAC_DUCT",  Name = "HVAC duct",  Category = NodeCategory.Item },
+        new() { Code = "MEMBER",     Name = "Steel member", Category = NodeCategory.Item, Description = "Column, beam, brace... with section, length and quantity" },
     ];
 
     private static readonly string[] AllItems =
@@ -67,14 +71,16 @@ public static class ReferenceData
             ("BUILDING", ["FLOOR", "DISCIPLINE"]),
             ("FLOOR", ["DISCIPLINE"]),
             ("DISCIPLINE", AllItems),
-            ("STRUCTURE", ["STRUCTURE"])),
+            ("STRUCTURE", ["STRUCTURE", "MEMBER_GROUP"]),
+            ("MEMBER_GROUP", ["MEMBER_GROUP", "MEMBER"])),
 
         Template("E3D", "E3D / PDMS style (World › Site › Zone › Element)", "WORLD",
             "AVEVA E3D database hierarchy. Each zone belongs to one discipline.",
             ("WORLD", ["SITE"]),
             ("SITE", ["ZONE"]),
             ("ZONE", AllItems),
-            ("STRUCTURE", ["STRUCTURE"])),
+            ("STRUCTURE", ["STRUCTURE", "MEMBER_GROUP"]),
+            ("MEMBER_GROUP", ["MEMBER_GROUP", "MEMBER"])),
 
         Template("BUILDING", "Building (Site › Building › Floor › Discipline)", "CAMPUS",
             "Residential, commercial and institutional buildings: towers, floors, pour zones.",
@@ -84,14 +90,24 @@ public static class ReferenceData
             ("SECTOR", ["ROOM", "DISCIPLINE"]),
             ("ROOM", ["DISCIPLINE"]),
             ("DISCIPLINE", AllItems),
-            ("STRUCTURE", ["STRUCTURE"])),
+            ("STRUCTURE", ["STRUCTURE", "MEMBER_GROUP"]),
+            ("MEMBER_GROUP", ["MEMBER_GROUP", "MEMBER"])),
 
         Template("INFRA", "Infrastructure (Route › Section › Discipline)", "ROUTE",
             "Roads, railways, metros, cross-country pipelines split by chainage.",
             ("ROUTE", ["SECTION", "DISCIPLINE"]),
             ("SECTION", ["SECTION", "DISCIPLINE"]),
             ("DISCIPLINE", AllItems),
-            ("STRUCTURE", ["STRUCTURE"])),
+            ("STRUCTURE", ["STRUCTURE", "MEMBER_GROUP"]),
+            ("MEMBER_GROUP", ["MEMBER_GROUP", "MEMBER"])),
+
+        Template("STEEL", "Structural steel (Site › Structure › Level › Member group › Member)", "CAMPUS",
+            "Steel buildings, sheds, pipe racks and platforms designed to the SP 6 handbook. " +
+            "Members carry section, grade, length and quantity for tonnage.",
+            ("CAMPUS", ["STEEL_STRUCTURE"]),
+            ("STEEL_STRUCTURE", ["STEEL_STRUCTURE", "FLOOR", "MEMBER_GROUP"]),
+            ("FLOOR", ["MEMBER_GROUP"]),
+            ("MEMBER_GROUP", ["MEMBER_GROUP", "MEMBER"])),
     ];
 
     /// <summary>The template a new project gets when the user does not choose one.</summary>
@@ -100,6 +116,7 @@ public static class ReferenceData
         Projects.ProjectType.IndustrialPlant or Projects.ProjectType.PowerPlant => "SP3D",
         Projects.ProjectType.OilAndGas => "E3D",
         Projects.ProjectType.Infrastructure => "INFRA",
+        Projects.ProjectType.StructuralSteel => "STEEL",
         _ => "BUILDING"
     };
 

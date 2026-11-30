@@ -1,5 +1,6 @@
 using ConstructionSuite.Domain.Hierarchy;
 using ConstructionSuite.Domain.Projects;
+using ConstructionSuite.Domain.Structural;
 
 namespace ConstructionSuite.Infrastructure.Services;
 
@@ -79,7 +80,9 @@ public record CreateNodeRequest(
     decimal? Elevation = null,
     decimal? Height = null,
     decimal? Area = null,
-    Dictionary<string, string>? Attributes = null);
+    Dictionary<string, string>? Attributes = null,
+    /// <summary>Steel details, for MEMBER nodes only.</summary>
+    MemberInput? Member = null);
 
 public record UpdateNodeRequest(
     string Code,
@@ -104,7 +107,9 @@ public record NodeTreeInput(
     decimal? Height = null,
     decimal? Area = null,
     Dictionary<string, string>? Attributes = null,
-    List<NodeTreeInput>? Children = null);
+    List<NodeTreeInput>? Children = null,
+    /// <summary>Steel details, for MEMBER nodes only.</summary>
+    MemberInput? Member = null);
 
 /// <summary>
 /// Creates floors in one go, e.g. 2 basements + ground + 12 floors + terrace:
@@ -141,3 +146,30 @@ public record TemplateDto(string Code, string Name, string? Description, string 
 
 public record CreateTemplateRequest(string Code, string Name, string RootNodeTypeCode, List<RuleDto> Rules,
     string? Description = null);
+
+// ---------- Structural (SP 6) ----------
+
+/// <summary>Steel details of a member: role, section, IS 2062 grade, length (m) and count.</summary>
+public record MemberInput(string CategoryCode, string SectionDesignation, decimal LengthM, int Quantity = 1,
+    string Grade = "E250", string? Remarks = null);
+
+public record MemberDto(
+    Guid NodeId, string Path, string Code, string Name, string CategoryCode, string CategoryName,
+    string SectionDesignation, string Grade, decimal LengthM, int Quantity, decimal MassKgPerM, decimal WeightT,
+    string SectionReference, string DesignReference, string? Remarks);
+
+public record SectionDto(string Designation, string Series, SectionShape Shape, decimal Depth, decimal Width,
+    decimal WebThickness, decimal FlangeThickness, decimal Lip, decimal AreaCm2, decimal MassKgPerM,
+    string DesignReferenceCode, bool IsStandard);
+
+/// <summary>A user-defined section built from its dimensions (mm): plate girder, tube, angle or cold-formed channel.</summary>
+public record CreateSectionRequest(SectionShape Shape, decimal Depth, decimal Thickness, decimal Width = 0,
+    decimal FlangeThickness = 0, decimal Lip = 0);
+
+public record TakeoffLine(string Key, string Name, int Members, decimal LengthM, decimal WeightT);
+
+/// <summary>Steel quantity take-off for a project or one branch of it.</summary>
+public record SteelTakeoffDto(
+    string Under, int MemberRecords, int Members, decimal TotalLengthM, decimal TotalWeightT,
+    List<TakeoffLine> ByDesignReference, List<TakeoffLine> ByCategory, List<TakeoffLine> BySection,
+    List<TakeoffLine> ByGrade, List<TakeoffLine> ByStructure);

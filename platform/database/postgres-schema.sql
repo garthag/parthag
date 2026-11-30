@@ -1,3 +1,12 @@
+CREATE TABLE design_reference (
+    code character varying(20) NOT NULL,
+    title character varying(300) NOT NULL,
+    covers character varying(1000) NOT NULL,
+    sort_order integer NOT NULL,
+    CONSTRAINT pk_design_reference PRIMARY KEY (code)
+);
+
+
 CREATE TABLE discipline (
     code character varying(10) NOT NULL,
     name character varying(100) NOT NULL,
@@ -15,6 +24,35 @@ CREATE TABLE node_type (
     requires_discipline boolean NOT NULL,
     description character varying(500),
     CONSTRAINT pk_node_type PRIMARY KEY (code)
+);
+
+
+CREATE TABLE member_category (
+    code character varying(30) NOT NULL,
+    name character varying(200) NOT NULL,
+    design_reference_code character varying(20) NOT NULL,
+    required_shape character varying(20),
+    sort_order integer NOT NULL,
+    CONSTRAINT pk_member_category PRIMARY KEY (code),
+    CONSTRAINT fk_member_category_design_reference_design_reference_code FOREIGN KEY (design_reference_code) REFERENCES design_reference (code) ON DELETE RESTRICT
+);
+
+
+CREATE TABLE steel_section (
+    designation character varying(60) NOT NULL,
+    series character varying(10) NOT NULL,
+    shape character varying(20) NOT NULL,
+    depth numeric(9,2) NOT NULL,
+    width numeric(9,2) NOT NULL,
+    web_thickness numeric(9,2) NOT NULL,
+    flange_thickness numeric(9,2) NOT NULL,
+    lip numeric(9,2) NOT NULL,
+    area_cm2 numeric(10,2) NOT NULL,
+    mass_kg_per_m numeric(10,2) NOT NULL,
+    design_reference_code character varying(20) NOT NULL,
+    is_standard boolean NOT NULL,
+    CONSTRAINT pk_steel_section PRIMARY KEY (designation),
+    CONSTRAINT fk_steel_section_design_reference_design_reference_code FOREIGN KEY (design_reference_code) REFERENCES design_reference (code) ON DELETE RESTRICT
 );
 
 
@@ -108,6 +146,21 @@ CREATE TABLE hierarchy_node (
 );
 
 
+CREATE TABLE structural_member (
+    node_id uuid NOT NULL,
+    category_code character varying(30) NOT NULL,
+    section_designation character varying(60) NOT NULL,
+    grade character varying(10) NOT NULL,
+    length_m numeric(10,3) NOT NULL,
+    quantity integer NOT NULL,
+    remarks character varying(500),
+    CONSTRAINT pk_structural_member PRIMARY KEY (node_id),
+    CONSTRAINT fk_structural_member_hierarchy_node_node_id FOREIGN KEY (node_id) REFERENCES hierarchy_node (id) ON DELETE CASCADE,
+    CONSTRAINT fk_structural_member_member_category_category_code FOREIGN KEY (category_code) REFERENCES member_category (code) ON DELETE RESTRICT,
+    CONSTRAINT fk_structural_member_steel_section_section_designation FOREIGN KEY (section_designation) REFERENCES steel_section (designation) ON DELETE RESTRICT
+);
+
+
 CREATE INDEX ix_hierarchy_node_discipline_code ON hierarchy_node (discipline_code);
 
 
@@ -141,10 +194,25 @@ CREATE UNIQUE INDEX "ix_hierarchy_rule_template_code_parent_type_code_child_type
 CREATE INDEX ix_hierarchy_template_root_node_type_code ON hierarchy_template (root_node_type_code);
 
 
+CREATE INDEX ix_member_category_design_reference_code ON member_category (design_reference_code);
+
+
 CREATE UNIQUE INDEX ix_project_code ON project (code);
 
 
 CREATE INDEX ix_project_hierarchy_template_code ON project (hierarchy_template_code);
+
+
+CREATE INDEX ix_steel_section_design_reference_code ON steel_section (design_reference_code);
+
+
+CREATE INDEX ix_steel_section_series_depth ON steel_section (series, depth);
+
+
+CREATE INDEX ix_structural_member_category_code ON structural_member (category_code);
+
+
+CREATE INDEX ix_structural_member_section_designation ON structural_member (section_designation);
 
 
 

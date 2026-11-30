@@ -1,6 +1,7 @@
 using ConstructionSuite.Domain.Common;
 using ConstructionSuite.Domain.Hierarchy;
 using ConstructionSuite.Domain.Projects;
+using ConstructionSuite.Domain.Structural;
 using ConstructionSuite.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -66,7 +67,7 @@ public class HierarchyService(AppDbContext db)
     {
         var node = await FindNodeAsync(projectId, nodeId, ct);
         var ctx = await LoadContextAsync(projectId, ct);
-        return ctx.Template.AllowedChildren(node.NodeTypeCode)
+        return ctx.Template.AllowedChildren(node.NodeTypeCode).Order(StringComparer.Ordinal)
             .Select(code => ctx.Types[code])
             .Select(t => new AllowedChildDto(t.Code, t.Name, t.Category, t.RequiresDiscipline, t.IsLevel))
             .ToList();
@@ -80,7 +81,7 @@ public class HierarchyService(AppDbContext db)
         var parent = await FindNodeAsync(projectId, r.ParentId, ct);
         var registry = await SiblingRegistry.LoadAsync(db, projectId, parent, ct);
         var node = AddCore(ctx, registry, parent, new NodeTreeInput(r.NodeTypeCode, r.Code, r.Name,
-            r.DisciplineCode, r.Description, r.Elevation, r.Height, r.Area, r.Attributes));
+            r.DisciplineCode, r.Description, r.Elevation, r.Height, r.Area, r.Attributes, Member: r.Member));
         await db.SaveChangesAsync(ct);
         return node.ToDto(ctx.Types[node.NodeTypeCode].Category);
     }
@@ -234,7 +235,8 @@ public class HierarchyService(AppDbContext db)
 
     // ---------------- Internals ----------------
 
-    internal sealed record Context(HierarchyTemplate Template, Dictionary<string, NodeType> Types, HashSet<string> Disciplines);
+    internal sealed record Context(HierarchyTemplate Template, Dictionary<string, NodeType> Types, HashSet<string> Disciplines,
+        Dictionary<string, MemberCategory> Categories, Dictionary<string, SteelSection> Sections);
 
     internal async Task<Context> LoadContextAsync(Guid projectId, CancellationToken ct)
     {
@@ -250,7 +252,9 @@ public class HierarchyService(AppDbContext db)
             ?? throw new DomainException($"Hierarchy template '{templateCode}' does not exist.");
         var types = await db.NodeTypes.AsNoTracking().ToDictionaryAsync(t => t.Code, ct);
         var disciplines = (await db.Disciplines.AsNoTracking().Select(d => d.Code).ToListAsync(ct)).ToHashSet();
-        return new Context(template, types, disciplines);
+        var categories = await db.MemberCategories.AsNoTracking().ToDictionaryAsync(c => c.Code, ct);
+        var sections = await db.SteelSections.AsNoTracking().ToDictionaryAsync(x => x.Designation, StringComparer.OrdinalIgnoreCase, ct);
+        return new Context(template, types, disciplines, categories, sections);
     }
 
     internal void AddTree(Context ctx, SiblingRegistry registry, HierarchyNode parent, IEnumerable<NodeTreeInput> inputs,
@@ -295,7 +299,30 @@ public class HierarchyService(AppDbContext db)
             AttributesJson = Mapping.ToJson(input.Attributes)
         };
         db.Nodes.Add(node);
+
+        if (input.Member is { } m)
+        {
+            if (typeCode != "MEMBER") throw new DomainException($"Steel details can only be given for MEMBER nodes, not {typeCode}.");
+            db.Members.Add(BuildMember(ctx.Categories, ctx.Sections, node.Id, m));
+        }
         return node;
+    }
+
+    internal static StructuralMember BuildMember(IReadOnlyDictionary<string, MemberCategory> categories,
+        IReadOnlyDictionary<string, SteelSection> sections, Guid nodeId, MemberInput m)
+    {
+        var categoryCode = m.CategoryCode?.Trim().ToUpperInvariant() ?? "";
+        if (!categories.TryGetValue(categoryCode, out var category))
+            throw new DomainException($"Unknown member category '{m.CategoryCode}'. Use one of: {string.Join(", ", categories.Keys)}.");
+        if (!sections.TryGetValue(m.SectionDesignation?.Trim() ?? "", out var section))
+            throw new DomainException($"Unknown steel section '{m.SectionDesignation}'. See /api/steel-sections.");
+        var grade = (m.Grade ?? "E250").Trim().ToUpperInvariant();
+        StructuralMember.Validate(category, section, grade, m.LengthM, m.Quantity);
+        return new StructuralMember
+        {
+            NodeId = nodeId, CategoryCode = category.Code, SectionDesignation = section.Designation, Grade = grade,
+            LengthM = m.LengthM, Quantity = m.Quantity, Remarks = m.Remarks
+        };
     }
 
     private static string? NormaliseDiscipline(Context ctx, NodeType type, string? requested, string? inherited)
@@ -311,7 +338,7 @@ public class HierarchyService(AppDbContext db)
 
     private static DomainException RuleViolation(Context ctx, string parentType, string childType)
     {
-        var allowed = ctx.Template.AllowedChildren(parentType).ToList();
+        var allowed = ctx.Template.AllowedChildren(parentType).Order(StringComparer.Ordinal).ToList();
         var hint = allowed.Count == 0 ? "nothing can be added there" : "allowed: " + string.Join(", ", allowed);
         return new DomainException(
             $"Template {ctx.Template.Code} does not allow {childType} under {parentType} ({hint}).");
