@@ -1,0 +1,200 @@
+# Try the Project module from Visual Studio, VS Code (REST Client) or Rider.
+# Start the API first:  dotnet run --project src/ConstructionSuite.Api
+@api = http://localhost:5094/api
+
+### The catalogue: templates (SP3D, E3D, BUILDING, INFRA), node types, disciplines
+GET {{api}}/hierarchy-templates
+###
+GET {{api}}/disciplines
+
+### 1. Industrial plant, SP3D style, with a starting tree
+# @name plant
+POST {{api}}/projects
+Content-Type: application/json
+
+{
+  "code": "RFY-2026",
+  "name": "Panipat Refinery Expansion",
+  "type": "IndustrialPlant",
+  "clientName": "IOCL",
+  "contractorName": "L&T Energy",
+  "location": { "city": "Panipat", "state": "Haryana", "country": "India", "latitude": 29.39, "longitude": 76.97 },
+  "coordinates": { "originEasting": 1000, "originNorthing": 2000, "originElevation": 100, "trueNorthRotationDeg": 12.5 },
+  "measurement": { "system": "Metric", "currency": "INR" },
+  "plotArea": 250000,
+  "plannedStart": "2027-01-01",
+  "plannedFinish": "2029-06-30",
+  "hierarchy": [
+    { "nodeTypeCode": "AREA", "code": "A100", "name": "Process Area", "children": [
+      { "nodeTypeCode": "UNIT", "code": "U110", "name": "Crude Distillation Unit", "children": [
+        { "nodeTypeCode": "DISCIPLINE", "code": "CIV", "name": "Civil", "disciplineCode": "CIV", "children": [
+          { "nodeTypeCode": "FOUNDATION", "code": "F-101", "name": "Column C-101 foundation" } ] },
+        { "nodeTypeCode": "DISCIPLINE", "code": "STR", "name": "Structural", "disciplineCode": "STR", "children": [
+          { "nodeTypeCode": "STRUCTURE", "code": "PR-01", "name": "Main pipe rack" } ] },
+        { "nodeTypeCode": "DISCIPLINE", "code": "EQP", "name": "Equipment", "disciplineCode": "EQP", "children": [
+          { "nodeTypeCode": "EQUIPMENT", "code": "C-101", "name": "Crude column",
+            "attributes": { "tag": "C-101", "designPressure": "3.5 barg" } } ] },
+        { "nodeTypeCode": "BUILDING", "code": "SUB-1", "name": "Substation" }
+      ] }
+    ] }
+  ]
+}
+
+### Tree
+GET {{api}}/projects/{{plant.response.body.id}}/tree
+
+### Everything in the Equipment discipline
+GET {{api}}/projects/{{plant.response.body.id}}/nodes?discipline=EQP
+
+### 2. Residential tower: Building template + floor generator
+# @name tower
+POST {{api}}/projects
+Content-Type: application/json
+
+{
+  "code": "TWR-A",
+  "name": "Green Heights Tower A",
+  "type": "Building",
+  "location": { "city": "Pune", "state": "Maharashtra", "country": "India" },
+  "plotArea": 8000,
+  "builtUpArea": 42000,
+  "hierarchy": [ { "nodeTypeCode": "BUILDING", "code": "T1", "name": "Tower 1" } ]
+}
+
+### Find the building node
+# @name t1
+GET {{api}}/projects/{{tower.response.body.id}}/nodes?type=BUILDING
+
+### B2, B1, GF, L01–L12, TER with elevations, and Civil/Structural/Electrical groups on each floor
+POST {{api}}/projects/{{tower.response.body.id}}/nodes/{{t1.response.body.$[0].id}}/floors
+Content-Type: application/json
+
+{
+  "basements": 2,
+  "aboveGroundFloors": 12,
+  "groundElevation": 0,
+  "basementHeight": 3.6,
+  "groundFloorHeight": 4.5,
+  "typicalFloorHeight": 3.15,
+  "includeTerrace": true,
+  "disciplinesPerFloor": ["CIV", "STR", "ELE", "PLB"]
+}
+
+### What may be added under the building?
+GET {{api}}/projects/{{tower.response.body.id}}/nodes/{{t1.response.body.$[0].id}}/allowed-children
+
+### 3. Offshore platform, E3D style (World › Site › Zone › element)
+POST {{api}}/projects
+Content-Type: application/json
+
+{
+  "code": "OFF-1",
+  "name": "Wellhead Platform WHP-1",
+  "type": "OilAndGas",
+  "hierarchy": [
+    { "nodeTypeCode": "SITE", "code": "SITE-TOPSIDE", "name": "Topside", "children": [
+      { "nodeTypeCode": "ZONE", "code": "ZONE-STR-MD", "name": "Main deck steel", "disciplineCode": "STR" },
+      { "nodeTypeCode": "ZONE", "code": "ZONE-PIP-MD", "name": "Main deck piping", "disciplineCode": "PIP" }
+    ] }
+  ]
+}
+
+### 4. Your own breakdown template
+POST {{api}}/hierarchy-templates
+Content-Type: application/json
+
+{
+  "code": "WAREHOUSE",
+  "name": "Warehouse (Site › Shed › Discipline)",
+  "rootNodeTypeCode": "CAMPUS",
+  "rules": [
+    { "parentTypeCode": "CAMPUS", "childTypeCode": "BUILDING" },
+    { "parentTypeCode": "BUILDING", "childTypeCode": "SECTOR" },
+    { "parentTypeCode": "SECTOR", "childTypeCode": "DISCIPLINE" },
+    { "parentTypeCode": "DISCIPLINE", "childTypeCode": "FOUNDATION" },
+    { "parentTypeCode": "DISCIPLINE", "childTypeCode": "STRUCTURE" }
+  ]
+}
+
+### 5. Structural steel (SP 6): SP 6(1)–6(6), member roles, section library
+GET {{api}}/design-references
+###
+GET {{api}}/member-categories
+###
+GET {{api}}/steel-sections?series=ISMB
+###
+GET {{api}}/steel-sections?reference=SP6-4
+
+### A plate girder section built from its dimensions (SP 6(2))
+POST {{api}}/steel-sections
+Content-Type: application/json
+
+{ "shape": "BuiltUpI", "depth": 1200, "width": 400, "thickness": 12, "flangeThickness": 25 }
+
+### Sample: 30 m × 60 m portal-frame warehouse + two-tier pipe rack (about 93 t of steel)
+# @name shed
+POST {{api}}/samples/steel-project
+
+### Member schedule and steel take-off (by SP 6 part, category, section, grade, structure)
+GET {{api}}/projects/{{shed.response.body.id}}/members
+###
+GET {{api}}/projects/{{shed.response.body.id}}/steel-takeoff
+###
+GET {{api}}/projects/{{shed.response.body.id}}/steel-takeoff?under=/SHED-01/PR-01
+
+### ================= Module 2: WBS, activities and CPM schedule (P6-style) =================
+
+### Sample: G+12 tower with a floor-cycle schedule (84 activities)
+# @name tower2
+POST {{api}}/samples/tower-project?code=TWR-B
+
+### Gantt (WBS bands + activities + links) for the steel sample created above
+GET {{api}}/projects/{{shed.response.body.id}}/gantt
+
+### Critical activities only
+GET {{api}}/projects/{{shed.response.body.id}}/activities?critical=true
+
+### Calendars and schedule settings (data date, default calendar, must-finish-by)
+GET {{api}}/projects/{{tower2.response.body.id}}/calendars
+###
+PUT {{api}}/projects/{{tower2.response.body.id}}/schedule-settings
+Content-Type: application/json
+
+{ "dataDate": "2027-02-01", "defaultCalendarCode": "6-DAY", "mustFinishBy": "2027-11-30" }
+
+### Re-run CPM (F9): negative float appears because 30 Nov is before the 3 Dec forecast
+POST {{api}}/projects/{{tower2.response.body.id}}/schedule
+
+### WBS tree with rolled-up dates and % complete
+GET {{api}}/projects/{{tower2.response.body.id}}/wbs
+
+### Build a WBS from the hierarchy for the refinery: phases, construction mirrors Area › Unit
+POST {{api}}/projects/{{plant.response.body.id}}/wbs/generate
+Content-Type: application/json
+
+{
+  "nodeTypes": ["AREA", "UNIT"],
+  "phases": [
+    { "code": "ENG", "name": "Engineering" },
+    { "code": "PRC", "name": "Procurement" },
+    { "code": "CON", "name": "Construction", "mirrorHierarchy": true }
+  ]
+}
+
+### Add an activity (ID A1000, A1010… generated), with a predecessor
+POST {{api}}/projects/{{plant.response.body.id}}/activities
+Content-Type: application/json
+
+{ "wbsId": "<WBS id from the generate call>", "name": "Piling for C-101", "originalDuration": 12, "disciplineCode": "CIV" }
+
+### Link two activities: start-to-start with 2 days lag
+POST {{api}}/projects/{{plant.response.body.id}}/relationships
+Content-Type: application/json
+
+{ "predecessorCode": "A1000", "successorCode": "A1010", "type": "SS", "lag": 2 }
+
+### Progress: started 1 Mar, 5 days remaining (as of the data date)
+POST {{api}}/projects/{{plant.response.body.id}}/activities/<activity id>/progress
+Content-Type: application/json
+
+{ "actualStart": "2027-03-01", "remainingDuration": 5 }
