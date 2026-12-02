@@ -1,0 +1,249 @@
+/* Steel section library.
+ * Hot-rolled I and channel sections: tabulated values as per IS 808 / SP 6(1)
+ *   (h, b, tw, tf in mm; A cm2; Iz, Iy cm4; Zez, Zey cm3; w kg/m).
+ * Angles, hollow sections (IS 4923), pipes (IS 1161/IS 806) and cold-formed
+ *   purlin sections (IS 811 / IS 801) are computed from nominal dimensions.
+ * All properties are stored internally in N-mm units (mm, mm2, mm4, mm3).
+ * Verify against the current edition of IS 808:2021 / IS 4923:2017 before issue.
+ */
+(function (root) {
+  'use strict';
+  var STEEL_DENSITY = 7850; // kg/m3
+
+  // name, w(kg/m), A(cm2), h, b, tf, tw, Iz(cm4), Iy(cm4), Zez(cm3), Zey(cm3)
+  var ISMB = [
+    ['ISMB 100', 11.5, 14.6, 100, 75, 7.2, 4.0, 257.5, 40.8, 51.5, 10.9],
+    ['ISMB 125', 13.0, 16.6, 125, 75, 7.6, 4.4, 449.0, 43.7, 71.8, 11.7],
+    ['ISMB 150', 14.9, 19.0, 150, 80, 7.6, 4.8, 726.4, 52.6, 96.9, 13.2],
+    ['ISMB 175', 19.3, 24.6, 175, 90, 8.6, 5.5, 1272.0, 85.0, 145.4, 18.9],
+    ['ISMB 200', 25.4, 32.3, 200, 100, 10.8, 5.7, 2235.4, 150.0, 223.5, 30.0],
+    ['ISMB 225', 31.2, 39.7, 225, 110, 11.8, 6.5, 3441.8, 218.3, 305.9, 39.7],
+    ['ISMB 250', 37.3, 47.5, 250, 125, 12.5, 6.9, 5131.6, 334.5, 410.5, 53.5],
+    ['ISMB 300', 44.2, 56.3, 300, 140, 12.4, 7.5, 8603.6, 453.9, 573.6, 64.8],
+    ['ISMB 350', 52.4, 66.7, 350, 140, 14.2, 8.1, 13630.3, 537.7, 778.9, 76.8],
+    ['ISMB 400', 61.6, 78.5, 400, 140, 16.0, 8.9, 20458.4, 622.1, 1022.9, 88.9],
+    ['ISMB 450', 72.4, 92.3, 450, 150, 17.4, 9.4, 30390.8, 834.0, 1350.7, 111.2],
+    ['ISMB 500', 86.9, 110.7, 500, 180, 17.2, 10.2, 45218.3, 1369.8, 1808.7, 152.2],
+    ['ISMB 550', 103.7, 132.1, 550, 190, 19.3, 11.2, 64893.6, 1833.8, 2359.8, 193.0],
+    ['ISMB 600', 122.6, 156.2, 600, 210, 20.8, 12.0, 91813.0, 2651.0, 3060.4, 252.5]
+  ];
+  var ISWB = [
+    ['ISWB 150', 17.0, 21.7, 150, 100, 7.0, 5.4, 839.1, 94.8, 111.9, 18.9],
+    ['ISWB 175', 22.1, 28.1, 175, 125, 7.4, 5.8, 1509.8, 187.6, 172.5, 30.0],
+    ['ISWB 200', 28.8, 36.7, 200, 140, 9.0, 6.1, 2624.5, 328.7, 262.5, 47.0],
+    ['ISWB 225', 33.9, 43.2, 225, 150, 9.9, 6.4, 3920.7, 448.6, 348.5, 59.8],
+    ['ISWB 250', 40.9, 52.1, 250, 200, 9.0, 6.7, 5943.1, 857.5, 475.4, 85.7],
+    ['ISWB 300', 48.1, 61.3, 300, 200, 10.0, 7.4, 9821.6, 990.1, 654.8, 99.0],
+    ['ISWB 350', 56.9, 72.5, 350, 200, 11.4, 8.0, 15521.7, 1175.9, 887.0, 117.6],
+    ['ISWB 400', 66.7, 85.0, 400, 200, 13.0, 8.6, 23426.7, 1388.0, 1171.3, 138.8],
+    ['ISWB 450', 79.4, 101.2, 450, 200, 15.4, 9.2, 35057.6, 1706.7, 1558.1, 170.7],
+    ['ISWB 500', 95.2, 121.2, 500, 250, 14.7, 9.9, 52290.9, 2987.8, 2091.6, 239.0],
+    ['ISWB 550', 112.5, 143.3, 550, 250, 17.6, 10.5, 74906.1, 3740.6, 2723.9, 299.2],
+    ['ISWB 600', 133.7, 170.4, 600, 250, 21.3, 11.2, 106198.5, 4702.5, 3540.0, 376.2]
+  ];
+  var ISHB = [
+    ['ISHB 150', 27.1, 34.5, 150, 150, 9.0, 5.4, 1456.0, 431.7, 194.1, 57.6],
+    ['ISHB 200', 37.3, 47.5, 200, 200, 9.0, 6.1, 3608.4, 967.1, 360.8, 96.7],
+    ['ISHB 225', 43.1, 54.9, 225, 225, 9.1, 6.5, 5279.5, 1353.8, 469.3, 120.3],
+    ['ISHB 250', 51.0, 65.0, 250, 250, 9.7, 6.9, 7736.5, 1961.2, 618.9, 156.9],
+    ['ISHB 300', 58.8, 74.9, 300, 250, 10.6, 7.6, 12545.2, 2193.6, 836.3, 175.5],
+    ['ISHB 350', 67.4, 85.9, 350, 250, 11.6, 8.3, 19159.7, 2451.4, 1094.8, 196.1],
+    ['ISHB 400', 77.4, 98.7, 400, 250, 12.7, 9.1, 28083.5, 2728.3, 1404.2, 218.3],
+    ['ISHB 450', 87.2, 111.1, 450, 250, 13.7, 9.8, 39210.8, 2985.2, 1742.7, 238.8]
+  ];
+  // name, w, A, h, b, tf, tw, Iz, Iy, Zez, Zey, cy(cm)
+  var ISMC = [
+    ['ISMC 75', 6.8, 8.7, 75, 40, 7.3, 4.4, 76.0, 12.6, 20.3, 4.7, 1.31],
+    ['ISMC 100', 9.2, 11.7, 100, 50, 7.5, 4.7, 186.7, 25.9, 37.3, 7.5, 1.53],
+    ['ISMC 125', 12.7, 16.2, 125, 65, 8.1, 5.0, 416.4, 59.9, 66.6, 13.1, 1.94],
+    ['ISMC 150', 16.4, 20.9, 150, 75, 9.0, 5.4, 779.4, 102.3, 103.9, 19.4, 2.20],
+    ['ISMC 175', 19.1, 24.4, 175, 75, 10.2, 5.7, 1223.3, 121.0, 139.8, 23.0, 2.20],
+    ['ISMC 200', 22.1, 28.2, 200, 75, 11.4, 6.1, 1819.3, 140.4, 181.9, 26.3, 2.17],
+    ['ISMC 225', 25.9, 33.0, 225, 80, 12.4, 6.4, 2694.6, 187.2, 239.5, 32.8, 2.30],
+    ['ISMC 250', 30.4, 38.7, 250, 80, 14.1, 7.1, 3816.8, 219.1, 305.3, 38.4, 2.30],
+    ['ISMC 300', 35.8, 45.6, 300, 90, 13.6, 7.6, 6362.6, 310.8, 424.2, 46.8, 2.36],
+    ['ISMC 350', 42.1, 53.7, 350, 100, 13.5, 8.1, 10008.0, 430.6, 571.9, 57.0, 2.44],
+    ['ISMC 400', 49.4, 62.9, 400, 100, 15.3, 8.6, 15082.8, 504.8, 754.1, 66.9, 2.42]
+  ];
+  // Equal angles: leg a, thickness t (mm)
+  var ISA = [[25,3],[30,3],[35,5],[40,5],[45,5],[50,5],[50,6],[55,6],[60,6],[65,6],[70,6],
+    [75,6],[75,8],[80,8],[90,8],[100,8],[100,10],[110,10],[130,10],[150,12]];
+  // IS 4923 square & rectangular hollow sections: B, H, t
+  var SHS = [[25,25,2.6],[32,32,3.2],[38,38,3.2],[49.5,49.5,3.6],[60,60,4.0],[72,72,4.8],
+    [91.5,91.5,4.8],[113.5,113.5,4.8],[132,132,4.8],[150,150,6.0],[180,180,6.0],[220,220,8.0],[250,250,10.0]];
+  var RHS = [[50,25,2.9],[66,33,2.9],[96,48,4.8],[122,61,4.8],[145,82,4.8],[172,92,4.8],
+    [200,100,6.0],[240,120,6.0],[300,200,8.0]];
+  // Pipes (CHS) D, t
+  var CHS = [[33.7,3.2],[42.4,3.2],[48.3,4.0],[60.3,3.6],[76.1,3.6],[88.9,4.0],[114.3,4.5],
+    [139.7,4.8],[165.1,4.8],[219.1,5.9]];
+  // Cold-formed lipped Z and C purlins: h, b, lip, t
+  var CFS = [[150,60,20,1.6],[150,60,20,2.0],[175,65,20,2.0],[200,60,20,2.0],[200,65,20,2.5],
+    [250,75,20,2.5],[250,75,25,3.0],[300,75,25,3.0]];
+  // Round bars for tension-only bracing / sag rods
+  var RODS = [10, 12, 16, 20, 25, 28, 32];
+
+  function wOf(Amm2) { return Amm2 * STEEL_DENSITY / 1e6; }
+  function r1(x) { return Math.round(x * 100) / 100; }
+
+  function fromTable(row, family, type) {
+    var s = {
+      name: row[0], family: family, type: type, w: row[1], A: row[2] * 100,
+      h: row[3], b: row[4], tf: row[5], tw: row[6],
+      Iz: row[7] * 1e4, Iy: row[8] * 1e4, Zez: row[9] * 1e3, Zey: row[10] * 1e3,
+      rolled: true
+    };
+    var d = s.h - 2 * s.tf;
+    if (type === 'C') {
+      s.cy = row[11] * 10;
+      s.Zpz = s.b * s.tf * (s.h - s.tf) + s.tw * d * d / 4;
+      s.Zpy = 1.5 * s.Zey; // approx. for channels
+      s.It = (2 * s.b * Math.pow(s.tf, 3) + d * Math.pow(s.tw, 3)) / 3;
+    } else {
+      s.Zpz = s.b * s.tf * (s.h - s.tf) + s.tw * d * d / 4;
+      s.Zpy = s.tf * s.b * s.b / 2 + d * s.tw * s.tw / 4;
+      s.It = (2 * s.b * Math.pow(s.tf, 3) + d * Math.pow(s.tw, 3)) / 3;
+    }
+    s.Iw = s.Iy * Math.pow(s.h - s.tf, 2) / 4;
+    s.rz = Math.sqrt(s.Iz / s.A); s.ry = Math.sqrt(s.Iy / s.A);
+    s.rmin = s.ry;
+    s.perim = 2 * s.h + 4 * s.b - 2 * s.tw; // paint area per metre (mm)
+    return s;
+  }
+
+  function angle(a, t) {
+    var A = t * (2 * a - t);
+    var c = (a * t * a / 2 + t * (a - t) * t / 2) / A; // from heel
+    // Ixx about centroidal axis parallel to leg
+    var I1 = a * Math.pow(t, 3) / 12 + a * t * Math.pow(t / 2 - c, 2);
+    var I2 = t * Math.pow(a - t, 3) / 12 + t * (a - t) * Math.pow((a + t) / 2 - c, 2);
+    var Ixx = I1 + I2;
+    var Ixy = a * t * (a / 2 - c) * (t / 2 - c) + t * (a - t) * (t / 2 - c) * ((a + t) / 2 - c);
+    var Iuu = Ixx + Math.abs(Ixy), Ivv = Ixx - Math.abs(Ixy);
+    var s = {
+      name: 'ISA ' + a + 'x' + a + 'x' + t, family: 'ISA', type: 'L', h: a, b: a, tf: t, tw: t, t: t,
+      A: A, w: r1(wOf(A)), Iz: Ixx, Iy: Ixx, Iu: Iuu, Iv: Ivv, cy: c,
+      Zez: Ixx / (a - c), Zey: Ixx / (a - c), It: 2 * a * Math.pow(t, 3) / 3
+    };
+    s.Zpz = 1.5 * s.Zez; s.Zpy = s.Zpz;
+    s.rz = Math.sqrt(Ixx / A); s.ry = s.rz; s.rmin = Math.sqrt(Ivv / A);
+    s.perim = 4 * a;
+    return s;
+  }
+
+  function rhs(B, H, t, fam) {
+    var bi = B - 2 * t, hi = H - 2 * t;
+    var A = B * H - bi * hi;
+    var Iz = (B * Math.pow(H, 3) - bi * Math.pow(hi, 3)) / 12;
+    var Iy = (H * Math.pow(B, 3) - hi * Math.pow(bi, 3)) / 12;
+    var name = fam + ' ' + H + 'x' + B + 'x' + t;
+    var s = {
+      name: name, family: fam, type: 'HOLLOW', h: H, b: B, tf: t, tw: t, t: t, A: A, w: r1(wOf(A)),
+      Iz: Iz, Iy: Iy, Zez: 2 * Iz / H, Zey: 2 * Iy / B,
+      Zpz: B * H * H / 4 - bi * hi * hi / 4, Zpy: H * B * B / 4 - hi * bi * bi / 4,
+      It: 2 * t * Math.pow(B - t, 2) * Math.pow(H - t, 2) / (B + H - 2 * t), closed: true
+    };
+    s.rz = Math.sqrt(Iz / A); s.ry = Math.sqrt(Iy / A); s.rmin = Math.min(s.rz, s.ry);
+    s.perim = 2 * (B + H);
+    return s;
+  }
+
+  function chs(D, t) {
+    var di = D - 2 * t, A = Math.PI / 4 * (D * D - di * di);
+    var I = Math.PI / 64 * (Math.pow(D, 4) - Math.pow(di, 4));
+    var s = {
+      name: 'CHS ' + D + 'x' + t, family: 'CHS', type: 'HOLLOW', h: D, b: D, tf: t, tw: t, t: t,
+      A: A, w: r1(wOf(A)), Iz: I, Iy: I, Zez: 2 * I / D, Zey: 2 * I / D,
+      Zpz: (Math.pow(D, 3) - Math.pow(di, 3)) / 6, It: 2 * I, closed: true
+    };
+    s.Zpy = s.Zpz; s.rz = Math.sqrt(I / A); s.ry = s.rz; s.rmin = s.rz; s.perim = Math.PI * D;
+    return s;
+  }
+
+  function coldFormed(h, b, c, t, kind) {
+    // centre-line thin-walled model
+    var hc = h - t, bc = b - t, cc = c - t / 2;
+    var A = t * (hc + 2 * bc + 2 * cc);
+    var Iz = t * Math.pow(hc, 3) / 12 + 2 * bc * t * Math.pow(hc / 2, 2) +
+      2 * (t * Math.pow(cc, 3) / 12 + cc * t * Math.pow(hc / 2 - cc / 2, 2));
+    var Iy;
+    if (kind === 'C') {
+      var xc = (2 * bc * t * bc / 2 + 2 * cc * t * bc) / A; // from web
+      Iy = hc * t * xc * xc + 2 * (t * Math.pow(bc, 3) / 12 + bc * t * Math.pow(bc / 2 - xc, 2)) +
+        2 * cc * t * Math.pow(bc - xc, 2);
+    } else { // Z: flanges on opposite sides of web, centroid at web
+      Iy = 2 * (t * Math.pow(bc, 3) / 12 + bc * t * Math.pow(bc / 2, 2)) + 2 * cc * t * bc * bc;
+    }
+    var fam = kind === 'C' ? 'CF-C' : 'CF-Z';
+    var s = {
+      name: (kind === 'C' ? 'C ' : 'Z ') + h + 'x' + b + 'x' + c + 'x' + t, family: fam, type: 'CF',
+      h: h, b: b, lip: c, tf: t, tw: t, t: t, A: A, w: r1(wOf(A)), Iz: Iz, Iy: Iy,
+      Zez: Iz / (h / 2), Zey: Iy / b, It: A * t * t / 3, coldFormed: true
+    };
+    s.Zpz = s.Zez; s.Zpy = s.Zey; // elastic only for cold-formed (IS 801)
+    s.rz = Math.sqrt(Iz / A); s.ry = Math.sqrt(Iy / A); s.rmin = s.ry;
+    s.Iw = Iy * hc * hc / 4; s.perim = 2 * (h + 2 * b + 2 * c);
+    return s;
+  }
+
+  function rod(d) {
+    var A = Math.PI * d * d / 4;
+    return { name: 'ROD ' + d + ' dia', family: 'ROD', type: 'ROD', h: d, b: d, d: d, A: A,
+      w: r1(wOf(A)), Iz: Math.PI * Math.pow(d, 4) / 64, Iy: Math.PI * Math.pow(d, 4) / 64,
+      rmin: d / 4, rz: d / 4, ry: d / 4, perim: Math.PI * d, tf: d, tw: d };
+  }
+
+  var LIB = [];
+  ISMB.forEach(function (r) { LIB.push(fromTable(r, 'ISMB', 'I')); });
+  ISWB.forEach(function (r) { LIB.push(fromTable(r, 'ISWB', 'I')); });
+  ISHB.forEach(function (r) { LIB.push(fromTable(r, 'ISHB', 'I')); });
+  ISMC.forEach(function (r) { LIB.push(fromTable(r, 'ISMC', 'C')); });
+  ISA.forEach(function (r) { LIB.push(angle(r[0], r[1])); });
+  SHS.forEach(function (r) { LIB.push(rhs(r[0], r[1], r[2], 'SHS')); });
+  RHS.forEach(function (r) { LIB.push(rhs(r[1], r[0], r[2], 'RHS')); });
+  CHS.forEach(function (r) { LIB.push(chs(r[0], r[1])); });
+  CFS.forEach(function (r) { LIB.push(coldFormed(r[0], r[1], r[2], r[3], 'Z')); });
+  CFS.forEach(function (r) { LIB.push(coldFormed(r[0], r[1], r[2], r[3], 'C')); });
+  RODS.forEach(function (d) { LIB.push(rod(d)); });
+
+  var FAMILIES = [
+    { id: 'ISMB', label: 'ISMB – Medium weight beams', code: 'IS 808:2021' },
+    { id: 'ISWB', label: 'ISWB – Wide flange beams', code: 'IS 808:2021' },
+    { id: 'ISHB', label: 'ISHB – Column sections', code: 'IS 808:2021' },
+    { id: 'ISMC', label: 'ISMC – Channels', code: 'IS 808:2021' },
+    { id: 'ISA', label: 'ISA – Equal angles', code: 'IS 808:2021' },
+    { id: 'SHS', label: 'SHS – Square hollow', code: 'IS 4923:2017' },
+    { id: 'RHS', label: 'RHS – Rectangular hollow', code: 'IS 4923:2017' },
+    { id: 'CHS', label: 'CHS – Pipes', code: 'IS 1161 / IS 806' },
+    { id: 'CF-Z', label: 'Z purlins (cold-formed)', code: 'IS 811 / IS 801:1975' },
+    { id: 'CF-C', label: 'C purlins (cold-formed)', code: 'IS 811 / IS 801:1975' },
+    { id: 'ROD', label: 'Round bars (bracing / sag rods)', code: 'IS 2062 / IS 1367' }
+  ];
+
+  // IS 2062 grades: yield stress depends on thickness
+  var GRADES = {
+    E250: { fu: 410, fy: [[20, 250], [40, 240], [999, 230]] },
+    E300: { fu: 440, fy: [[20, 300], [40, 290], [999, 280]] },
+    E350: { fu: 490, fy: [[20, 350], [40, 330], [999, 320]] },
+    E410: { fu: 540, fy: [[20, 410], [40, 390], [999, 380]] },
+    E450: { fu: 570, fy: [[20, 450], [40, 430], [999, 420]] }
+  };
+  function fyOf(grade, t) {
+    var g = GRADES[grade] || GRADES.E250;
+    for (var i = 0; i < g.fy.length; i++) if (t <= g.fy[i][0]) return g.fy[i][1];
+    return g.fy[g.fy.length - 1][1];
+  }
+  function fuOf(grade) { return (GRADES[grade] || GRADES.E250).fu; }
+
+  var BY_NAME = {};
+  LIB.forEach(function (s) { BY_NAME[s.name] = s; });
+
+  var api = {
+    LIB: LIB, FAMILIES: FAMILIES, GRADES: GRADES, BY_NAME: BY_NAME,
+    get: function (n) { return BY_NAME[n]; },
+    fyOf: fyOf, fuOf: fuOf, STEEL_DENSITY: STEEL_DENSITY,
+    PLATES: [6, 8, 10, 12, 16, 20, 25, 28, 32, 36, 40],
+    BOLT_DIAS: [12, 16, 20, 24, 27, 30, 36]
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Sections = api;
+})(this);

@@ -1,0 +1,54 @@
+/* Indian Standard codes and SP references for structural steel buildings,
+ * with how each is used in this app.
+ * status: 'applied' = implemented in calculations; 'drawings' = applied as
+ * fabrication/erection notes; 'reference' = cited, not computed in this version.
+ */
+(function (root) {
+  'use strict';
+  var CODES = [
+    { group: 'Main design and loading codes', items: [
+      ['IS 800:2007', 'General construction in steel – Code of practice', 'applied', 'Limit-state design: section classification (Table 2), tension (cl 6), compression & buckling curves (cl 7.1, Table 7–10), bending & LTB (cl 8.2, Annex E), shear (cl 8.4), combined forces (cl 9.3), bolts & welds (cl 10), base plates (cl 7.4), partial safety factors (Table 4, 5), deflection limits (Table 6), slenderness limits (Table 3).'],
+      ['IS 875 (Part 1):1987', 'Dead loads – unit weights', 'applied', 'Sheeting, purlin, collateral and wall-cladding dead loads (kN/m²) + member self-weight from IS 808 unit weights.'],
+      ['IS 875 (Part 2):1987', 'Imposed loads', 'applied', 'Roof imposed load from Table 2: 0.75 kN/m² up to 10°, reduced 0.02 kN/m² per degree, min 0.40 kN/m².'],
+      ['IS 875 (Part 3):2015', 'Wind loads', 'applied', 'Vz = Vb·k1·k2·k3·k4, pz = 0.6 Vz², pd = Kd·Ka·Kc·pz (≥ 0.7 pz); k2 Table 2; Cpe walls Table 5 & pitched roofs Table 6; Cpi ±0.2/±0.5/±0.7; 4 wind load cases.'],
+      ['IS 875 (Part 4):2021', 'Snow loads', 'applied', 'Roof snow s = μ1·s0 with shape coefficient μ1 for pitched roofs; governs over imposed load when larger.'],
+      ['IS 875 (Part 5):1987', 'Special loads and load combinations', 'applied', 'Load combinations (aligned with IS 800 Table 4).'],
+      ['IS 1893 (Part 1):2016', 'Earthquake design criteria for buildings', 'applied', 'Ah = (Z/2)(Sa/g)/(R/I), Ta = 0.085 h^0.75 (steel MRF), Sa/g for soil I/II/III, min Ah (cl 7.2.2), roof imposed load excluded from seismic weight (cl 7.3.5), combinations 1.2(DL±EL), 1.5(DL±EL), 0.9DL±1.5EL.'],
+      ['IS 18168:2023', 'Earthquake-resistant design and detailing of steel buildings', 'reference', 'R = 3 (OMRF) is the default. If R = 5 (SMRF) is chosen, the ductile detailing of IS 18168 (compact sections, strong-column/weak-beam, protected zones) must be met – flagged in the report.'],
+      ['SP 7:2016', 'National Building Code of India – Part 6, Structural Design', 'reference', 'Umbrella reference for structural design; loads and steel design are taken through IS 875, IS 1893 and IS 800 as adopted by NBC.']
+    ] },
+    { group: 'Steel sections and materials', items: [
+      ['IS 808:2021', 'Dimensions & properties of hot-rolled beams, columns, channels and angles', 'applied', 'Section library: ISMB, ISWB, ISHB, ISMC, ISA (unit weight, A, Iz, Iy, Ze; Zp & It computed).'],
+      ['IS 12778:2004', 'Hot-rolled parallel-flange beam & column sections', 'reference', 'NPB/WPB sections not yet in the library – add to stock manually in a future version.'],
+      ['IS 4923:2017', 'Hollow steel sections for structural use', 'applied', 'SHS / RHS for eave struts (properties computed from nominal dimensions).'],
+      ['IS 801:1975', 'Cold-formed light-gauge steel members', 'applied', 'Z / C purlins and girts designed on elastic section modulus (no plastic reserve). Effective-width check per IS 801 is advised for thin sections.'],
+      ['IS 2062 (Part 1):2025', 'Hot-rolled structural steel', 'applied', 'Grades E250–E450: fy by thickness band and fu used in all checks.'],
+      ['IS 2062 (Part 2):2026', 'Hot-rolled quenched & tempered plates, sheets, strips and wide flats', 'reference', 'For high-strength Q&T plates – not used in default design.']
+    ] },
+    { group: 'SP 6 handbooks', items: [
+      ['SP 6 (1):1964', 'Structural steel sections', 'reference', 'Handbook only – current section properties are taken from IS 808.'],
+      ['SP 6 (2):1962', 'Steel beam sections', 'reference', 'Handbook only – members designed to IS 800.'],
+      ['SP 6 (3):1962', 'Steel column sections', 'reference', 'Handbook only – members designed to IS 800.'],
+      ['SP 6 (4):1962', 'Steel truss sections', 'reference', 'Handbook only.'],
+      ['SP 6 (5):1962', 'Steel crane-girder sections', 'reference', 'Handbook only.']
+    ] },
+    { group: 'Welding, bolts, fabrication and erection', items: [
+      ['IS 9595:1996', 'Metal-arc welding of carbon & C-Mn steels – recommendations', 'drawings', 'Welding procedure notes on every shop drawing.'],
+      ['IS 816:1969', 'Metal-arc welding for general construction in mild steel', 'drawings', 'Weld notes; fillet weld sizes designed per IS 800 cl 10.5 and Table 21.'],
+      ['IS 1367 (series)', 'Technical requirements for threaded steel fasteners', 'applied', 'Bolt grades 4.6 / 8.8 / 10.9 and tensile stress areas used in bolt capacity (IS 800 cl 10.3).'],
+      ['IS 4000:1992', 'High-strength bolts in steel structures', 'drawings', 'Pre-tensioning / HSFG notes for Gr 8.8 moment connections.'],
+      ['IS 7215:1974', 'Fabrication tolerances for steel structures', 'drawings', 'Fabrication tolerance note on shop drawings.'],
+      ['IS 12843:1989', 'Erection tolerances for steel structures', 'drawings', 'Erection tolerance note on GA / shop drawings.']
+    ] },
+    { group: 'Crane girders and special structures', items: [
+      ['IS 3177:2020', 'EOT and gantry cranes', 'reference', 'Crane loads are not included in this version (building without crane).'],
+      ['IS 807:2006', 'Structural portion of cranes and hoists', 'reference', 'Not included in this version.'],
+      ['IS 802 (series)', 'Transmission-line towers', 'reference', 'Out of scope.'],
+      ['IS 806:1968', 'Steel tubes in general building construction', 'applied', 'CHS (pipe) sections available for eave struts.'],
+      ['IS 6533 (series)', 'Steel chimneys', 'reference', 'Out of scope.'],
+      ['IS 9178 (series)', 'Steel bins for bulk storage', 'reference', 'Out of scope.']
+    ] }
+  ];
+  var api = { CODES: CODES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Codes = api;
+})(this);
