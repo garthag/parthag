@@ -12,8 +12,9 @@
   function classify(s, fy) {
     var e = epsOf(fy);
     if (s.type === 'I' || s.type === 'C') {
-      var bt = (s.type === 'I' ? s.b / 2 : s.b) / s.tf, dt = (s.h - 2 * s.tf) / s.tw;
-      var f = bt <= 9.4 * e ? 1 : bt <= 10.5 * e ? 2 : bt <= 15.7 * e ? 3 : 4;
+      var bt = (s.type === 'I' ? (s.b - s.tw) / 2 : s.b) / s.tf, dt = (s.h - 2 * s.tf) / s.tw;
+      var f = s.welded ? (bt <= 8.4 * e ? 1 : bt <= 9.4 * e ? 2 : bt <= 13.6 * e ? 3 : 4) :
+        (bt <= 9.4 * e ? 1 : bt <= 10.5 * e ? 2 : bt <= 15.7 * e ? 3 : 4);
       var w = dt <= 84 * e ? 1 : dt <= 105 * e ? 2 : dt <= 126 * e ? 3 : 4;
       return ['', 'Plastic', 'Compact', 'Semi-compact', 'Slender'][Math.max(f, w)];
     }
@@ -28,6 +29,7 @@
 
   /** Imperfection factor α for column buckling, Table 7 & 10 */
   function alphaOf(s, axis) {
+    if (s.type === 'I' && s.welded) return axis === 'z' ? 0.34 : 0.49; // welded I, Table 10
     if (s.type === 'I') {
       if (s.h / s.b > 1.2) return axis === 'z' ? 0.21 : 0.34;
       return axis === 'z' ? 0.34 : 0.49;
@@ -71,6 +73,57 @@
     return s.A / 2;
   }
 
+  /** Shear capacity incl. simple post-critical web buckling (cl 8.4.2.2 a), no intermediate stiffeners */
+  function shearCap(s, fy) {
+    var Av = shearArea(s);
+    if (s.type !== 'I') return { Vd: Av * fy / (Math.sqrt(3) * GM0), buckling: false };
+    var d = s.h - 2 * s.tf, dtw = d / s.tw, e = epsOf(fy);
+    if (dtw <= 67 * e) return { Vd: Av * fy / (Math.sqrt(3) * GM0), buckling: false, dtw: dtw };
+    var kv = 5.35, tcr = kv * Math.PI * Math.PI * E / (12 * (1 - 0.09) * dtw * dtw);
+    var lw = Math.sqrt(fy / (Math.sqrt(3) * tcr));
+    var tb = lw <= 0.8 ? fy / Math.sqrt(3) : lw < 1.2 ? (1 - 0.8 * (lw - 0.8)) * fy / Math.sqrt(3) : fy / (Math.sqrt(3) * lw * lw);
+    return { Vd: d * s.tw * tb / GM0, buckling: true, dtw: dtw, tb: tb };
+  }
+
+  /** Truss member: axial (+ local bending in top chord), cl 6, 7.1, 7.5 */
+  function trussMember(s, grade, F, L) {
+    // F = {C: max compression kN (>=0), T: max tension kN (>=0), M: local moment kNm}
+    // L = {L (mm), KLz, KLy, slC, slT, nb (bolts), wind (compression only from wind)}
+    var fy = S.fyOf(grade, s.tf), fu = S.fuOf(grade), checks = [];
+    if (F.T > 0) {
+      var tr = tensionMember(s.type === '2L' ? s.single : s, grade, F.T / (s.type === '2L' ? 2 : 1), L.L, { n: L.nb || 2, d0: 18, p: 50 });
+      tr.checks.forEach(function (c) { if (c.name.indexOf('Slenderness') < 0) { if (s.type === '2L' && c.unit === 'kN') { c.demand *= 2; c.capacity *= 2; } checks.push(c); } });
+    }
+    var lam = Math.max(L.KLz / s.rz, L.KLy / s.ry);
+    if (F.C > 0) {
+      var f, note;
+      if (s.type === 'L') { // cl 7.5.1.2 single angle loaded through one leg
+        var eps = epsOf(fy), base = eps * Math.PI * Math.sqrt(E / 250);
+        var lvv = (L.L / s.rmin) / base, lph = (2 * s.b) / (2 * s.t) / base;
+        var k = (L.nb || 2) >= 2 ? [0.20, 0.35, 20] : [0.75, 0.35, 20];
+        var le = Math.sqrt(k[0] + k[1] * lvv * lvv + k[2] * lph * lph);
+        var phi = 0.5 * (1 + 0.49 * (le - 0.2) + le * le);
+        f = Math.min((fy / GM0) / (phi + Math.sqrt(phi * phi - le * le)), fy / GM0);
+        note = 'λe=' + le.toFixed(2) + ' (cl 7.5.1.2)'; lam = L.L / s.rmin;
+      } else {
+        var a = alphaOf(s, 'z'), cz = fcd(fy, L.KLz, s.rz, a), cy = fcd(fy, L.KLy, s.ry, alphaOf(s, 'y'));
+        f = Math.min(cz.fcd, cy.fcd); note = 'fcd=' + f.toFixed(1) + ' MPa';
+      }
+      var Pd = s.A * f / 1e3;
+      checks.push(chk('Compression', s.type === 'L' ? 'cl 7.5.1.2' : (s.type === '2L' ? 'cl 7.5.2 / 7.1.2' : 'cl 7.1.2'), F.C, Pd, 'kN', note));
+      if (F.M > 0) {
+        var Md = Math.min(s.Zez * fy / GM0, 1.2 * s.Zez * fy / GM0) / 1e6;
+        checks.push(chk('Local bending (purlin between nodes)', 'cl 8.2.1', F.M, Md, 'kNm'));
+        checks.push({ name: 'Axial + bending', clause: 'cl 9.3.2.2', ratio: F.C / Pd + F.M / Md, demand: null, capacity: null, unit: '', note: 'P/Pd + M/Md' });
+      }
+      checks.push(chk('Slenderness KL/r', 'cl 3.8 Table 3', lam, L.wind ? 250 : 180, '', L.wind ? 'compression from wind/EQ only' : ''));
+    } else {
+      checks.push(chk('Slenderness L/r', 'cl 3.8 Table 3', lam, 350, ''));
+    }
+    var util = checks.reduce(function (x, c) { return Math.max(x, c.ratio); }, 0);
+    return { cls: s.type === '2L' ? 'Double angle' : s.type === 'L' ? 'Single angle' : classify(s, fy), fy: fy, fu: fu, checks: checks, util: util };
+  }
+
   function chk(name, clause, demand, capacity, unit, extra) {
     var ratio = capacity > 0 ? Math.abs(demand) / capacity : (Math.abs(demand) > 0 ? 99 : 0);
     return { name: name, clause: clause, demand: demand, capacity: capacity, unit: unit || '', ratio: ratio, note: extra || '' };
@@ -90,8 +143,8 @@
     var Mdz = bend.Md;
     var MdzSec = Math.min(bend.betab * s.Zpz * fy / GM0, 1.2 * s.Zez * fy / GM0);
     var Mdy = Math.min((bend.betab === 1 ? s.Zpy : s.Zey) * fy / GM0, 1.2 * s.Zey * fy / GM0);
-    var Av = shearArea(s), Vd = Av * fy / (Math.sqrt(3) * GM0);
-    checks.push(chk('Shear', 'cl 8.4', V / 1e3, Vd / 1e3, 'kN', V > 0.6 * Vd ? 'High shear – moment capacity reduced per cl 9.2' : ''));
+    var sv = shearCap(s, fy), Vd = sv.Vd;
+    checks.push(chk('Shear' + (sv.buckling ? ' (web buckling)' : ''), sv.buckling ? 'cl 8.4.2.2(a)' : 'cl 8.4', V / 1e3, Vd / 1e3, 'kN', (sv.buckling ? 'd/tw=' + sv.dtw.toFixed(0) + ', τb=' + sv.tb.toFixed(0) + ' MPa. ' : '') + (V > 0.6 * Vd ? 'High shear – moment capacity reduced per cl 9.2' : '')));
     if (V > 0.6 * Vd) { var beta = Math.pow(2 * V / Vd - 1, 2); MdzSec = MdzSec * (1 - beta); Mdz = Math.min(Mdz, MdzSec); }
     var az = alphaOf(s, 'z'), ay = alphaOf(s, 'y');
     var cz = fcd(fy, L.KLz, s.rz, az), cy = fcd(fy, L.KLy, s.ry, ay);
@@ -193,7 +246,7 @@
   }
 
   var api = { classify: classify, fcd: fcd, bending: bending, beamColumn: beamColumn, tensionMember: tensionMember,
-    strut: strut, flexural: flexural, shearArea: shearArea, E: E, GM0: GM0, GM1: GM1 };
+    strut: strut, flexural: flexural, shearArea: shearArea, shearCap: shearCap, trussMember: trussMember, E: E, GM0: GM0, GM1: GM1 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Design = api;
 })(this);

@@ -205,6 +205,35 @@
   CFS.forEach(function (r) { LIB.push(coldFormed(r[0], r[1], r[2], r[3], 'C')); });
   RODS.forEach(function (d) { LIB.push(rod(d)); });
 
+  // Double angles back-to-back (truss members), gap = gusset thickness 10 mm.
+  // z-z: in the plane of the truss (legs vertical), y-y: out of plane.
+  function doubleAngle(a, t, gap) {
+    var L1 = angle(a, t), A = 2 * L1.A, c = L1.cy;
+    var Iz = 2 * L1.Iz, Iy = 2 * (L1.Iy + L1.A * Math.pow(c + gap / 2, 2));
+    var s = { name: '2-ISA ' + a + 'x' + a + 'x' + t, family: '2ISA', type: '2L', h: a, b: 2 * a + gap, leg: a, gap: gap,
+      tf: t, tw: t, t: t, A: A, w: r1(2 * L1.w), Iz: Iz, Iy: Iy, Zez: Iz / (a - c), Zey: Iy / (a + gap / 2),
+      single: L1, cy: c };
+    s.Zpz = 1.5 * s.Zez; s.Zpy = 1.5 * s.Zey;
+    s.rz = Math.sqrt(Iz / A); s.ry = Math.sqrt(Iy / A); s.rmin = Math.min(s.rz, s.ry);
+    s.rv1 = L1.rmin; s.perim = 8 * a;
+    return s;
+  }
+  ISA.forEach(function (r) { if (r[0] >= 35) LIB.push(doubleAngle(r[0], r[1], 10)); });
+
+  /** Welded built-up I-section from plates (PEB members). d = overall depth */
+  function builtUp(d, bf, tf, tw) {
+    var hw = d - 2 * tf, A = 2 * bf * tf + hw * tw;
+    var Iz = (bf * Math.pow(d, 3) - (bf - tw) * Math.pow(hw, 3)) / 12;
+    var Iy = 2 * tf * Math.pow(bf, 3) / 12 + hw * Math.pow(tw, 3) / 12;
+    var s = { name: 'BU ' + Math.round(d) + 'x' + bf + 'x' + tf + '/' + tw, family: 'BU', type: 'I', welded: true,
+      h: d, b: bf, tf: tf, tw: tw, A: A, w: r1(wOf(A)), Iz: Iz, Iy: Iy, Zez: 2 * Iz / d, Zey: 2 * Iy / bf,
+      Zpz: bf * tf * (d - tf) + tw * hw * hw / 4, Zpy: tf * bf * bf / 2 + hw * tw * tw / 4,
+      It: (2 * bf * Math.pow(tf, 3) + hw * Math.pow(tw, 3)) / 3 };
+    s.Iw = Iy * Math.pow(d - tf, 2) / 4; s.rz = Math.sqrt(Iz / A); s.ry = Math.sqrt(Iy / A); s.rmin = s.ry;
+    s.perim = 2 * d + 4 * bf - 2 * tw;
+    return s;
+  }
+
   var FAMILIES = [
     { id: 'ISMB', label: 'ISMB – Medium weight beams', code: 'IS 808:2021' },
     { id: 'ISWB', label: 'ISWB – Wide flange beams', code: 'IS 808:2021' },
@@ -216,6 +245,7 @@
     { id: 'CHS', label: 'CHS – Pipes', code: 'IS 1161 / IS 806' },
     { id: 'CF-Z', label: 'Z purlins (cold-formed)', code: 'IS 811 / IS 801:1975' },
     { id: 'CF-C', label: 'C purlins (cold-formed)', code: 'IS 811 / IS 801:1975' },
+    { id: '2ISA', label: '2-ISA – Double angles back-to-back (trusses)', code: 'IS 808:2021' },
     { id: 'ROD', label: 'Round bars (bracing / sag rods)', code: 'IS 2062 / IS 1367' }
   ];
 
@@ -234,14 +264,16 @@
   }
   function fuOf(grade) { return (GRADES[grade] || GRADES.E250).fu; }
 
+  function parseBU(n) { var m = /^BU (\d+)x(\d+)x(\d+)\/(\d+)/.exec(n); return m ? builtUp(+m[1], +m[2], +m[3], +m[4]) : undefined; }
   var BY_NAME = {};
   LIB.forEach(function (s) { BY_NAME[s.name] = s; });
 
   var api = {
     LIB: LIB, FAMILIES: FAMILIES, GRADES: GRADES, BY_NAME: BY_NAME,
-    get: function (n) { return BY_NAME[n]; },
+    get: function (n) { return BY_NAME[n] || (n && n.indexOf('BU ') === 0 ? parseBU(n) : undefined); },
+    builtUp: builtUp,
     fyOf: fyOf, fuOf: fuOf, STEEL_DENSITY: STEEL_DENSITY,
-    PLATES: [6, 8, 10, 12, 16, 20, 25, 28, 32, 36, 40],
+    PLATES: [5, 6, 8, 10, 12, 16, 20, 25, 28, 32, 36, 40],
     BOLT_DIAS: [12, 16, 20, 24, 27, 30, 36]
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

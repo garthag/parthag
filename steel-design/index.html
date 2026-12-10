@@ -12,7 +12,7 @@
     <div class="logo">IS</div>
     <div>
       <div class="title" id="hdrTitle">Design of Steel Structure</div>
-      <div class="subtitle">Portal-frame steel building · IS 800:2007 · IS 875 · IS 1893 · analysis → design → detailing → BOM → shop drawings</div>
+      <div class="subtitle">Portal · PEB · Truss buildings & box / lattice girders · IS 800:2007 · IS 875 · IS 1893 · analysis → design → detailing → BOM → shop drawings · units mm</div>
     </div>
   </div>
   <div class="actions">
@@ -23,6 +23,7 @@
   </div>
 </header>
 <nav class="tabs" id="tabs">
+  <button data-tab="girder" class="gtab">▦ Girder designer</button>
   <button data-tab="input" class="active">1 · Building</button>
   <button data-tab="stock">2 · Steel stock</button>
   <button data-tab="analysis">3 · Loads &amp; analysis</button>
@@ -30,12 +31,15 @@
   <button data-tab="detail">5 · Detailing</button>
   <button data-tab="bom">6 · BOM &amp; cutting</button>
   <button data-tab="drawings">7 · Drawings</button>
+  <button data-tab="model3d">3D model</button>
   <button data-tab="report">8 · Report</button>
   <button data-tab="codes">Codes</button>
 </nav>
 <div id="status" class="status"></div>
 <main>
+  <section id="tab-girder" class="tab"></section>
   <section id="tab-input" class="tab active"></section>
+  <section id="tab-model3d" class="tab"></section>
   <section id="tab-stock" class="tab"></section>
   <section id="tab-analysis" class="tab"></section>
   <section id="tab-design" class="tab"></section>
@@ -50,10 +54,17 @@
 <script src="js/loads.js"></script>
 <script src="js/analysis.js"></script>
 <script src="js/design.js"></script>
+<script src="js/locations.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/peb.js"></script>
+<script src="js/truss.js"></script>
 <script src="js/detailing.js"></script>
 <script src="js/drawings.js"></script>
 <script src="js/codes.js"></script>
+<script src="js/view3d.js"></script>
+<script src="js/girder.js"></script>
+<script src="js/girderdraw.js"></script>
+<script src="js/girderui.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

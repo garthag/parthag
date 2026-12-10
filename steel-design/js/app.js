@@ -39,7 +39,6 @@
       ['collateralDL', 'Collateral (services, lights)', 'num', 'kN/m²'], ['wallCladDL', 'Wall cladding + girts', 'num', 'kN/m²'],
       ['roofLL', 'Roof imposed load', 'num', 'kN/m²', '0 = auto per IS 875-2 Table 2'], ['snowS0', 'Ground snow load s0', 'num', 'kN/m²', '0 if no snow']] },
     { sec: 'Wind (IS 875 Part 3:2015)', items: [
-      ['city', 'City preset (sets Vb & seismic zone)', 'city'],
       ['Vb', 'Basic wind speed Vb', 'sel', 'm/s', 'IS 875-3 Annex A', [['33', '33'], ['39', '39'], ['44', '44'], ['47', '47'], ['50', '50'], ['55', '55']]],
       ['terrain', 'Terrain category', 'sel', '', '', [['1', '1 – open sea/flat'], ['2', '2 – open, scattered'], ['3', '3 – suburban'], ['4', '4 – city centre']]],
       ['k1', 'k1 risk coefficient', 'num', '', '1.0 general (50 yr)'], ['k3', 'k3 topography', 'num', ''], ['k4', 'k4 importance (cyclonic)', 'num', '', '1.0 / 1.15 / 1.30'],
@@ -58,6 +57,37 @@
       ['stockLength', 'Mill / stock bar length', 'num', 'm', 'For cutting plan'], ['wastagePct', 'Fabrication wastage allowance', 'num', '%']] }
   ];
 
+  var USES = {
+    industrial: { name: 'Industrial shed / factory', set: { collateralDL: 0.15, importance: 1, permeability: 'medium' }, ico: 'M10 60 L10 30 L40 15 L70 30 L70 60 Z M22 60 L22 42 L34 42 L34 60 M48 38 h12 v8 h-12z M60 15 v-8 h5 v12' },
+    warehouse: { name: 'Warehouse / godown', set: { collateralDL: 0.10, importance: 1, permeability: 'medium' }, ico: 'M8 60 L8 32 L40 14 L72 32 L72 60 Z M20 60 V40 H60 V60 M20 47 H60 M20 53 H60' },
+    workshop: { name: 'Workshop / heavy industry', set: { collateralDL: 0.25, importance: 1, permeability: 'high' }, ico: 'M8 60 V30 L28 22 V30 L48 22 V30 L72 20 V60 Z M18 60 V44 H30 V60 M44 46 h18 v8 h-18z' },
+    cold: { name: 'Cold storage / closed shed', set: { collateralDL: 0.20, importance: 1.2, permeability: 'low' }, ico: 'M10 60 V30 L40 16 L70 30 V60 Z M30 38 L50 52 M50 38 L30 52 M40 34 V56' },
+    hangar: { name: 'Hangar / open shed', set: { collateralDL: 0.10, importance: 1, permeability: 'high' }, ico: 'M6 60 Q40 6 74 60 Z M20 60 V48 H60 V60' }
+  };
+  var SYSTEMS = {
+    PORTAL: { name: 'Portal frame (hot-rolled)', ico: 'M10 62 V28 L40 14 L70 28 V62 M14 62 V31 L40 19 L66 31 V62' },
+    PEB: { name: 'PEB – tapered built-up', ico: 'M8 62 L12 28 L40 14 L68 28 L72 62 M16 62 L18 33 L40 22 L62 33 L64 62' },
+    TRUSS: { name: 'Roof truss on columns', ico: 'M10 62 V30 M70 62 V30 M10 30 L40 14 L70 30 Z M25 30 L25 22 M40 30 V14 M55 30 V22 M25 22 L40 30 L55 22' }
+  };
+  var TRUSSES = {
+    PRATT: { name: 'Pratt', ico: 'M6 50 L40 22 L74 50 Z M17 50 V41 M28 50 V32 M40 50 V22 M52 50 V32 M63 50 V41 M17 41 L28 50 M28 32 L40 50 M52 32 L40 50 M63 41 L52 50' },
+    HOWE: { name: 'Howe', ico: 'M6 50 L40 22 L74 50 Z M17 50 V41 M28 50 V32 M40 50 V22 M52 50 V32 M63 50 V41 M17 50 L28 32 M28 50 L40 22 M52 50 L40 22 M63 50 L52 32' },
+    FINK: { name: 'Fink (W)', ico: 'M6 50 L40 22 L74 50 Z M29 50 L23 36 M29 50 L40 22 M51 50 L40 22 M51 50 L57 36' },
+    FAN: { name: 'Fan', ico: 'M6 50 L40 22 L74 50 Z M29 50 L17 41 M29 50 L28 32 M29 50 L40 22 M51 50 L63 41 M51 50 L52 32 M51 50 L40 22' },
+    WARREN: { name: 'Warren', ico: 'M6 50 L40 22 L74 50 Z M12 50 L17 41 L23 50 L28 32 L34 50 L40 22 L46 50 L52 32 L57 50 L63 41 L68 50' },
+    PARALLEL: { name: 'Parallel chord', ico: 'M6 30 L40 24 L74 30 M6 48 L40 42 L74 48 M6 30 V48 M17 28 V46 M28 26 V44 M40 24 V42 M52 26 V44 M63 28 V46 M74 30 V48 M6 30 L17 46 M17 28 L28 44 M28 26 L40 42 M74 30 L63 46 M63 28 L52 44 M52 26 L40 42' }
+  };
+  function gal(key, defs, cur) {
+    return '<div class="gallery">' + Object.keys(defs).map(function (k) { return '<div class="gcard' + (String(cur) === k ? ' on' : '') + '" data-gal="' + key + '|' + k + '"><svg viewBox="0 0 80 70"><path d="' + defs[k].ico + '" fill="none" stroke="#0b5cad" stroke-width="2.2" stroke-linejoin="round"/></svg><b>' + esc(defs[k].name) + '</b></div>'; }).join('') + '</div>';
+  }
+  function galleries() {
+    var h = '<div class="card"><h3>Building use</h3>' + gal('use', USES, state.inp.use) + '</div>';
+    h += '<div class="card"><h3>Structural system</h3>' + gal('system', SYSTEMS, state.inp.system) + '</div>';
+    if (state.inp.system === 'TRUSS') h += '<div class="card"><h3>Type of truss</h3>' + gal('trussType', TRUSSES, state.inp.trussType) +
+      '<div class="row3" style="margin-top:10px">' + fieldHtml(['kneeBrace', 'Knee braces', 'sel', '', 'Portal action column–truss', [['true', 'Yes'], ['false', 'No']]]) + fieldHtml(['trussConn', 'Truss joints', 'sel', '', '', [['bolted', 'Bolted (gusset)'], ['welded', 'Welded (gusset)']]]) + fieldHtml(['bcRestraint', 'Bottom-chord tie spacing', 'num', 'm', '0 = span/3']) + '</div></div>';
+    if (state.inp.system === 'PEB') h += '<div class="card"><h3>PEB options</h3><div class="row3">' + fieldHtml(['pebTaper', 'Rafter taper length / slope length', 'num', '', 'typ. 0.3–0.4']) + fieldHtml(['baseType', 'Column base', 'sel', '', 'pinned → tapered column', [['pinned', 'Pinned'], ['fixed', 'Fixed']]]) + '</div></div>';
+    return h;
+  }
   var state = load();
   function defaults() { var d = JSON.parse(JSON.stringify(Engine.DEFAULTS)); d.city = ''; return { inp: d, stock: { items: {}, families: {} }, override: {} }; }
   function load() {
@@ -101,6 +131,7 @@
       status(msg + (warns.length ? '<br>⚠ ' + warns.map(esc).join('<br>⚠ ') : ''), R.allPass && !warns.length ? 'ok' : (R.allPass ? 'warn' : 'bad'));
       $('#hdrTitle').textContent = inp.projectName || 'Design of Steel Structure';
       renderAnalysis(); renderDesign(); renderDetail(); renderBOM(); renderDrawings(); renderReport();
+      if ($('#tab-model3d').classList.contains('active')) render3D(); else m3dDirty = true;
     } catch (e) {
       console.error(e); status('Error: ' + esc(e.message), 'bad');
     }
@@ -121,36 +152,52 @@
     return '<div class="field"><label>' + esc(f[1]) + u + '</label><input data-k="' + k + '" type="' + (f[2] === 'num' ? 'number' : 'text') + '" step="any" value="' + esc(v) + '">' + hint + '</div>';
   }
   function renderInput() {
-    var h = '<div class="card"><h3>Building size – the only values you must enter</h3><div class="hero">' +
+    var loc = Locations.find(state.inp.location);
+    var h = '<div class="card"><h3>Basic data – the only values you must enter</h3><div class="hero hero4">' +
       '<div class="field"><label>Length of building (m) – along the ridge</label><input data-k="length" type="number" step="any" value="' + esc(state.inp.length) + '"></div>' +
-      '<div class="field"><label>Width / span of building (m) – column c/c</label><input data-k="width" type="number" step="any" value="' + esc(state.inp.width) + '"></div></div>' +
+      '<div class="field"><label>Width / span (m) – column c/c</label><input data-k="width" type="number" step="any" value="' + esc(state.inp.width) + '"></div>' +
+      '<div class="field"><label>Eave height (m)</label><input data-k="eaveHeight" type="number" step="any" value="' + esc(state.inp.eaveHeight) + '"></div>' +
+      '<div class="field"><label>Location (town / city)</label><input data-k="location" list="locList" value="' + esc(state.inp.location) + '" placeholder="e.g. Bokaro, Salem, Erode"><datalist id="locList">' + Locations.LIST.map(function (l) { return '<option value="' + esc(l.name) + '">' + esc(l.state) + '</option>'; }).join('') + '</datalist>' +
+      '<div class="locinfo">' + (loc ? '<span class="pill ok">' + esc(loc.name) + ', ' + esc(loc.state) + '</span> Vb <b>' + loc.Vb + ' m/s</b> · seismic zone <b>' + loc.zone + '</b> <span class="muted">(indicative – verify IS 875-3 Fig 1 / IS 1893 Fig 1)</span>' : (state.inp.location ? '<span class="pill warn">not in list</span> set Vb & zone manually below' : '<span class="muted">Type a town to set wind speed & seismic zone automatically</span>')) + '</div></div></div>' +
       '<p class="muted small">Everything else has sensible IS-code defaults. Press <b>▶ Design</b> (or just change a value) – the app analyses the frame, designs every member to IS 800 from your available steel, then details connections, cut lengths, BOM and shop drawings.</p></div>';
-    h += '<div class="grid">';
+    h += galleries();
+    h += '<details class="adv"><summary>Advanced inputs (all have IS-code defaults)</summary><div class="grid">';
     FIELDS.forEach(function (s, i) {
       h += '<div class="card"><h3>' + esc(s.sec) + '</h3>' + s.items.map(fieldHtml).join('') + '</div>';
     });
-    h += '</div>';
+    h += '</div></details>';
     $('#tab-input').innerHTML = h;
+    $$('#tab-input [data-gal]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var p = el.getAttribute('data-gal').split('|'); state.inp[p[0]] = p[1];
+        if (p[0] === 'system') { state.override = {}; if (p[1] === 'TRUSS' && +state.inp.slopeRatio > 6) state.inp.slopeRatio = 4; if (p[1] !== 'TRUSS' && +state.inp.slopeRatio < 6) state.inp.slopeRatio = 10; if (p[1] === 'PEB') state.inp.baseType = 'pinned'; }
+        if (p[0] === 'trussType') { state.override = {}; if (p[1] === 'PARALLEL') state.inp.slopeRatio = 10; else if (+state.inp.slopeRatio > 6) state.inp.slopeRatio = 4; }
+        if (p[0] === 'use') { var u = USES[p[1]]; Object.keys(u.set).forEach(function (k) { state.inp[k] = u.set[k]; }); }
+        save(); renderInput(); renderStock(); run();
+      });
+    });
     $$('#tab-input [data-k]').forEach(function (el) {
       el.addEventListener('change', function () {
         var k = el.getAttribute('data-k');
-        if (k === 'city') {
-          state.inp.city = el.value; var c = CITIES[el.value];
-          if (c) { state.inp.Vb = c[0]; state.inp.seismicZone = c[1]; if (!state.inp.location) state.inp.location = el.value; renderInput(); }
-        } else state.inp[k] = el.value;
+        state.inp[k] = el.value;
+        if (k === 'location') { var lc = Locations.find(el.value); if (lc) { state.inp.location = lc.name; state.inp.Vb = lc.Vb; state.inp.seismicZone = lc.zone; } renderInput(); }
         save(); schedule();
       });
     });
   }
 
   /* ---------------- 2. Steel stock ---------------- */
+  function allGroups() { var seen = {}, out = []; Engine.groupDefs(state.inp.system, { kneeBrace: true, trussType: 'PRATT' }).forEach(function (g) { if (!seen[g.id]) { seen[g.id] = 1; out.push(g); } }); return out; }
   function renderStock() {
     var st = state.stock;
-    var h = '<div class="card"><h3>Steel available with you</h3><p class="muted small">Untick any section you do not have. Enter the quantity in stock (running metres) to compare with the BOM; turn on “Use only sections with enough stock qty” in Building → Design options to make the optimiser respect it. The design picks the lightest passing section from what is ticked.</p>';
+    var plates = Sections.PLATES.concat(Sections.PLATES.indexOf(4) < 0 ? [4] : []).sort(function (a, b) { return a - b; });
+    var h = '<div class="card"><h3>Plates available (thickness, mm)</h3>' + plates.map(function (t) { return '<label class="chip"><input type="checkbox" data-pl="' + t + '"' + (st.plates && st.plates[t] === false ? '' : ' checked') + '>' + t + '</label>'; }).join('') + '<p class="muted small">Used for PEB built-up members, end plates, gussets and base plates.</p></div>';
+    h += '<div class="card"><h3>Steel available with you</h3><p class="muted small">Untick any section you do not have. Enter the quantity in stock (running metres) to compare with the BOM; turn on “Use only sections with enough stock qty” in Building → Design options to make the optimiser respect it. The design picks the lightest passing section from what is ticked.</p>';
     h += '<h4>Section families allowed for each member group</h4><div class="tablewrap" style="max-height:none"><table><tr><th>Member group</th><th>Families</th></tr>';
-    Engine.GROUPS.forEach(function (g) {
+    allGroups().forEach(function (g) {
       var allowed = (st.families && st.families[g.id]) || g.fam;
-      var opts = g.id === 'SAG' ? ['ROD'] : (g.id === 'RBR' || g.id === 'WBR') ? ['ROD', 'ISA'] : (g.id === 'STR') ? ['SHS', 'RHS', 'CHS', 'ISA'] : (g.id === 'PUR' || g.id === 'GRT') ? ['CF-Z', 'CF-C', 'ISMC'] : ['ISMB', 'ISWB', 'ISHB', 'ISMC'];
+      if (g.id === 'COL' && state.inp.system === 'PEB') return;
+      var opts = g.id === 'SAG' ? ['ROD'] : (g.id === 'RBR' || g.id === 'WBR') ? ['ROD', 'ISA'] : (g.id === 'STR') ? ['SHS', 'RHS', 'CHS', 'ISA'] : (g.id === 'PUR' || g.id === 'GRT') ? ['CF-Z', 'CF-C', 'ISMC'] : (g.id === 'TC' || g.id === 'BC' || g.id === 'WEB' || g.id === 'KB') ? ['2ISA', 'ISA', 'SHS', 'CHS'] : ['ISMB', 'ISWB', 'ISHB', 'ISMC'];
       h += '<tr><td>' + esc(g.label) + '</td><td>' + opts.map(function (f) { return '<label class="chip"><input type="checkbox" data-gf="' + g.id + '|' + f + '"' + (allowed.indexOf(f) >= 0 ? ' checked' : '') + '>' + f + '</label>'; }).join('') + '</td></tr>';
     });
     h += '</table></div></div>';
@@ -168,13 +215,14 @@
     $('#tab-stock').innerHTML = h;
     $$('#tab-stock [data-gf]').forEach(function (el) {
       el.addEventListener('change', function () {
-        var p = el.getAttribute('data-gf').split('|'), g = Engine.GROUPS.filter(function (x) { return x.id === p[0]; })[0];
+        var p = el.getAttribute('data-gf').split('|'), g = allGroups().filter(function (x) { return x.id === p[0]; })[0];
         var cur = (st.families[p[0]] || g.fam).slice();
         if (el.checked && cur.indexOf(p[1]) < 0) cur.push(p[1]);
         if (!el.checked) cur = cur.filter(function (f) { return f !== p[1]; });
         st.families[p[0]] = cur; delete state.override[p[0]]; save(); schedule();
       });
     });
+    $$('#tab-stock [data-pl]').forEach(function (el) { el.addEventListener('change', function () { st.plates = st.plates || {}; st.plates[el.getAttribute('data-pl')] = el.checked; save(); schedule(); }); });
     $$('#tab-stock [data-sec]').forEach(function (el) {
       el.addEventListener('change', function () { var n = el.getAttribute('data-sec'); st.items[n] = st.items[n] || {}; st.items[n].on = el.checked; state.override = {}; save(); schedule(); });
     });
@@ -219,7 +267,7 @@
       '<div id="diag" class="svgwrap"></div><div id="reac"></div></div>';
     var s = fr.serv;
     h += '<div class="card"><h3>Serviceability – IS 800 Table 6 (unfactored)</h3><table><tr><th>Check</th><th class="num">Value (mm)</th><th class="num">Limit (mm)</th><th>Ratio</th></tr>' +
-      '<tr><td>Rafter vertical deflection at apex (LL)</td><td class="num">' + fx(s.apex, 1) + '</td><td class="num">' + fx(s.apexLim, 1) + ' (span/' + (R.inp.cladding === 'brittle' ? 240 : 180) + ')</td><td>' + ubar(s.apexRatio) + '</td></tr>' +
+      '<tr><td>Vertical deflection at apex (LL)</td><td class="num">' + fx(s.apex, 1) + '</td><td class="num">' + fx(s.apexLim, 1) + ' (span/' + (s.apexDiv || 180) + ')</td><td>' + ubar(s.apexRatio) + '</td></tr>' +
       '<tr><td>Column top sway (' + s.swayCase + ')</td><td class="num">' + fx(s.sway, 1) + '</td><td class="num">' + fx(s.swayLim, 1) + ' (H/' + (R.inp.cladding === 'brittle' ? 240 : 150) + ')</td><td>' + ubar(s.swayRatio) + '</td></tr></table></div>';
     h += '<div class="card"><h3>Load combinations – IS 800 Table 4 / IS 1893 cl 6.3</h3><div class="tablewrap"><table><tr><th>ID</th><th>Combination</th></tr>' + R.combos.map(function (c) { return '<tr><td>' + c.id + '</td><td>' + esc(c.desc) + '</td></tr>'; }).join('') + '</table></div></div>';
     $('#tab-analysis').innerHTML = h;
@@ -241,36 +289,36 @@
   function renderDesign() {
     var sum = DET.bom.summary, G = R.groups;
     var h = '<div class="kpis">' + kpi(t(sum.netWt) + ' t', 'total steel (net)') + kpi(fx(sum.perM2, 1) + ' kg/m²', 'steel per floor area') +
-      kpi(R.frame.col.name, 'columns') + kpi(R.frame.raf.name, 'rafters') + kpi(R.allPass ? '<span style="color:var(--ok)">PASS</span>' : '<span style="color:var(--bad)">CHECK</span>', 'IS 800 status') + '</div>';
+      kpi(R.frame.col.name, 'columns') + kpi(R.frame.raf ? R.frame.raf.name : (R.groups.TC.sec.name), R.frame.raf ? 'rafters' : 'truss top chord') + kpi(R.allPass ? '<span style="color:var(--ok)">PASS</span>' : '<span style="color:var(--bad)">CHECK</span>', 'IS 800 status') + '</div>';
     h += '<div class="card"><h3>Member design summary – pick any section from your stock to change the design</h3><div class="tablewrap" style="max-height:none"><table><tr><th>Group</th><th>Section (from stock)</th><th class="num">kg/m</th><th>Class</th><th style="min-width:160px">Utilisation</th><th>Status</th><th>Governing</th><th></th></tr>';
-    Engine.GROUPS.forEach(function (gr) {
+    R.groupDefs.forEach(function (gr) {
       var x = G[gr.id]; if (!x) { h += '<tr><td>' + esc(gr.label) + '</td><td colspan="7" class="muted">No section family enabled</td></tr>'; return; }
       var cand = R.candidates[gr.id] || [];
       var utilMap = {}; (x.all || []).forEach(function (a) { utilMap[a.name] = a; });
       var sel = '<select data-ov="' + gr.id + '"><option value="">Auto (lightest passing)</option>' + cand.map(function (n) {
-        var u = utilMap[n]; return '<option value="' + esc(n) + '"' + (state.override[gr.id] === n ? ' selected' : '') + '>' + esc(n) + (u ? ' – ' + fx(u.util) + (u.pass ? '' : ' ✖') : '') + '</option>';
+        var u = utilMap[n]; return '<option value="' + esc(n) + '"' + (state.override[gr.id] === n ? ' selected' : '') + '>' + esc((R.candLabels && R.candLabels[n]) || n) + (u ? ' – ' + fx(u.util) + (u.pass ? '' : ' ✖') : '') + '</option>';
       }).join('') + '</select>';
       var gov = x.res.combo ? x.res.combo + ' ' + esc(x.res.comboDesc || '') : esc(x.res.governing || '');
       h += '<tr><td><b>' + esc(gr.label) + '</b><br><span class="muted small">' + gr.mark + ' · ' + esc(x.sec.name) + '</span></td><td>' + sel + '</td><td class="num">' + fx(x.sec.w, 1) + '</td><td>' + esc(x.res.cls) + '</td><td>' + ubar(x.res.util) + '</td><td>' + (x.pass ? '<span class="pill ok">OK</span>' : '<span class="pill bad">FAIL</span>') + (x.overridden || state.override[gr.id] ? ' <span class="pill warn">manual</span>' : '') + '</td><td class="small">' + gov + '</td><td><button class="small" data-open="' + gr.id + '">Checks</button></td></tr>';
     });
     h += '</table></div><div id="checks"></div></div>';
-    h += '<div class="card"><h3>Section combinations for the main frame (from available stock, lightest first)</h3><p class="muted small">Every column × rafter pair is analysed with its own stiffness and self-weight, then checked to IS 800 (strength + sway + deflection). Click <b>Use</b> to adopt a combination.</p><div class="tablewrap"><table><tr><th>#</th><th>Column</th><th>Rafter</th><th class="num">kg / frame</th><th class="num">Frames total (t)</th><th>Column util.</th><th>Rafter util.</th><th>Sway</th><th>Deflection</th><th></th></tr>';
+    var altTitle = { PORTAL: 'Section combinations for the main frame (every column × rafter pair from stock, lightest first)', PEB: 'PEB plate combinations (lightest frame for each flange width)', TRUSS: 'Truss member schemes (angles, double angles, SHS, CHS)' }[R.system];
+    h += '<div class="card"><h3>' + altTitle + '</h3><p class="muted small">Each option is checked to IS 800 (strength' + (R.system === 'TRUSS' ? '' : ' + sway + deflection') + '). Click <b>Use</b> to adopt it.</p><div class="tablewrap"><table><tr><th>#</th><th>Option</th><th>Members</th><th class="num">kg / frame</th><th class="num">All frames (t)</th><th>Max util.</th><th>Sway</th><th>Deflection</th><th></th></tr>';
     R.frameAlts.forEach(function (a, i) {
-      var cur = a.col === R.frame.col && a.raf === R.frame.raf;
-      h += '<tr' + (cur ? ' style="background:#eef6ff"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(a.col.name) + '</td><td>' + esc(a.raf.name) + '</td><td class="num">' + kg(a.weightPerFrame) + '</td><td class="num">' + t(a.weightPerFrame * R.geom.nFrames) + '</td><td>' + ubar(a.colRes.util) + '</td><td>' + ubar(a.rafRes.util) + '</td><td>' + ubar(a.serv.swayRatio) + '</td><td>' + ubar(a.serv.apexRatio) + '</td><td>' + (cur ? '<span class="pill ok">in use</span>' : '<button class="small" data-use="' + i + '">Use</button>') + '</td></tr>';
+      h += '<tr' + (a.current ? ' style="background:#eef6ff"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(a.label) + '</td><td class="small">' + a.parts.map(function (p) { return esc(p[0]) + ': <b>' + esc(p[1]) + '</b>'; }).join('<br>') + '</td><td class="num">' + kg(a.weightPerFrame) + '</td><td class="num">' + t(a.weightPerFrame * R.geom.nFrames) + '</td><td>' + ubar(Math.max.apply(null, a.utils)) + '</td><td>' + ubar(a.serv.swayRatio) + '</td><td>' + ubar(a.serv.apexRatio) + '</td><td>' + (a.current ? '<span class="pill ok">in use</span>' : '<button class="small" data-use="' + i + '">Use</button>') + '</td></tr>';
     });
-    if (!R.frameAlts.length) h += '<tr><td colspan="10" class="muted">No passing combination in stock – enable heavier sections.</td></tr>';
-    h += '</table></div><p class="small muted">' + R.frameSearch.evaluated + ' of ' + R.frameSearch.pairs + ' possible pairs evaluated (search stops after 12 passing combinations).</p></div>';
+    if (!R.frameAlts.length) h += '<tr><td colspan="9" class="muted">No passing option in stock – enable heavier sections.</td></tr>';
+    h += '</table></div><p class="small muted">' + R.frameSearch.evaluated + (R.frameSearch.note ? ' ' + R.frameSearch.note : ' of ' + R.frameSearch.pairs + ' possible pairs evaluated') + '.</p></div>';
     h += '<div class="card"><h3>Design parameters used</h3><table>' +
       tr('Column KLz (in-plane, ' + R.inp.baseType + ' base)', fx(R.frame.colL.KLz / 1000, 2) + ' m') + tr('Column KLy = LLT (girt / fly-brace restraint)', fx(R.frame.colL.KLy / 1000, 2) + ' m') +
-      tr('Rafter KLz', fx(R.frame.rafL.KLz / 1000, 2) + ' m') + tr('Rafter KLy = LLT (fly brace every ' + R.inp.flyBraceEvery + ' purlins)', fx(R.frame.rafL.LLT / 1000, 2) + ' m') +
+      (R.system === 'TRUSS' ? tr('Truss members', 'pin-jointed; chords KL = panel (in-plane), webs 0.85 L; bottom chord out-of-plane = tie spacing') : tr('Rafter KLz', fx(R.frame.rafL.KLz / 1000, 2) + ' m') + tr('Rafter KLy = LLT (fly brace every ' + R.inp.flyBraceEvery + ' purlins)', fx(R.frame.rafL.LLT / 1000, 2) + ' m')) +
       tr('Partial safety factors γm0 / γm1', '1.10 / 1.25') + tr('Steel', R.inp.grade + ', E = 200 000 MPa') + '</table></div>';
     $('#tab-design').innerHTML = h;
     $$('#tab-design [data-ov]').forEach(function (el) {
       el.addEventListener('change', function () { var k = el.getAttribute('data-ov'); if (el.value) state.override[k] = el.value; else delete state.override[k]; save(); run(); });
     });
     $$('#tab-design [data-use]').forEach(function (el) {
-      el.addEventListener('click', function () { var a = R.frameAlts[+el.getAttribute('data-use')]; state.override.COL = a.col.name; state.override.RAF = a.raf.name; save(); run(); });
+      el.addEventListener('click', function () { var a = R.frameAlts[+el.getAttribute('data-use')]; Object.keys(a.override).forEach(function (k) { state.override[k] = a.override[k]; }); save(); run(); });
     });
     $$('#tab-design [data-open]').forEach(function (el) { el.addEventListener('click', function () { openGroup = el.getAttribute('data-open'); showChecks(); }); });
     if (openGroup) showChecks();
@@ -281,9 +329,9 @@
   }
   function showChecks() {
     var x = R.groups[openGroup]; if (!x) return;
-    var gr = Engine.GROUPS.filter(function (g) { return g.id === openGroup; })[0];
+    var gr = R.groupDefs.filter(function (g) { return g.id === openGroup; })[0];
     var extra = '';
-    if (x.res.forces) extra = '<p class="small">Design forces (' + x.res.combo + '): N = ' + fx(x.res.forces.N) + ' kN, Mz = ' + fx(x.res.forces.Mz) + ' kNm, V = ' + fx(x.res.forces.V) + ' kN · fy = ' + x.res.fy + ' MPa · section class ' + esc(x.res.cls) + '</p>';
+    if (x.res.forces) extra = '<p class="small">Design forces (' + x.res.combo + (x.res.at ? ', ' + esc(x.res.at) : '') + '): ' + (x.res.forces.N !== undefined ? 'N = ' + fx(x.res.forces.N) + ' kN, Mz = ' + fx(x.res.forces.Mz) + ' kNm, V = ' + fx(x.res.forces.V) + ' kN' : 'compression ' + fx(x.res.forces.C) + ' kN, tension ' + fx(x.res.forces.T) + ' kN') + ' · fy = ' + x.res.fy + ' MPa · ' + esc(x.res.cls) + '</p>';
     if (x.res.all) extra = '<p class="small">Load cases checked: ' + x.res.all.map(function (a) { return esc(a.combo) + ' (' + fx(a.util) + ')'; }).join(', ') + '</p>';
     $('#checks').innerHTML = '<h4>' + esc(gr.label) + ' – ' + esc(x.sec.name) + '</h4>' + extra + checksTable(x.res);
   }
@@ -298,8 +346,12 @@
       tr('ts = √(2.5 w (a² − 0.3 b²) γm0 / fy)', fx(b.ts1, 1) + ' mm') + tr('Anchor bolts', '<b>' + b.nb + ' × M' + b.d + ' Gr ' + b.grade + '</b>') +
       tr('Bolt gauge (x × y)', b.gx + ' × ' + b.gy) + tr('Tension per bolt / Tdb', fx(b.Tb, 1) + ' / ' + fx(b.Tdb, 1) + ' kN') + tr('Shear per bolt / Vdsb', fx(b.Vb, 1) + ' / ' + fx(b.Vdsb, 1) + ' kN') +
       tr('(V/Vd)² + (T/Td)²', ubar(b.inter)) + tr('Anchorage length Ld', b.Ld + ' mm') + tr('Column-to-plate weld', b.weld + ' mm fillet all round') + '</table></div>';
-    [['EP1 – Knee (eave) moment connection', k], ['EP2 – Apex (ridge) moment connection', a]].forEach(function (p) {
-      var e = p[1];
+    if (c.bearing) h += '<div class="card"><h3>Truss bearing on column cap</h3><table>' + tr('Shear / uplift at seat', fx(c.bearing.V, 1) + ' / ' + fx(c.bearing.T, 1) + ' kN') + tr('Cap plate', c.bearing.L + ' × ' + c.bearing.B + ' × ' + c.bearing.t) + tr('Bolts', c.bearing.n + ' × M20 Gr 4.6 (slotted one end)') + tr('(V/Vd)² + (T/Td)²', ubar(c.bearing.inter)) + '</table></div>';
+    if (c.kneeBrace) h += '<div class="card"><h3>Knee brace KB1</h3><table>' + tr('Axial force (envelope)', fx(c.kneeBrace.F, 1) + ' kN') + tr('Bolts each end', c.kneeBrace.n + ' × M16 Gr 4.6') + tr('Brace drop below truss seat', fx(c.kneeBrace.kb * 1000, 0) + ' mm') + '</table></div>';
+    if (DET.truss) h += '<div class="card"><h3>Truss gussets (' + DET.truss.gmarks.length + ' marks)</h3><div class="tablewrap" style="max-height:260px"><table><tr><th>Mark</th><th>Size</th><th>t</th><th>Holes</th><th>Qty/truss</th><th>F max</th></tr>' + DET.truss.gmarks.map(function (m) { return '<tr><td>' + m.mark + '</td><td>' + m.gs.L + ' × ' + m.gs.B + '</td><td>' + m.gs.t + '</td><td>' + m.gs.holes.length + '</td><td>' + m.qty + '</td><td>' + fx(m.gs.Fmax, 0) + ' kN</td></tr>'; }).join('') + '</table></div></div>';
+    if (c.webWeld) h += '<div class="card"><h3>PEB web-to-flange weld</h3><table>' + tr('Shear flow q', fx(c.webWeld.q, 1) + ' N/mm') + tr('Fillet size', c.webWeld.s + ' mm ' + esc(c.webWeld.note)) + '</table></div>';
+    [['EP1 – Knee (eave) moment connection', k], ['EP2 – Apex (ridge) moment connection', a], ['SP1 – PEB rafter splice', c.splice]].forEach(function (p) {
+      var e = p[1]; if (!e) return;
       h += '<div class="card"><h3>' + p[0] + '</h3><table>' + tr('Design M / V / N', fx(e.M, 1) + ' kNm / ' + fx(e.V, 1) + ' kN / ' + fx(e.N, 1) + ' kN') +
         tr('Depth at joint / lever arm', fx(e.depth, 0) + ' / ' + fx(e.z, 0) + ' mm') + tr('Flange force Ft = M/z + N/2', fx(e.Ft, 1) + ' kN') +
         tr('Bolts', '<b>' + e.nBolts + ' × M' + e.d + ' Gr ' + e.grade + '</b> (' + e.nTensionRows + ' tension rows)') + tr('Tension per bolt (incl. 20 % prying) / Tdb', fx(e.Tb, 1) + ' / ' + fx(e.Tdb, 1) + ' kN') +
@@ -316,10 +368,10 @@
     [c.purlinCleat, c.girtCleat].forEach(function (cl, i) {
       h += '<div class="card"><h3>' + cl.mark + ' – ' + (i ? 'Girt' : 'Purlin') + ' cleat</h3><table>' + tr('End reaction (factored)', fx(cl.R, 2) + ' kN') + tr('Cleat plate', cl.h + ' × ' + cl.w + ' × ' + cl.t + ' thk') + tr('Bolts per member end', cl.n + ' × M' + cl.d + ' Gr 4.6, holes ' + cl.hole + ' φ') + tr('Weld', '6 mm fillet both sides to rafter/column flange') + '</table></div>';
     });
-    h += '<div class="card"><h3>ST1 – Column web stiffeners</h3><table>' + tr('Plate', c.stiffener.t + ' × ' + c.stiffener.w + ' × ' + fx(c.stiffener.h, 0)) + tr('Nos per column', c.stiffener.n) + tr('Location', 'Opposite rafter top flange and haunch bottom flange') + '</table></div>';
+    if (c.stiffener) h += '<div class="card"><h3>ST1 – Column web stiffeners</h3><table>' + tr('Plate', c.stiffener.t + ' × ' + c.stiffener.w + ' × ' + fx(c.stiffener.h, 0)) + tr('Nos per column', c.stiffener.n) + tr('Location', 'Opposite rafter top flange and haunch bottom flange') + '</table></div>';
     h += '</div>';
     h += '<div class="card"><h3>Assembly marks – cut lengths & fabrication schedule</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Description</th><th>Profile</th><th class="num">Nos</th><th class="num">Cut length (mm)</th><th>Parts</th><th class="num">Wt each (kg)</th><th class="num">Total (kg)</th></tr>' +
-      DET.marks.map(function (m) { return '<tr><td><b>' + m.mark + '</b></td><td>' + esc(m.desc) + '</td><td>' + esc(m.sec.name) + '</td><td class="num">' + m.qty + '</td><td class="num">' + m.L + '</td><td class="small">' + m.parts.slice(1).map(function (p) { return p.qty + '× ' + esc(p.desc) + ' ' + esc(p.profile) + (p.B ? ' ' + p.L + '×' + p.B : ''); }).join('<br>') + '</td><td class="num">' + fx(m.wEach, 1) + '</td><td class="num">' + kg(m.wTotal) + '</td></tr>'; }).join('') +
+      DET.marks.map(function (m) { return '<tr><td><b>' + m.mark + '</b></td><td>' + esc(m.desc) + '</td><td>' + esc(m.sec ? m.sec.name : 'built-up / assembly') + '</td><td class="num">' + m.qty + '</td><td class="num">' + m.L + '</td><td class="small">' + m.parts.slice(m.sec ? 1 : 0, 14).map(function (p) { return p.qty + '× ' + esc(p.desc) + ' ' + esc(p.profile) + (p.B ? ' ' + p.L + '×' + p.B : ''); }).join('<br>') + '</td><td class="num">' + fx(m.wEach, 1) + '</td><td class="num">' + kg(m.wTotal) + '</td></tr>'; }).join('') +
       '</table></div>' + (DET.marks.some(function (m) { return m.cutAngle; }) ? '<p class="small muted">Rafter ends are plumb cut at ' + fx(90 - R.geom.thetaDeg, 2) + '° to the member axis.</p>' : '') + '</div>';
     $('#tab-detail').innerHTML = h;
   }
@@ -418,13 +470,13 @@
     h += '<h2>4. Frame analysis</h2><div class="svgwrap">' + Drawings.frameDiagram(R, R.combos.findIndex(function (x) { return x.id === R.frame.rafRes.combo; }), 'BMD') + '</div>';
     h += '<table>' + tr('Apex deflection (LL) / limit', fx(R.frame.serv.apex, 1) + ' / ' + fx(R.frame.serv.apexLim, 1) + ' mm') + tr('Eave sway (WL) / limit', fx(R.frame.serv.sway, 1) + ' / ' + fx(R.frame.serv.swayLim, 1) + ' mm') + '</table>';
     h += '<h2>5. Member design (IS 800:2007)</h2>';
-    Engine.GROUPS.forEach(function (gr) {
+    R.groupDefs.forEach(function (gr) {
       var x = G[gr.id]; if (!x) return;
       h += '<h3 style="font-size:14px;margin:14px 0 4px">' + esc(gr.label) + ' – ' + esc(x.sec.name) + ' – utilisation ' + fx(x.res.util) + ' ' + (x.pass ? '<span class="pill ok">OK</span>' : '<span class="pill bad">FAIL</span>') + '</h3>' + checksTable(x.res);
     });
     h += '<h2>6. Connections</h2><table>' + tr('Base plate BP1', c.base.L + ' × ' + c.base.B + ' × ' + c.base.t + ', ' + c.base.nb + ' × M' + c.base.d + ' Gr ' + c.base.grade + ', Ld ' + c.base.Ld) +
-      tr('Knee EP1', c.knee.Bw + ' × ' + c.knee.H + ' × ' + c.knee.tp + ', ' + c.knee.nBolts + ' × M' + c.knee.d + ' Gr ' + c.knee.grade + ' (interaction ' + fx(c.knee.inter) + ')') +
-      tr('Apex EP2', c.apex.Bw + ' × ' + c.apex.H + ' × ' + c.apex.tp + ', ' + c.apex.nBolts + ' × M' + c.apex.d + ' Gr ' + c.apex.grade + ' (interaction ' + fx(c.apex.inter) + ')') +
+      (c.knee ? tr('Knee EP1', c.knee.Bw + ' × ' + c.knee.H + ' × ' + c.knee.tp + ', ' + c.knee.nBolts + ' × M' + c.knee.d + ' Gr ' + c.knee.grade + ' (interaction ' + fx(c.knee.inter) + ')') +
+      tr('Apex EP2', c.apex.Bw + ' × ' + c.apex.H + ' × ' + c.apex.tp + ', ' + c.apex.nBolts + ' × M' + c.apex.d + ' Gr ' + c.apex.grade + ' (interaction ' + fx(c.apex.inter) + ')') : '') + (c.bearing ? tr('Truss bearing', c.bearing.L + ' × ' + c.bearing.B + ' × ' + c.bearing.t + ', ' + c.bearing.n + ' × M20') + tr('Truss gussets', DET.truss.gmarks.length + ' marks, PL ' + DET.truss.gmarks.map(function (m) { return m.gs.t; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join('/') + ' mm') : '') + (c.splice ? tr('PEB splice SP1', c.splice.Bw + ' × ' + c.splice.H + ' × ' + c.splice.tp + ', ' + c.splice.nBolts + ' × M' + c.splice.d) : '') +
       tr('Roof bracing gusset GP1', c.rbGusset.L + ' × ' + c.rbGusset.B + ' × ' + c.rbGusset.t) + tr('Wall bracing gusset GP2', c.wbGusset.L + ' × ' + c.wbGusset.B + ' × ' + c.wbGusset.t) + '</table>';
     h += '<h2>7. Quantities</h2><table>' + tr('Sections', kg(s.secWt) + ' kg') + tr('Plates', kg(s.plWt) + ' kg') + tr('Bolts', kg(s.boltWt) + ' kg') + tr('<b>Net steel</b>', '<b>' + kg(s.netWt) + ' kg (' + fx(s.perM2, 1) + ' kg/m²)</b>') + tr('Procurement incl. offcuts', kg(s.buyWt) + ' kg') + '</table>';
     h += '<h2>8. Codes referred</h2><p class="small">' + Codes.CODES.map(function (grp) { return grp.items.map(function (i) { return esc(i[0]); }).join(', '); }).join('; ') + '. BIS may issue amendments or revisions – verify the applicable edition before use.</p>';
@@ -450,10 +502,21 @@
   }
 
   /* ---------------- wiring ---------------- */
+  var m3dDirty = true, v3 = null, girderInit = false;
+  function render3D() {
+    if (!R) return; m3dDirty = false;
+    $('#tab-model3d').innerHTML = '<div class="cadbar"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Gable end</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · colours: columns blue, rafters/trusses orange, purlins green, bracing pink</span></div><canvas id="b3d" class="c3d" style="height:640px"></canvas>';
+    v3 = new View3D($('#b3d'), View3D.buildingSegments(R), { label: (R.inp.projectName || '') + ' – ' + { PORTAL: 'portal frame', PEB: 'PEB', TRUSS: 'truss' }[R.system] + ' building ' + R.geom.L + ' × ' + R.geom.W + ' m' });
+    $$('#tab-model3d [data-p]').forEach(function (x) { x.onclick = function () { v3.preset(x.getAttribute('data-p')); }; });
+  }
   $$('#tabs button').forEach(function (b) {
     b.addEventListener('click', function () {
       $$('#tabs button').forEach(function (x) { x.classList.remove('active'); }); b.classList.add('active');
       $$('.tab').forEach(function (x) { x.classList.remove('active'); }); $('#tab-' + b.getAttribute('data-tab')).classList.add('active');
+      var tb = b.getAttribute('data-tab');
+      if (tb === 'girder' && !girderInit) { girderInit = true; GirderUI.init(); }
+      if (tb === 'model3d') { if (m3dDirty || !v3) render3D(); else v3.draw(); }
+      $('#status').style.display = tb === 'girder' ? 'none' : '';
     });
   });
   $('#btnRun').onclick = run;

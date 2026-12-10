@@ -165,14 +165,20 @@
     } else if (s.type === 'ROD') { sh.circ(cx, cy, Math.max(h / 2, 1), 'm'); }
   }
 
-  function partTable(sh, m, x, y) {
+  function partTable(sh, m, x, y, grade) {
     var rows = m.parts.map(function (p) {
-      return [p.part, p.desc, p.profile, p.qty, p.L, p.B || '-', p.unitWt.toFixed(1), (p.wt).toFixed(1)];
+      return [p.pmark || '', p.desc, p.profile + (p.isPlate && p.B ? ' × ' + p.B : ''), p.qty, p.L, grade || 'E250', p.unitWt.toFixed(1), (p.wt).toFixed(1)];
     });
-    rows.push(['', 'ASSEMBLY ' + m.mark + ' – weight each', '', '', '', '', '', m.wEach.toFixed(1)]);
-    sh.text(x, y - 1.5, 'PART LIST – ' + m.mark + '   (No. off: ' + m.qty + ')', 2.6, 'start', 'tb');
-    return sh.table(x, y, [{ h: 'Part', w: 12 }, { h: 'Description', w: 44 }, { h: 'Profile', w: 30 }, { h: 'Qty', w: 9 }, { h: 'L (mm)', w: 14 }, { h: 'B (mm)', w: 13 }, { h: 'Wt/ea kg', w: 14 }, { h: 'Wt kg', w: 14 }], rows, 4.2);
+    rows.push(['', 'ASSEMBLY ' + m.mark + ' – weight each (kg)', '', '', '', '', '', m.wEach.toFixed(1)]);
+    sh.text(x, y - 1.5, 'ASSEMBLY BILL OF MATERIAL – ' + m.mark + '   (No. off: ' + m.qty + ')', 2.6, 'start', 'tb');
+    return sh.table(x, y, [{ h: 'Pos', w: 10 }, { h: 'Description', w: 46 }, { h: 'Profile', w: 34 }, { h: 'Qty', w: 9 }, { h: 'L (mm)', w: 14 }, { h: 'Material', w: 15 }, { h: 'Wt/ea', w: 13 }, { h: 'Wt kg', w: 14 }], rows, 4.0);
   }
+  function balloon(sh, x, y, tx, ty, label) {
+    sh.line(x, y, tx, ty, 't'); sh.circ(x, y, 0.45, 't');
+    var w = Math.max(6, label.length * 1.6 + 2);
+    sh.rect(tx - w / 2, ty - 2.4, w, 4.8, 'm', '#fffbe6'); sh.text(tx, ty + 0.9, label, 2.3, 'middle', 'tb');
+  }
+  function mainLabel(o) { return o.system === 'TRUSS' ? 'T1/T2 trusses (' + o.groups.TC.sec.name + ' chords)' : 'Rafters ' + o.groups.RAF.sec.name; }
 
   function notes(sh, x, y, list) {
     sh.text(x, y, 'NOTES', 2.6, 'start', 'tb');
@@ -193,6 +199,8 @@
 
   /* ============================ GA SHEETS ============================ */
   function gaFrame(o, det) {
+    if (o.system === 'PEB') return gaFramePEB(o, det);
+    if (o.system === 'TRUSS') return gaFrameTruss(o, det);
     var g = o.geom, inp = o.inp, col = o.groups.COL.sec, raf = o.groups.RAF.sec;
     var sh = new Sheet(o, inp.drawingPrefix + '-GA-01', 'Typical portal frame elevation', 'TYPICAL FRAME ELEVATION  (FRAMES ON GRID 1 TO ' + g.nFrames + ')');
     sh.frame();
@@ -305,7 +313,7 @@
     sh.line(20, 231, 32, 231, 'r'); sh.text(34, 232, 'RB1 roof X-bracing ' + o.groups.RBR.sec.name + ' (tension only) – end bays', 2.1);
     sh.line(20, 235, 32, 235, 'g'); sh.text(34, 236, 'SR1 sag rod ' + o.groups.SAG.sec.name + ' – ' + inp.sagRods + ' line(s) per bay', 2.1);
     sh.line(20, 239, 32, 239, 'b'); sh.text(34, 240, 'ES1 eave strut ' + o.groups.STR.sec.name, 2.1);
-    sh.line(20, 243, 32, 243, 'm'); sh.text(34, 244, 'R1/R2 rafters ' + o.groups.RAF.sec.name + ' on grids 1–' + g.nFrames, 2.1);
+    sh.line(20, 243, 32, 243, 'm'); sh.text(34, 244, mainLabel(o) + ' on grids 1–' + g.nFrames, 2.1);
     return sh;
   }
 
@@ -352,7 +360,7 @@
   }
 
   function gaAnchor(o, det) {
-    var g = o.geom, inp = o.inp, bp = det.conns.base, col = o.groups.COL.sec;
+    var g = o.geom, inp = o.inp, bp = det.conns.base, col = bp.col || o.groups.COL.sec;
     var sh = new Sheet(o, inp.drawingPrefix + '-GA-04', 'Anchor bolt layout & base plate', 'ANCHOR BOLT LAYOUT PLAN                                              BASE PLATE BP1 – PLAN & SECTION');
     sh.frame();
     var Lm = g.L * 1000, Wm = g.W * 1000;
@@ -409,26 +417,39 @@
 
   /* ============================ FABRICATION SHEETS ============================ */
   function fabColumn(o, det, m) {
-    var inp = o.inp, s = m.sec, knee = m.knee, L = m.L, bpT = m.bpT, tcap = m.tcap;
-    var sh = new Sheet(o, inp.drawingPrefix + '-FB-' + m.mark, 'Fabrication drawing – ' + m.mark, 'ASSEMBLY ' + m.mark + ' – ' + m.desc.toUpperCase() + '  (' + m.qty + ' NOS)   PROFILE ' + s.name);
+    var inp = o.inp, s = m.sec || m.colTop, knee = m.knee, L = m.L, bpT = m.bpT, tcap = m.tcap, pb = m.peb;
+    var sh = new Sheet(o, inp.drawingPrefix + '-FB-' + m.mark, 'Fabrication drawing – ' + m.mark, 'ASSEMBLY ' + m.mark + ' – ' + m.desc.toUpperCase() + '  (' + m.qty + ' NOS)   ' + (pb ? 'BUILT-UP ' + pb.dB + '→' + pb.dT + ' × ' + pb.bf + ' × ' + pb.tf + ' / ' + pb.tw : 'PROFILE ' + s.name));
     sh.frame();
     var bp = det.conns.base, tot = bpT + L + tcap;
     var v = view({ x: 30, y: 40, w: 300, h: 70 }, { x0: -200, y0: -bp.L / 2 - 120, x1: tot + 100, y1: bp.L / 2 + 120 }, { free: true, minSy: 0.09 });
     var X = v.X, Y = v.Y;
     // base plate (at x 0..bpT), member (bpT..bpT+L), cap (..)
     sh.rect(X(0), Y(bp.L / 2), (bpT) * v.sx + 0.6, bp.L * v.sy, 'm', '#666');
-    sh.rect(X(bpT), Y(s.h / 2), L * v.sx, s.h * v.sy, 'm', '#eef2f8');
-    sh.line(X(bpT), Y(s.h / 2 - s.tf), X(bpT + L), Y(s.h / 2 - s.tf), 'h');
-    sh.line(X(bpT), Y(-s.h / 2 + s.tf), X(bpT + L), Y(-s.h / 2 + s.tf), 'h');
+    if (pb) { // tapered: outer flange straight (top edge), inner flange inclined
+      var d0 = pb.dB, d1 = pb.dT;
+      sh.pl([[X(bpT), Y(s.h / 2)], [X(bpT + L), Y(s.h / 2)], [X(bpT + L), Y(s.h / 2 - d1)], [X(bpT), Y(s.h / 2 - d0)]], 'm', true, '#eef2f8');
+      sh.line(X(bpT), Y(s.h / 2 - pb.tf), X(bpT + L), Y(s.h / 2 - pb.tf), 'h');
+      sh.line(X(bpT), Y(s.h / 2 - d0 + pb.tf), X(bpT + L), Y(s.h / 2 - d1 + pb.tf), 'h');
+      sh.dim(X(bpT), Y(s.h / 2), X(bpT), Y(s.h / 2 - d0), -8, f0(d0));
+      sh.dim(X(bpT + L), Y(s.h / 2), X(bpT + L), Y(s.h / 2 - d1), 8, f0(d1));
+      sh.text(X(bpT + L * 0.45), Y(s.h / 2 - (d0 + d1) / 4) + 1, 'WEB PL ' + pb.tw + ' (TAPERED)   FLANGES PL ' + pb.tf + ' × ' + pb.bf, 2.1, 'middle');
+    } else {
+      sh.rect(X(bpT), Y(s.h / 2), L * v.sx, s.h * v.sy, 'm', '#eef2f8');
+      sh.line(X(bpT), Y(s.h / 2 - s.tf), X(bpT + L), Y(s.h / 2 - s.tf), 'h');
+      sh.line(X(bpT), Y(-s.h / 2 + s.tf), X(bpT + L), Y(-s.h / 2 + s.tf), 'h');
+    }
     sh.rect(X(bpT + L), Y(s.h / 2), tcap * v.sx + 0.6, s.h * v.sy, 'm', '#666');
     sh.line(X(-150), Y(0), X(tot + 80), Y(0), 'c');
     sh.text(X(tot + 80), Y(0) + 4, 'TOP', 2, 'end');
     // knee bolt holes (inner flange = bottom edge in this view); rows measured from top
     var top = tot;
-    knee.rows.forEach(function (r) { var x = X(top - r); sh.line(x, Y(-s.h / 2) - 1.5, x, Y(-s.h / 2) + 1.5, 'm'); sh.circ(x, Y(-s.h / 2) + 3.2, 0.9, 'm'); });
-    // stiffeners
-    var stLv = [knee.ext + s.tf * 0 + 10, knee.H - 25 - 10];
-    stLv.forEach(function (r) { sh.rect(X(top - r) - 0.4, Y(s.h / 2 - s.tf), 0.8, (s.h - 2 * s.tf) * v.sy, 'm', '#999'); });
+    var stLv = knee ? [knee.ext + 10, knee.H - 25 - 10] : [];
+    if (knee) {
+      knee.rows.forEach(function (r) { var x = X(top - r); sh.line(x, Y(-s.h / 2) - 1.5, x, Y(-s.h / 2) + 1.5, 'm'); sh.circ(x, Y(-s.h / 2) + 3.2, 0.9, 'm'); });
+      stLv.forEach(function (r) { sh.rect(X(top - r) - 0.4, Y(s.h / 2 - s.tf), 0.8, (s.h - 2 * s.tf) * v.sy, 'm', '#999'); });
+    }
+    if (m.kbLevel) { var xk = X(bpT + m.kbLevel); sh.rect(xk - 2, Y(-s.h / 2), 4, 5, 'm', '#bbb'); sh.text(xk, Y(-s.h / 2) + 9, 'KNEE-BRACE GUSSET @ ' + (bpT + m.kbLevel), 2, 'middle'); }
+    if (m.truss) sh.text(X(tot) - 2, Y(s.h / 2) - 12, 'CAP / BEARING PLATE ' + det.conns.bearing.L + '×' + det.conns.bearing.B + '×' + tcap + ', ' + det.conns.bearing.n + ' HOLES 22φ', 2, 'end');
     // girt cleats (outer flange = top edge)
     m.girtLevels.forEach(function (gl) { var x = X(bpT + gl); sh.rect(x - 0.8, Y(s.h / 2) - 4, 1.6, 4, 'k'); });
     // dimensions (running from bottom of base plate)
@@ -436,19 +457,21 @@
     rd.forEach(function (d, i) { if (i) sh.dim(X(rd[i - 1]), y0, X(d), y0, 0.01, f0(d - rd[i - 1])); });
     sh.text(X(0), y0 - 4, 'GIRT CLEATS CL2 (outer flange) – running dims from U/S of base plate', 2.0);
     sh.dim(X(0), Y(-bp.L / 2) + 10, X(tot), Y(-bp.L / 2) + 10, -6, 'OVERALL ' + f0(tot) + '  (member cut length ' + f0(L) + ')');
+    if (knee) {
     var kd = knee.rows.map(function (r) { return top - r; }).sort(function (a, b) { return a - b; });
     var yk = Y(-s.h / 2) + 8;
     for (var i = 1; i < kd.length; i++) sh.dim(X(kd[i - 1]), yk, X(kd[i]), yk, -0.01, f0(kd[i] - kd[i - 1]));
     sh.dim(X(kd[kd.length - 1]), yk, X(top), yk, -0.01, f0(top - kd[kd.length - 1]));
     sh.text(X(kd[0]) - 2, yk + 6, knee.nBolts + ' HOLES ' + knee.hole + ' φ IN INNER FLANGE @ ' + knee.gauge + ' GAUGE FOR EP1 (M' + knee.d + ' Gr ' + inp.boltGrade + ')', 2.0, 'start');
     sh.leader(X(bpT + L) + 0.3, Y(0), X(bpT + L) + 10, Y(s.h / 2) - 14, 'CP 10 THK');
-    sh.leader(X(top - stLv[0]), Y(0), X(top - stLv[0]) - 30, Y(s.h / 2) - 14, 'ST1 ' + det.conns.stiffener.t + ' THK (pair)');
+    if (stLv.length) sh.leader(X(top - stLv[0]), Y(0), X(top - stLv[0]) - 30, Y(s.h / 2) - 14, 'ST1 ' + det.conns.stiffener.t + ' THK (pair)');
+    }
     sh.weld(X(bpT), Y(s.h / 4), X(bpT) + 12, Y(s.h / 2) - 16, det.conns.base.weld + ' ALL ROUND', true);
     // section A-A
     var sc = Math.min(40 / s.h, 40 / s.b);
     ishape(sh, 370, 70, s, sc); sh.text(370, 70 - s.h * sc / 2 - 4, 'SECTION', 2.4, 'middle', 'tb');
     sh.text(370, 70 + s.h * sc / 2 + 5, s.name, 2.2, 'middle');
-    partTable(sh, m, 20, 140);
+    partTable(sh, m, 20, 140, o.inp.grade);
     notes(sh, 20, 215, stdNotes(o).concat(['Mill column end square for full bearing on base plate.']));
     return sh;
   }
@@ -502,7 +525,7 @@
     sh.weld(X(sk * 0.5 + 2), Y(s.h / 2 - 2), X(sk) + 18, Y(s.h / 2) - 24, 'FLG: ' + knee.flangeWeld + ' / WEB: ' + knee.webWeld);
     var sc = Math.min(40 / s.h, 40 / s.b);
     ishape(sh, 372, 75, s, sc); sh.text(372, 75 - s.h * sc / 2 - 4, 'SECTION', 2.4, 'middle', 'tb'); sh.text(372, 75 + s.h * sc / 2 + 5, s.name, 2.2, 'middle');
-    partTable(sh, m, 20, 140);
+    partTable(sh, m, 20, 140, o.inp.grade);
     notes(sh, 20, 215, stdNotes(o).concat(['Rafters are L & R hand (mirror). Mark hand on web: ' + m.mark + '-L / ' + m.mark + '-R.']));
     return sh;
   }
@@ -552,7 +575,7 @@
     sh.dim(X(0), Y(-hv / 2) + 13, X(L), Y(-hv / 2) + 13, -0.01, 'CUT LENGTH ' + f0(L));
     var sc = Math.min(40 / Math.max(s.h, 60), 40 / Math.max(s.b, 60));
     ishape(sh, 372, 75, s, sc); sh.text(372, 48, 'SECTION', 2.4, 'middle', 'tb'); sh.text(372, 104, s.name, 2.2, 'middle');
-    partTable(sh, m, 20, 140);
+    partTable(sh, m, 20, 140, o.inp.grade);
     notes(sh, 20, 215, stdNotes(o).concat(s.coldFormed ? ['Cold-formed sections roll-formed to length, pre-galvanised / primed (IS 811).'] : []));
     return sh;
   }
@@ -576,9 +599,11 @@
     var sc1 = Math.min(115 / Math.max(k.H, a.H), 0.15);
     function eph(ep) { var hs = []; ep.rows.forEach(function (r) { hs.push([ep.Bw / 2 - ep.gauge / 2, r, ep.hole]); hs.push([ep.Bw / 2 + ep.gauge / 2, r, ep.hole]); }); return hs; }
     plate(40, 35, 'EP1 – KNEE END PLATE', { B: k.Bw, H: k.H, note: 'PL ' + k.tp + ' THK, ' + k.nBolts + ' HOLES ' + k.hole + 'φ, GAUGE ' + k.gauge + ', M' + k.d + ' Gr ' + inp.boltGrade }, eph(k), sc1);
+    if (c.splice) plate(165, 35, 'SP1 – SPLICE PLATE', { B: c.splice.Bw, H: c.splice.H, note: 'PL ' + c.splice.tp + ', ' + c.splice.nBolts + ' × M' + c.splice.d }, eph(c.splice), sc1);
     plate(120, 35, 'EP2 – APEX END PLATE', { B: a.Bw, H: a.H, note: 'PL ' + a.tp + ' THK, ' + a.nBolts + ' HOLES ' + a.hole + 'φ, M' + a.d + ' Gr ' + inp.boltGrade }, eph(a), sc1);
     // gussets
     [c.rbGusset, c.wbGusset].forEach(function (gp, i) {
+      if (c.splice && i === 0) return;
       var hs = gp.type === 'rod' ? [[gp.B / 2, gp.L / 2, gp.hole]] : (function () { var r = []; for (var j = 0; j < gp.n; j++) r.push([gp.gaugeLine, gp.edge + j * gp.pitch, gp.hole]); return r; })();
       plate(205 + i * 60, 35, gp.mark + ' – ' + (i ? 'WALL' : 'ROOF') + ' BRACING GUSSET', { B: gp.B, H: gp.L, note: 'PL ' + gp.t + ' THK, T = ' + gp.T.toFixed(1) + ' kN' }, hs, Math.min(0.3, 90 / gp.L));
       sh.text(205 + i * 60, 35 + gp.L * Math.min(0.3, 90 / gp.L) + 14, 'WELD: ' + gp.weld, 1.8);
@@ -601,14 +626,272 @@
     return sh;
   }
 
+  /* ============================ PEB & TRUSS GA ============================ */
+  function memberOutline(sh, X, Y, a, b, d0, d1, fill, flipOuter) {
+    // quadrilateral of depth d0 at a, d1 at b, centred on the workline a-b (model mm)
+    var dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+    sh.pl([[X(a.x + nx * d0 / 2), Y(a.y + ny * d0 / 2)], [X(b.x + nx * d1 / 2), Y(b.y + ny * d1 / 2)], [X(b.x - nx * d1 / 2), Y(b.y - ny * d1 / 2)], [X(a.x - nx * d0 / 2), Y(a.y - ny * d0 / 2)]], 'm', true, fill || '#e8edf5');
+  }
+  function gridAB(sh, X, Y, Wm, y0, y1) {
+    [0, Wm].forEach(function (x, i) { sh.line(X(x), Y(y0), X(x), Y(y1), 'c'); sh.circ(X(x), Y(y0) + 4, 3.5, 'm'); sh.text(X(x), Y(y0) + 5, i ? 'B' : 'A', 3, 'middle', 'tb'); });
+  }
+  function gaFramePEB(o, det) {
+    var g = o.geom, inp = o.inp, fr = o.frame, model = fr.model, cp = o.groups.COL.sec.peb.p, rp = o.groups.RAF.sec.peb.p, Lt = o.groups.RAF.sec.peb.Lt;
+    var sh = new Sheet(o, inp.drawingPrefix + '-GA-01', 'Typical PEB frame elevation', 'TYPICAL PEB FRAME ELEVATION – TAPERED BUILT-UP MEMBERS (GRIDS 1 TO ' + g.nFrames + ')');
+    sh.frame();
+    var Wm = g.W * 1000, Hm = g.H * 1000, Hr = g.hRidge * 1000;
+    var v = view({ x: 35, y: 28, w: 340, h: 172 }, { x0: -1500, y0: -900, x1: Wm + 1500, y1: Hr + 900 }), X = v.X, Y = v.Y;
+    gridAB(sh, X, Y, Wm, -700, Hr + 600);
+    sh.line(X(-1200), Y(0), X(Wm + 1200), Y(0), 't'); sh.text(X(-1200), Y(0) - 1, '±0.000 FFL', 2.2);
+    var P = (window_peb());
+    model.members.forEach(function (m) {
+      var a = model.nodes[m.i], b = model.nodes[m.j], d0, d1;
+      if (m.role === 'COL') { d0 = P.colDepth(cp, g.H, m.meta.y0); d1 = P.colDepth(cp, g.H, m.meta.y1); }
+      else { d0 = P.rafDepth(rp, Lt, m.meta.s0); d1 = P.rafDepth(rp, Lt, m.meta.s1); }
+      memberOutline(sh, X, Y, { x: a.x * 1000, y: a.y * 1000 }, { x: b.x * 1000, y: b.y * 1000 }, d0, d1);
+    });
+    var bp = det.conns.base; [0, Wm].forEach(function (x) { sh.rect(X(x - bp.L / 2), Y(0), bp.L * v.sx, Math.max(bp.t * v.sx, 0.6), 'm', '#555'); });
+    // splice marks
+    var c = Math.cos(g.theta), sn = Math.sin(g.theta);
+    [[Lt * c * 1000, 1], [Wm - Lt * c * 1000, -1]].forEach(function (q) { var y = Hm + Lt * sn * 1000; sh.circ(X(q[0]), Y(y), 1.2, 'r'); sh.text(X(q[0]), Y(y) - 4, 'SP1 SPLICE', 2, 'middle', 'tr'); });
+    o.lay.purlinPos.forEach(function (s) { [s * c * 1000, Wm - s * c * 1000].forEach(function (x) { sh.rect(X(x) - 0.8, Y(Hm + Math.min(x, Wm - x) * Math.tan(g.theta) + rp.dK / 2 / c) - 2.2, 1.6, 2.2, 'k'); }); });
+    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)');
+    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE ' + f0(Hm));
+    sh.dim(X(Wm + 1300), Y(0), X(Wm + 1300), Y(Hr), -6, 'RIDGE ' + f0(Hr));
+    sh.dim(X(0), Y(Hm + 1800), X(Lt * c * 1000), Y(Hm + Lt * sn * 1000 + 1800), -3, 'TAPER ' + f0(Lt * 1000) + ' (along slope)');
+    sh.leader(X(0), Y(Hm * 0.4), X(0) + 25, Y(Hm * 0.4) - 10, 'C1/C2 ' + o.groups.COL.sec.name);
+    sh.leader(X(Wm * 0.22), Y(Hm + Wm * 0.22 * Math.tan(g.theta)), X(Wm * 0.22) + 4, Y(Hm) + 18, 'RK1/RK2 ' + o.groups.RAF.sec.name);
+    sh.leader(X(Wm * 0.4), Y(Hm + Wm * 0.4 * Math.tan(g.theta)), X(Wm * 0.4) + 8, Y(Hm) + 30, 'RM1/RM2 BU ' + rp.dM + ' × ' + rp.bf + ' × ' + rp.tf + '/' + rp.tw);
+    sh.leader(X(Wm), Y(0), X(Wm) + 14, Y(0) + 9, 'BP1 ' + bp.L + '×' + bp.B + '×' + bp.t);
+    sh.leader(X(cp.dT / 2), Y(Hm - 150), X(0) + 30, Y(Hm) + 46, 'EP1 knee ' + det.conns.knee.nBolts + '-M' + det.conns.knee.d + ' Gr ' + inp.boltGrade);
+    sh.leader(X(Wm / 2), Y(Hr - 100), X(Wm / 2) + 10, Y(Hr) - 12, 'EP2 apex ' + det.conns.apex.nBolts + '-M' + det.conns.apex.d);
+    notes(sh, 20, 222, ['Built-up members: flanges & webs from IS 2062 ' + inp.grade + ' plates, web-flange weld ' + det.conns.webWeld.s + ' mm continuous fillet both sides (SAW).',
+      'Column ' + (inp.baseType === 'fixed' ? 'uniform (fixed base)' : 'tapered ' + cp.dB + ' → ' + cp.dT + ' (pinned base)') + '; rafter tapered ' + rp.dK + ' → ' + rp.dM + ' over ' + f0(Lt * 1000) + ' mm.',
+      'Rafter shipped in 2 pieces per half: RK (knee) + RM (apex), bolted splice SP1 ' + det.conns.splice.nBolts + '-M' + det.conns.splice.d + '.',
+      'Frames: ' + g.nFrames + ' nos @ ' + f0(g.bay * 1000) + ' c/c. Design to IS 800:2007, loads IS 875 (1–5), IS 1893:2016.']);
+    return sh;
+  }
+  function window_peb() { return node ? require('./peb.js') : root.PEB; }
+
+  function gaFrameTruss(o, det) {
+    var g = o.geom, inp = o.inp, fr = o.frame, model = fr.model, col = o.groups.COL.sec;
+    var sh = new Sheet(o, inp.drawingPrefix + '-GA-01', 'Typical truss frame elevation', 'TYPICAL ' + (det.marks.filter(function (m) { return m.mark === 'T1' || m.mark === 'T2'; })[0] || { desc: 'TRUSS' }).desc.toUpperCase() + ' ON COLUMNS (GRIDS 1 TO ' + g.nFrames + ')');
+    sh.frame();
+    var Wm = g.W * 1000, Hm = g.H * 1000, Hr = g.hRidge * 1000;
+    var v = view({ x: 35, y: 28, w: 340, h: 172 }, { x0: -1500, y0: -900, x1: Wm + 1500, y1: Hr + 900 }), X = v.X, Y = v.Y;
+    gridAB(sh, X, Y, Wm, -700, Hr + 600);
+    sh.line(X(-1200), Y(0), X(Wm + 1200), Y(0), 't'); sh.text(X(-1200), Y(0) - 1, '±0.000 FFL', 2.2);
+    model.members.forEach(function (m) {
+      var a = model.nodes[m.i], b = model.nodes[m.j];
+      if (m.role === 'COL') memberOutline(sh, X, Y, { x: a.x * 1000, y: a.y * 1000 }, { x: b.x * 1000, y: b.y * 1000 }, col.h, col.h);
+      else sh.line(X(a.x * 1000), Y(a.y * 1000), X(b.x * 1000), Y(b.y * 1000), m.role === 'WEB' ? 'm' : m.role === 'KB' ? 'r' : 'b');
+    });
+    model.nodes.forEach(function (n, i) { if (!n.fix && model.members.some(function (m) { return m.pin && (m.i === i || m.j === i); })) sh.circ(X(n.x * 1000), Y(n.y * 1000), 0.7, 'm'); });
+    var bp = det.conns.base; [0, Wm].forEach(function (x) { sh.rect(X(x - bp.L / 2), Y(0), bp.L * v.sx, Math.max(bp.t * v.sx, 0.6), 'm', '#555'); });
+    // member axial forces (envelope) on the left half
+    var env = fr.axial;
+    model.members.forEach(function (m, mi) {
+      if (!m.pin) return; var a = model.nodes[m.i], b = model.nodes[m.j]; if ((a.x + b.x) / 2 > g.W / 2 + 1e-6) return;
+      var e = env[mi], lab = (e.T >= e.C ? '+' + e.T.toFixed(0) : '−' + e.C.toFixed(0));
+      sh.text(X((a.x + b.x) / 2 * 1000), Y((a.y + b.y) / 2 * 1000) - 0.8, lab, 1.7, 'middle', e.T >= e.C ? 'tg' : 'tr');
+    });
+    var tg = model.tg;
+    var bx = tg.bottom.map(function (n) { return model.nodes[n].x * 1000; }).sort(function (a, b) { return a - b; }).filter(function (x, i, arr) { return i === 0 || x - arr[i - 1] > 1; });
+    for (var i = 1; i < bx.length; i++) sh.dim(X(bx[i - 1]), Y(-450), X(bx[i]), Y(-450), -2, f0(bx[i] - bx[i - 1]));
+    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)');
+    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE (TRUSS SEAT) ' + f0(Hm));
+    sh.dim(X(Wm + 1300), Y(Hm), X(Wm + 1300), Y(Hr), -6, 'RISE ' + f0(Hr - Hm));
+    sh.text(X(Wm * 0.25), Y(Hr + 500), 'SLOPE 1:' + inp.slopeRatio + ' (' + g.thetaDeg.toFixed(2) + '°)   AXIAL FORCE ENVELOPE (kN): + TENSION / − COMPRESSION', 2.2, 'start');
+    sh.leader(X(0), Y(Hm * 0.4), X(0) - 20, Y(Hm * 0.4) - 10, 'C1/C2 ' + col.name);
+    notes(sh, 20, 222, [
+      'Top chord ' + o.groups.TC.sec.name + ', bottom chord ' + o.groups.BC.sec.name + ', webs ' + o.groups.WEB.sec.name + (o.groups.KB ? ', knee brace ' + o.groups.KB.sec.name : '') + '.',
+      'Truss connections: ' + (det.truss.bolted ? 'bolted Gr 4.6 through gusset plates (see SD-FB-T1, gusset sheets)' : 'welded to gusset plates') + '. Purlins at panel points.',
+      'Bottom-chord longitudinal ties BT1 at ≈ ' + f0((inp.bcRestraint > 0 ? inp.bcRestraint : g.W / 3) * 1000) + ' mm c/c (restraint against uplift).',
+      'Column base ' + inp.baseType + '; truss seated on cap plate with ' + det.conns.bearing.n + '-M20 (slotted at one end for expansion).']);
+    return sh;
+  }
+
+  /* ============================ PEB RAFTER SEGMENTS ============================ */
+  function fabPebRafter(o, det, m) {
+    var inp = o.inp, rp = m.peb, L = m.L, th = o.geom.theta, tn = Math.tan(th), A = m.seg === 'A';
+    var d0 = A ? rp.dK : rp.dM, d1 = rp.dM;
+    var sh = new Sheet(o, inp.drawingPrefix + '-FB-' + m.mark, 'Fabrication drawing – ' + m.mark, 'ASSEMBLY ' + m.mark + ' – ' + m.desc.toUpperCase() + '  (' + m.qty + ' NOS)   BUILT-UP ' + d0 + (A ? '→' + d1 : '') + ' × ' + rp.bf + ' × ' + rp.tf + ' / ' + rp.tw);
+    sh.frame();
+    var v = view({ x: 30, y: 42, w: 300, h: 72 }, { x0: -300, y0: -Math.max(d0, d1) - 250, x1: L + 300, y1: 250 }, { free: true, minSy: 0.07 }), X = v.X, Y = v.Y;
+    // top flange straight at y=0, bottom inclined; start end plumb (A: knee) or square (B: splice)
+    var sk0 = A ? d0 * tn : 0, sk1 = A ? 0 : d1 * tn;
+    sh.pl([[X(0), Y(-d0)], [X(sk0), Y(0)], [X(L + 0), Y(0)], [X(L - sk1), Y(-d1)]], 'm', true, '#eef2f8');
+    sh.line(X(sk0), Y(-rp.tf), X(L), Y(-rp.tf), 'h'); sh.line(X(0), Y(-d0 + rp.tf), X(L - sk1), Y(-d1 + rp.tf), 'h');
+    var ep0 = A ? m.knee : m.splice, ep1 = A ? m.splice : m.apex;
+    sh.rect(X(0) - 1.2, Y(ep0.ext * 0.3), 1.2, (d0 + ep0.ext * 0.6) * v.sy, 'm', '#777');
+    sh.rect(X(L), Y(ep1.ext * 0.3), 1.2, (d1 + ep1.ext * 0.6) * v.sy, 'm', '#777');
+    m.purlinPos.forEach(function (x) { if (x > 0 && x < L) sh.rect(X(x) - 0.7, Y(0) - 4, 1.4, 4, 'k'); });
+    var pd = [0].concat(m.purlinPos.filter(function (x) { return x > 0 && x < L; })), yy = Y(0) - 8;
+    for (var i = 1; i < pd.length; i++) sh.dim(X(pd[i - 1]), yy, X(pd[i]), yy, 0.01, f0(pd[i] - pd[i - 1]));
+    sh.dim(X(0), Y(0) - 14, X(L), Y(0) - 14, 0.01, 'CUT LENGTH ' + f0(L) + ' (top flange)');
+    sh.dim(X(-150), Y(0), X(-150), Y(-d0), -6, f0(d0)); sh.dim(X(L + 150), Y(0), X(L + 150), Y(-d1), 6, f0(d1));
+    balloon(sh, X(L * 0.3), Y(-rp.tf / 2), X(L * 0.3) + 6, Y(0) - 22, (m.parts[0] || {}).pmark || 'p');
+    balloon(sh, X(L * 0.5), Y(-(d0 + d1) / 4), X(L * 0.5) + 8, Y(-Math.max(d0, d1)) + 16, (m.parts[1] || {}).pmark || 'p');
+    sh.text(X(0), Y(-Math.max(d0, d1)) + 24, (A ? 'KNEE END: EP1 ' + ep0.Bw + '×' + ep0.H + '×' + ep0.tp + ' (plumb ' + m.cutAngle.toFixed(2) + '°)' : 'SPLICE END: SP1 ' + ep0.Bw + '×' + ep0.H + '×' + ep0.tp) +
+      '    ' + (A ? 'SPLICE END: SP1 ' + ep1.Bw + '×' + ep1.H + '×' + ep1.tp + ' (square)' : 'APEX END: EP2 ' + ep1.Bw + '×' + ep1.H + '×' + ep1.tp + ' (plumb)'), 2.1);
+    sh.weld(X(L * 0.6), Y(-rp.tf), X(L * 0.6) + 10, Y(0) - 28, 'WEB–FLANGE ' + det.conns.webWeld.s + ' mm CONT. BOTH SIDES (SAW)');
+    var sc = Math.min(40 / d0, 40 / rp.bf); ishape(sh, 372, 75, S.builtUp(d0, rp.bf, rp.tf, rp.tw), sc); sh.text(372, 75 - d0 * sc / 2 - 4, 'SECTION', 2.4, 'middle', 'tb');
+    partTable(sh, m, 20, 140, inp.grade);
+    notes(sh, 20, 215, stdNotes(o).concat(['Rafter segments are L & R hand (mirror). Match-mark splice plates before dispatch.']));
+    return sh;
+  }
+
+  /* ============================ TRUSS ASSEMBLY ============================ */
+  function fabTruss(o, det, m) {
+    var inp = o.inp, T = m.truss, model = T.model, nodes = model.nodes;
+    var sh = new Sheet(o, inp.drawingPrefix + '-FB-' + m.mark, 'Fabrication drawing – ' + m.mark, 'ASSEMBLY ' + m.mark + ' – ' + m.desc.toUpperCase() + '  (' + m.qty + ' NOS)');
+    sh.frame();
+    var Wm = T.span, ys = nodes.filter(function (n) { return !n.fix; }).map(function (n) { return n.y * 1000; });
+    var y0 = Math.min.apply(null, model.tg.bottom.map(function (b) { return nodes[b].y * 1000; })), y1 = Math.max.apply(null, ys);
+    var v = view({ x: 25, y: 30, w: 370, h: 95 }, { x0: -300, y0: y0 - 500, x1: Wm + 300, y1: y1 + 400 }), X = v.X, Y = v.Y;
+    // gussets
+    T.gussets.forEach(function (gs) { sh.pl(gs.poly.map(function (q) { return [X(gs.x + q[0]), Y(gs.y + q[1])]; }), 't', true, '#f3e7c9'); });
+    model.members.forEach(function (mm, mi) {
+      if (!mm.pin || mm.role === 'KB') return;
+      var a = nodes[mm.i], b = nodes[mm.j], s = mm.sec, w = (s.leg || s.h);
+      var e = T.memEnd[mi] || {}, sa = e[mm.i] ? e[mm.i].setback : 0, sb = e[mm.j] ? e[mm.j].setback : 0;
+      var ax = a.x * 1000, ay = a.y * 1000, bx = b.x * 1000, by = b.y * 1000, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
+      memberOutline(sh, X, Y, { x: ax + ux * sa, y: ay + uy * sa }, { x: bx - ux * sb, y: by - uy * sb }, w, w, mm.role === 'WEB' ? '#dde4ee' : '#c9d6ea');
+      if (mm.role === 'WEB' && (a.x + b.x) / 2 <= Wm / 2000 + 1e-6) balloon(sh, X((ax + bx) / 2), Y((ay + by) / 2), X((ax + bx) / 2) + 3, Y((ay + by) / 2) + 6, mm.partMark || 'w');
+    });
+    T.gussets.forEach(function (gs) { gs.holes.forEach(function (h) { sh.circ(X(gs.x + h[0]), Y(gs.y + h[1]), 0.45, 'm'); }); if (gs.x <= Wm / 2 + 1) sh.text(X(gs.x), Y(gs.y) + (gs.y > y0 + 1 ? -3.5 : 6), gs.mark, 1.9, 'middle', 'tr'); });
+    // dims
+    var bx = model.tg.bottom.map(function (n) { return nodes[n].x * 1000; }).sort(function (a, b) { return a - b; }).filter(function (x, i, arr) { return i === 0 || x - arr[i - 1] > 1; });
+    for (var i = 1; i < bx.length; i++) sh.dim(X(bx[i - 1]), Y(y0 - 300), X(bx[i]), Y(y0 - 300), -2, f0(bx[i] - bx[i - 1]));
+    sh.dim(X(0), Y(y0 - 480), X(Wm), Y(y0 - 480), -2, 'SPAN (WORK POINTS) ' + f0(Wm));
+    var apex = nodes[model.apexNode];
+    sh.dim(X(Wm + 150), Y(y0), X(Wm + 150), Y(apex.y * 1000), -5, f0(apex.y * 1000 - y0));
+    sh.text(X(Wm / 2), Y(y1 + 300), 'TOP CHORD ' + o.groups.TC.sec.name + ' (CONT. ' + T.tcCut + ' EACH SIDE)   BOTTOM CHORD ' + o.groups.BC.sec.name, 2.1, 'middle');
+    // member schedule
+    var rows = T.webs.map(function (w) { return [w.mark, w.sec.name, w.qty, w.L, (w.sec.w * w.L / 1000).toFixed(1)]; });
+    sh.text(20, 136, 'WEB MEMBER SCHEDULE (cut lengths after setbacks)', 2.4, 'start', 'tb');
+    sh.table(20, 138, [{ h: 'Mark', w: 12 }, { h: 'Profile', w: 30 }, { h: 'Qty', w: 9 }, { h: 'L (mm)', w: 14 }, { h: 'Wt/ea', w: 13 }], rows.slice(0, 16), 3.8);
+    var grow = T.gmarks.map(function (k) { return [k.mark, 'PL ' + k.gs.t, k.gs.L + ' × ' + k.gs.B, k.qty, k.gs.holes.length + ' × ' + (k.gs.holes[0] ? k.gs.holes[0][2] + 'φ' : '-'), k.gs.Fmax.toFixed(0)]; });
+    sh.text(110, 136, 'GUSSET SCHEDULE', 2.4, 'start', 'tb');
+    sh.table(110, 138, [{ h: 'Mark', w: 12 }, { h: 'Plate', w: 13 }, { h: 'Size', w: 22 }, { h: 'Qty', w: 9 }, { h: 'Holes', w: 18 }, { h: 'Fmax kN', w: 15 }], grow.slice(0, 16), 3.8);
+    sh.text(210, 136, 'ASSEMBLY BILL OF MATERIAL – ' + m.mark + ' (No. off ' + m.qty + ')', 2.4, 'start', 'tb');
+    var prow = m.parts.filter(function (p) { return !/^tg/.test(p.part); }).map(function (p) { return [/^w\d/.test(p.part) ? p.part : (p.pmark || ''), p.desc.slice(0, 28), p.profile, p.qty, p.L, p.wt.toFixed(1)]; });
+    prow.push(['', 'Gusset plates (see schedule)', '', T.gmarks.reduce(function (a, k) { return a + k.qty; }, 0), '', m.parts.filter(function (p) { return /^tg/.test(p.part); }).reduce(function (a, p) { return a + p.wt; }, 0).toFixed(1)]);
+    prow.push(['', 'TOTAL per truss (kg)', '', '', '', m.wEach.toFixed(1)]);
+    sh.table(210, 138, [{ h: 'Pos', w: 10 }, { h: 'Description', w: 52 }, { h: 'Profile', w: 30 }, { h: 'Qty', w: 8 }, { h: 'L', w: 12 }, { h: 'Wt kg', w: 13 }], prow.slice(0, 18), 3.8);
+    notes(sh, 20, 222, ['Dimensions to work points (WP) of member gauge lines. Setbacks per gusset sheet.',
+      (T.bolted ? 'Bolts M16/M20 Gr 4.6 (IS 1367), min 2 per member; double angles in double shear with 10 mm gusset gap & tack bolts @ ≤ 600.' : 'All joints shop-welded, 6 mm fillet, weld lengths per gusset sheet.'),
+      'Assemble on jig flat; check diagonals; camber nil for span ≤ 20 m.', 'Steel IS 2062 ' + inp.grade + '; welding IS 816/IS 9595; tolerance IS 7215; erection IS 12843.']);
+    return sh;
+  }
+
+  /* gusset sheets: each distinct truss gusset with hole setting-out */
+  function gussetSheets(o, det) {
+    var T = det.truss, out = [], per = 6, inp = o.inp;
+    for (var s0 = 0; s0 < T.gmarks.length; s0 += per) {
+      var sh = new Sheet(o, inp.drawingPrefix + '-FB-TG' + (s0 / per + 1), 'Truss gusset details ' + (s0 / per + 1), 'TRUSS GUSSET PLATES – SINGLE-PART DRAWINGS (HOLES FROM BOTTOM-LEFT OF PLATE)');
+      sh.frame();
+      T.gmarks.slice(s0, s0 + per).forEach(function (k, i) {
+        var gs = k.gs, cx = 25 + (i % 3) * 128, cy = 28 + Math.floor(i / 3) * 92, sc = Math.min(95 / gs.L, 60 / gs.B, 0.25);
+        var X = function (x) { return cx + (x - gs.bb.x0) * sc; }, Y = function (y) { return cy + 70 - (y - gs.bb.y0) * sc; };
+        sh.text(cx, cy, k.mark + ' – PL ' + gs.t + ' × ' + gs.L + ' × ' + gs.B + '  QTY ' + k.qty + ' / TRUSS' + (k.mid ? '' : ' (L & R)'), 2.3, 'start', 'tb');
+        sh.pl(gs.poly.map(function (q) { return [X(q[0]), Y(q[1])]; }), 'b', true, '#f3f5f9');
+        sh.line(X(0) - 2, Y(0), X(0) + 2, Y(0), 'c'); sh.line(X(0), Y(0) - 2, X(0), Y(0) + 2, 'c');
+        gs.holes.forEach(function (h) { sh.circ(X(h[0]), Y(h[1]), Math.max(h[2] * sc / 2, 0.5), 'm'); });
+        sh.dim(X(gs.bb.x0), Y(gs.bb.y0), X(gs.bb.x1), Y(gs.bb.y0), -3, f0(gs.L));
+        sh.dim(X(gs.bb.x1), Y(gs.bb.y0), X(gs.bb.x1), Y(gs.bb.y1), -3, f0(gs.B));
+        var rows = gs.holes.slice(0, 8).map(function (h, j) { return ['H' + (j + 1), f0(h[0] - gs.bb.x0), f0(h[1] - gs.bb.y0), h[2]]; });
+        if (rows.length) sh.table(cx + 74, cy + 74, [{ h: 'Hole', w: 9 }, { h: 'X', w: 10 }, { h: 'Y', w: 10 }, { h: 'φ', w: 7 }], rows.slice(0, 3), 3.0);
+        sh.text(cx, cy + 76, 'Vertices (X,Y): ' + gs.poly.slice(0, 5).map(function (q) { return '(' + f0(q[0] - gs.bb.x0) + ',' + f0(q[1] - gs.bb.y0) + ')'; }).join(' '), 1.6);
+        sh.text(cx, cy + 82, gs.holes.length + ' holes; F max ' + gs.Fmax.toFixed(0) + ' kN' + (gs.support ? ' – SUPPORT (seats on SH1)' : gs.apex ? ' – APEX' : ''), 1.8);
+      });
+      notes(sh, 20, 222, ['Cut plates by CNC/profile cutting from the vertex coordinates; drill holes from the hole table / template.', 'Plates IS 2062 ' + inp.grade + '. Edge distances ≥ 1.7 × hole dia (IS 800 Table 15).']);
+      out.push(sh);
+    }
+    return out;
+  }
+
+  /* single-part (plate) drawings – Tekla style */
+  function partSheets(o, det) {
+    var inp = o.inp, plates = det.singleParts.filter(function (sp) { return sp.part.isPlate && !/^tg/.test(sp.part.part); }), out = [], per = 8;
+    for (var s0 = 0; s0 < plates.length; s0 += per) {
+      var sh = new Sheet(o, inp.drawingPrefix + '-SP-' + (s0 / per + 1), 'Single-part drawings ' + (s0 / per + 1), 'SINGLE-PART DRAWINGS – PLATES (DIMENSIONS FROM BOTTOM-LEFT CORNER)');
+      sh.frame();
+      plates.slice(s0, s0 + per).forEach(function (sp, i) {
+        var p = sp.part, gm = p.geom || { w: p.B, h: p.L, holes: [] };
+        var w = gm.w || p.B, h = gm.h || p.L, cx = 22 + (i % 4) * 98, cy = 24 + Math.floor(i / 4) * 96, sc = Math.min(70 / w, 62 / h, 0.5);
+        var X = function (x) { return cx + 6 + x * sc; }, Y = function (y) { return cy + 70 - y * sc; };
+        sh.text(cx, cy, sp.mark + ' – ' + p.desc.slice(0, 30), 2.2, 'start', 'tb');
+        sh.text(cx, cy + 3.6, p.profile + ' × ' + Math.round(w) + ' × ' + Math.round(h) + '  ' + inp.grade + '  QTY ' + sp.qty + '  ' + p.unitWt.toFixed(1) + ' kg', 1.9);
+        if (gm.poly) {
+          var poly = gm.poly, isWeb = /web/i.test(p.desc) && poly.length === 4 && poly[1][0] > poly[2][1];
+          var pts = poly.map(function (q) { return isWeb ? [q[1], q[0]] : q; });
+          var mx = Math.max.apply(null, pts.map(function (q) { return q[0]; })), my = Math.max.apply(null, pts.map(function (q) { return q[1]; }));
+          sc = Math.min(70 / mx, 62 / my, 0.5);
+          sh.pl(pts.map(function (q) { return [cx + 6 + q[0] * sc, cy + 70 - q[1] * sc]; }), 'b', true, '#f3f5f9');
+          sh.dim(cx + 6, cy + 70, cx + 6 + mx * sc, cy + 70, -3, f0(mx)); sh.dim(cx + 6 + mx * sc, cy + 70, cx + 6 + mx * sc, cy + 70 - my * sc, -3, f0(my));
+        } else {
+          sh.rect(X(0), Y(h), w * sc, h * sc, 'b', '#f3f5f9');
+          (gm.holes || []).forEach(function (hh) { sh.circ(X(hh[0]), Y(hh[1]), Math.max(hh[2] * sc / 2, 0.45), 'm'); });
+          sh.dim(X(0), Y(0), X(w), Y(0), -3, f0(w)); sh.dim(X(w), Y(0), X(w), Y(h), -3, f0(h));
+          var hx = (gm.holes || []).map(function (q) { return Math.round(q[0]); }).filter(function (v, k, a) { return a.indexOf(v) === k; }).sort(function (a, b) { return a - b; });
+          var hy = (gm.holes || []).map(function (q) { return Math.round(q[1]); }).filter(function (v, k, a) { return a.indexOf(v) === k; }).sort(function (a, b) { return a - b; });
+          if (hx.length && hx.length <= 6) { var ax = [0].concat(hx); for (var k = 1; k < ax.length; k++) sh.dim(X(ax[k - 1]), Y(h), X(ax[k]), Y(h), 2.5, f0(ax[k] - ax[k - 1])); }
+          if (hy.length && hy.length <= 10) { var ay = [0].concat(hy); for (k = 1; k < ay.length; k++) sh.dim(X(0), Y(ay[k - 1]), X(0), Y(ay[k]), 2.5, f0(ay[k] - ay[k - 1])); }
+          if ((gm.holes || []).length) sh.text(cx, cy + 82, (gm.holes || []).length + ' HOLES ' + gm.holes[0][2] + 'φ', 1.9);
+        }
+        sh.text(cx, cy + 86, 'Used in: ' + sp.used.join(', '), 1.7);
+      });
+      notes(sh, 20, 222, ['Plates IS 2062 ' + inp.grade + '. Holes drilled to IS 800 Table 19. Burrs removed. Tolerance IS 7215.']);
+      out.push(sh);
+    }
+    return out;
+  }
+
+  function connSheetTruss(o, det) {
+    var inp = o.inp, c = det.conns;
+    var sh = new Sheet(o, inp.drawingPrefix + '-FB-CN', 'Connection details', 'CONNECTION DETAILS – TRUSS BEARING, KNEE BRACE, BRACING GUSSETS, CLEATS');
+    sh.frame();
+    var b = c.bearing;
+    sh.text(25, 30, 'TRUSS BEARING ON COLUMN CAP', 2.6, 'start', 'tb');
+    sh.rect(40, 60, 60, 5, 'm', '#777'); sh.rect(45, 65, 50, 40, 'm', '#eef2f8'); sh.text(70, 88, 'COLUMN ' + o.groups.COL.sec.name, 2, 'middle');
+    sh.rect(48, 52, 44, 8, 'm', '#f3e7c9'); sh.line(30, 52, 110, 40, 'b'); sh.line(30, 52, 110, 52, 'b');
+    sh.text(25, 115, 'Cap plate ' + b.L + ' × ' + b.B + ' × ' + b.t + '; shoe SH1 12 thk; ' + b.n + ' × M20 Gr 4.6 (slotted holes 22×40 at one end).', 2);
+    sh.text(25, 120, 'Design: V = ' + b.V.toFixed(1) + ' kN, uplift T = ' + b.T.toFixed(1) + ' kN; (V/Vd)² + (T/Td)² = ' + b.inter.toFixed(2), 2);
+    if (c.kneeBrace) sh.text(25, 128, 'KNEE BRACE KB1: F = ' + c.kneeBrace.F.toFixed(1) + ' kN, ' + c.kneeBrace.n + ' × M16 Gr 4.6 each end; brace ' + f0(c.kneeBrace.kb * 1000) + ' below truss seat.', 2);
+    [c.rbGusset, c.wbGusset].forEach(function (gp, i) { sh.text(170, 30 + i * 12, gp.mark + ' – ' + (i ? 'WALL' : 'ROOF') + ' BRACING GUSSET  PL ' + gp.t + ' × ' + gp.L + ' × ' + gp.B + ', T = ' + gp.T.toFixed(1) + ' kN', 2.2, 'start', 'tb'); sh.text(170, 35 + i * 12, 'Weld: ' + gp.weld, 2); });
+    [c.purlinCleat, c.girtCleat].forEach(function (cl, i) { sh.text(170, 60 + i * 8, cl.mark + (i ? ' GIRT' : ' PURLIN') + ' CLEAT PL ' + cl.t + ' × ' + cl.w + ' × ' + cl.h + ', ' + cl.n + ' × M' + cl.d, 2.2); });
+    var bp = c.base; sh.text(170, 84, 'BP1 BASE PLATE ' + bp.L + ' × ' + bp.B + ' × ' + bp.t + ', ' + bp.nb + ' × M' + bp.d + ' Gr ' + bp.grade + ', Ld ' + bp.Ld, 2.2, 'start', 'tb');
+    notes(sh, 20, 215, stdNotes(o));
+    return sh;
+  }
+
+  function register(o, sheets) {
+    var inp = o.inp;
+    var sh = new Sheet(o, inp.drawingPrefix + '-000', 'Drawing register', 'DRAWING REGISTER / INDEX – ' + (inp.projectName || '').toUpperCase());
+    sh.frame();
+    var rows = [[inp.drawingPrefix + '-000', 'Drawing register', '0', 'A3']].concat(sheets.map(function (s) { return [s.no, s.title, '0', 'A3']; }));
+    var half = Math.ceil(rows.length / 2);
+    sh.table(20, 24, [{ h: 'Drawing no.', w: 34 }, { h: 'Title', w: 120 }, { h: 'Rev', w: 10 }, { h: 'Size', w: 12 }], rows.slice(0, Math.min(half, 40)), 4.4);
+    if (rows.length > half) sh.table(215, 24, [{ h: 'Drawing no.', w: 34 }, { h: 'Title', w: 120 }, { h: 'Rev', w: 10 }, { h: 'Size', w: 12 }], rows.slice(half, half + 40), 4.4);
+    sh.text(20, 226, 'STRUCTURAL SYSTEM: ' + ({ PORTAL: 'Hot-rolled portal frame', PEB: 'Pre-engineered building (tapered built-up frames)', TRUSS: 'Roof trusses on columns' }[o.system]) + '   ·   ' +
+      (o.inp.location ? 'SITE: ' + o.inp.location + '   ·   ' : '') + 'Vb ' + o.loads.wind.Vb + ' m/s, seismic zone ' + o.loads.seismic.zone, 2.3, 'start', 'tb');
+    sh.text(20, 232, 'REVISION TABLE: Rev 0 – Issued for fabrication (' + new Date().toLocaleDateString('en-IN') + ')', 2.1);
+    return sh;
+  }
+
   function all(o, det) {
-    var out = [gaFrame(o, det), gaRoof(o, det), gaWalls(o, det), gaAnchor(o, det), connSheet(o, det)];
+    var out = [gaFrame(o, det), gaRoof(o, det), gaWalls(o, det), gaAnchor(o, det), o.system === 'TRUSS' ? connSheetTruss(o, det) : connSheet(o, det)];
     det.marks.forEach(function (m) {
       if (m.group === 'COL') out.push(fabColumn(o, det, m));
-      else if (m.group === 'RAF' && m.mark !== 'FB1') out.push(fabRafter(o, det, m));
+      else if (m.group === 'TRUSS') { if (m.mark === 'T1' || !det.marks.some(function (x) { return x.mark === 'T1'; })) out.push(fabTruss(o, det, m)); }
+      else if (m.group === 'RAF' && m.peb) out.push(fabPebRafter(o, det, m));
+      else if (m.group === 'RAF') out.push(fabRafter(o, det, m));
       else out.push(fabLinear(o, det, m));
     });
-    return out;
+    if (det.truss) out = out.concat(gussetSheets(o, det));
+    out = out.concat(partSheets(o, det));
+    return [register(o, out)].concat(out);
   }
 
   /* ============ analysis diagram (BMD/SFD/AFD) for UI ============ */
@@ -637,18 +920,21 @@
       pts.push(pb);
       s.push('<polygon points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="' + (kind === 'BMD' ? 'rgba(220,60,60,.25)' : kind === 'SFD' ? 'rgba(40,120,220,.25)' : 'rgba(30,160,90,.25)') + '" stroke="' + (kind === 'BMD' ? '#c33' : kind === 'SFD' ? '#2878dc' : '#1a9a5a') + '" stroke-width="1"/>');
       s.push('<line x1="' + pa[0] + '" y1="' + pa[1] + '" x2="' + pb[0] + '" y2="' + pb[1] + '" stroke="#222" stroke-width="2.5"/>');
+      var many = conn.length > 6, pin = conn[mi].pin;
+      if (pin && kind !== 'AFD') return;
       [0, m[key].length - 1, Math.floor(m[key].length / 2)].forEach(function (k) {
-        var v = m[key][k]; if (Math.abs(v) < maxv * 0.05) return;
+        var v = m[key][k]; if (Math.abs(v) < maxv * (many ? (pin ? 0.15 : 0.45) : 0.05)) return;
+        if (many && pin && k !== Math.floor(m[key].length / 2)) return;
         var t = k / (m[key].length - 1), x = pa[0] + (pb[0] - pa[0]) * t + nx * v * dsc * sign, y = pa[1] + (pb[1] - pa[1]) * t + ny * v * dsc * sign;
         s.push('<text x="' + x.toFixed(1) + '" y="' + (y - 3).toFixed(1) + '" font-size="11" text-anchor="middle" fill="#111">' + (kind === 'BMD' ? Math.abs(v) : v).toFixed(1) + '</text>');
       });
     });
-    [0, 4].forEach(function (n) { var p = P(nodes[n].x, nodes[n].y); s.push('<path d="M' + (p[0] - 9) + ' ' + (p[1] + 12) + ' L' + p[0] + ' ' + p[1] + ' L' + (p[0] + 9) + ' ' + (p[1] + 12) + ' Z" fill="none" stroke="#222"/>'); if (o.inp.baseType === 'fixed') s.push('<line x1="' + (p[0] - 14) + '" y1="' + (p[1] + 12) + '" x2="' + (p[0] + 14) + '" y2="' + (p[1] + 12) + '" stroke="#222" stroke-width="3"/>'); });
+    (fr.model.supports || [0, 4]).forEach(function (n) { var p = P(nodes[n].x, nodes[n].y); s.push('<path d="M' + (p[0] - 9) + ' ' + (p[1] + 12) + ' L' + p[0] + ' ' + p[1] + ' L' + (p[0] + 9) + ' ' + (p[1] + 12) + ' Z" fill="none" stroke="#222"/>'); if (o.inp.baseType === 'fixed') s.push('<line x1="' + (p[0] - 14) + '" y1="' + (p[1] + 12) + '" x2="' + (p[0] + 14) + '" y2="' + (p[1] + 12) + '" stroke="#222" stroke-width="3"/>'); });
     s.push('<text x="10" y="18" font-size="13" font-weight="bold">' + (kind === 'BMD' ? 'Bending moment (kNm)' : kind === 'SFD' ? 'Shear force (kN)' : 'Axial force (kN, + tension)') + ' – ' + o.combos[comboIdx].id + ': ' + esc(o.combos[comboIdx].desc) + '</text>');
     s.push('</svg>');
     return s.join('');
   }
 
-  var api = { all: all, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll };
+  var api = { all: all, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll, view: view, partTable: partTable, notes: notes };
   if (node) module.exports = api; else root.Drawings = api;
 })(this);

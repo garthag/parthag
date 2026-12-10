@@ -25,6 +25,7 @@ main{padding:14px 18px 60px;max-width:1500px;margin:0 auto}
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .hero label{font-size:13px;font-weight:600}
 .hero input{font-size:24px;font-weight:700;padding:10px;color:var(--acc)}
+.hero4{grid-template-columns:1fr 1fr 1fr 1.6fr}.hero4 input[data-k=location]{font-size:20px}
 .field{display:flex;flex-direction:column;gap:3px;margin-bottom:9px}
 .field label{font-size:12px;color:var(--mute)}
 .field .hint{font-size:11px;color:#8a95a5}
@@ -67,8 +68,28 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .report table{font-size:12px;margin:6px 0 10px}
 .svgwrap svg{max-width:100%}
 .codegrp h3{margin-top:4px}
-@media (max-width:700px){.hero,.row2,.row3{grid-template-columns:1fr}main{padding:10px}.topbar .subtitle{display:none}}
+@media (max-width:700px){.hero,.hero4,.row2,.row3{grid-template-columns:1fr}main{padding:10px}.topbar .subtitle{display:none}}
 #printArea{display:none}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gcard{border:2px solid var(--line);border-radius:10px;padding:8px;background:#fff;cursor:pointer;text-align:center;font-size:12px;transition:.15s}
+.gcard:hover{border-color:#9fb6d6}.gcard.on{border-color:var(--acc);background:var(--acc2);box-shadow:0 0 0 2px #cfe0f6}
+.gcard svg{width:100%;height:70px;display:block}.gcard b{display:block;font-size:13px;margin-top:4px;color:#0f2a4a}
+.locinfo{margin-top:6px;font-size:12px}
+.tabs .gtab{color:#8a5a00;font-weight:600}
+.gwrap{display:grid;grid-template-columns:360px 1fr;gap:14px;align-items:start}
+.gside{max-height:calc(100vh - 150px);overflow:auto;position:sticky;top:50px}
+.gside .card{padding:10px 12px;margin-bottom:10px}.gside h3{font-size:14px}
+.subtabs{display:flex;gap:4px;margin:0 0 10px;flex-wrap:wrap}
+.subtabs button{border-radius:20px;padding:6px 14px}.subtabs button.active{background:#0f2a4a;color:#fff;border-color:#0f2a4a}
+.cadbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#1b2433;color:#cfe0ff;padding:6px 8px;border-radius:8px 8px 0 0}
+.cadbar .chip{background:#243149;color:#cfe0ff;border-color:#33425e}.cadbar .sep{width:8px}
+.cadbar button.primary{background:#f2a900;color:#0f2a4a}
+.cadwrap{height:520px;background:#10151d;cursor:crosshair}.cadwrap svg{width:100%;height:100%;display:block}
+.cad .ent{cursor:pointer}.cad .ent:hover{stroke:#fff}.cad .ent.sel{stroke:#00e5ff;stroke-width:8}
+.cadinfo{background:#1b2433;color:#e8eef7;padding:8px 10px;border-radius:0 0 8px 8px;font-size:13px;min-height:20px;margin-bottom:12px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.c3d{width:100%;height:540px;display:block;border-radius:0 0 8px 8px;cursor:grab}
+@media (max-width:1000px){.gwrap{grid-template-columns:1fr}.gside{position:static;max-height:none}}
 @page drawings{size:A3 landscape;margin:0}
 @page report{size:A4 portrait;margin:12mm}
 @media print{

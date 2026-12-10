@@ -23,12 +23,26 @@
     Vb: 44, terrain: 2, k1: 1.0, k3: 1.0, k4: 1.0, permeability: 'medium',
     seismicZone: 'III', soilType: 'II', importance: 1.0, R: 3,
     purlinContinuity: 'simple', sagRods: 1, cladding: 'elastic', targetUtil: 1.0,
-    respectStock: false, stockLength: 12, wastagePct: 3
+    respectStock: false, stockLength: 12, wastagePct: 3,
+    system: 'PORTAL', use: 'industrial', trussType: 'PRATT', kneeBrace: true, bcRestraint: 0, trussConn: 'bolted',
+    pebTaper: 0.35
   };
 
-  var GROUPS = [
-    { id: 'COL', label: 'Main frame column', mark: 'C', fam: ['ISMB', 'ISWB', 'ISHB'] },
-    { id: 'RAF', label: 'Main frame rafter', mark: 'R', fam: ['ISMB', 'ISWB'] },
+  var MAIN = {
+    PORTAL: [
+      { id: 'COL', label: 'Main frame column', mark: 'C', fam: ['ISMB', 'ISWB', 'ISHB'] },
+      { id: 'RAF', label: 'Main frame rafter', mark: 'R', fam: ['ISMB', 'ISWB'] }],
+    PEB: [
+      { id: 'COL', label: 'PEB tapered column (built-up)', mark: 'C', fam: ['BU'] },
+      { id: 'RAF', label: 'PEB tapered rafter (built-up)', mark: 'R', fam: ['BU'] }],
+    TRUSS: [
+      { id: 'COL', label: 'Column (truss support)', mark: 'C', fam: ['ISMB', 'ISWB', 'ISHB'] },
+      { id: 'TC', label: 'Truss top chord', mark: 'TC', fam: ['2ISA'] },
+      { id: 'BC', label: 'Truss bottom chord', mark: 'BC', fam: ['2ISA'] },
+      { id: 'WEB', label: 'Truss web members', mark: 'TW', fam: ['ISA', '2ISA'] },
+      { id: 'KB', label: 'Knee brace', mark: 'KB', fam: ['ISA', '2ISA'] }]
+  };
+  var SECONDARY = [
     { id: 'PUR', label: 'Roof purlin', mark: 'P', fam: ['CF-Z', 'CF-C', 'ISMC'] },
     { id: 'GRT', label: 'Side / gable girt', mark: 'G', fam: ['CF-Z', 'CF-C', 'ISMC'] },
     { id: 'GCL', label: 'Gable wind column', mark: 'GC', fam: ['ISMB', 'ISMC', 'ISWB'] },
@@ -37,6 +51,11 @@
     { id: 'STR', label: 'Eave strut / tie', mark: 'ES', fam: ['SHS', 'CHS', 'RHS', 'ISA'] },
     { id: 'SAG', label: 'Sag rod', mark: 'SR', fam: ['ROD'] }
   ];
+  function groupDefs(system, inp) {
+    var m = (MAIN[system] || MAIN.PORTAL).filter(function (g) { return g.id !== 'KB' || (inp && inp.kneeBrace && inp.trussType !== 'PARALLEL'); });
+    return m.concat(SECONDARY);
+  }
+  var GROUPS = groupDefs('PORTAL');
 
   function merge(inp) { var o = {}; Object.keys(DEFAULTS).forEach(function (k) { o[k] = (inp && inp[k] !== undefined && inp[k] !== '' && inp[k] !== null) ? inp[k] : DEFAULTS[k]; }); return o; }
 
@@ -87,61 +106,95 @@
     }).sort(function (a, b) { return a.w - b.w; });
   }
 
-  // ---------------- main frame -----------------
+  // ---------------- main frame (generic helpers) -----------------
+  /* model members carry: role ('COL'|'RAF'), side ('L'|'R'), w (kg/m). model.eaveNodes = [l, r], apexNode */
   function frameModel(inp, g, col, raf) {
     var E = 2e8, fix = inp.baseType === 'fixed' ? [1, 1, 1] : [1, 1, 0];
+    function m(i, j, s, role, side) { return { i: i, j: j, E: E, A: s.A * 1e-6, I: s.Iz * 1e-12, role: role, side: side, w: s.w, sec: s }; }
     return {
       nodes: [{ x: 0, y: 0, fix: fix }, { x: 0, y: g.H }, { x: g.W / 2, y: g.hRidge }, { x: g.W, y: g.H }, { x: g.W, y: 0, fix: fix }],
-      members: [
-        { i: 0, j: 1, E: E, A: col.A * 1e-6, I: col.Iz * 1e-12 },
-        { i: 1, j: 2, E: E, A: raf.A * 1e-6, I: raf.Iz * 1e-12 },
-        { i: 2, j: 3, E: E, A: raf.A * 1e-6, I: raf.Iz * 1e-12 },
-        { i: 4, j: 3, E: E, A: col.A * 1e-6, I: col.Iz * 1e-12 }
-      ]
+      members: [m(0, 1, col, 'COL', 'L'), m(1, 2, raf, 'RAF', 'L'), m(2, 3, raf, 'RAF', 'R'), m(4, 3, col, 'COL', 'R')],
+      eaveNodes: [1, 3], apexNode: 2, supports: [0, 4]
     };
   }
 
-  function frameCases(inp, ld, g, lay, col, raf) {
+  /** load cases for a frame whose members are tagged COL/RAF with side L/R */
+  function frameCases(inp, ld, g, lay, model) {
     var s = g.bay, c = Math.cos(g.theta), sn = Math.sin(g.theta), pd = ld.wind.pd;
-    var swc = col.w * 9.81e-3, swr = raf.w * 9.81e-3;
-    var cases = {};
-    var qd = ld.dead.roof * s * c + swr;
-    var wallP = ld.dead.wall * s * g.H;
-    cases.DL = { udl: [{ m: 0, qx: 0, qy: -swc }, { m: 1, qx: 0, qy: -qd }, { m: 2, qx: 0, qy: -qd }, { m: 3, qx: 0, qy: -swc }],
-      nodal: [{ n: 1, fy: -wallP }, { n: 3, fy: -wallP }] };
-    var ql = ld.live.roof * s * c;
-    cases.LL = { udl: [{ m: 1, qx: 0, qy: -ql }, { m: 2, qx: 0, qy: -ql }] };
+    var cases = { DL: { udl: [], nodal: [] }, LL: { udl: [] } };
+    var wallP = ld.dead.wall * s * g.H, Ws = ld.dead.roof * g.W * s + ld.dead.wall * s * g.H;
+    model.members.forEach(function (mb, mi) {
+      var sw = mb.w * 9.81e-3, L = Math.hypot(model.nodes[mb.j].x - model.nodes[mb.i].x, model.nodes[mb.j].y - model.nodes[mb.i].y);
+      if (mb.role === 'COL') { cases.DL.udl.push({ m: mi, qx: 0, qy: -sw }); Ws += sw * L / 2; }
+      else { cases.DL.udl.push({ m: mi, qx: 0, qy: -(ld.dead.roof * s * c + sw) }); cases.LL.udl.push({ m: mi, qx: 0, qy: -ld.live.roof * s * c }); Ws += sw * L; }
+    });
+    model.eaveNodes.forEach(function (n) { cases.DL.nodal.push({ n: n, fy: -wallP }); });
     ld.windCases.forEach(function (w) {
       var pl = (w.lw - w.cpi) * pd * s, pr = (w.rw - w.cpi) * pd * s;
       var plr = (w.lr - w.cpi) * pd * s, prr = (w.rr - w.cpi) * pd * s;
-      cases[w.id] = { udl: [
-        { m: 0, qx: pl, qy: 0 }, { m: 3, qx: -pr, qy: 0 },
-        { m: 1, qx: plr * sn, qy: -plr * c }, { m: 2, qx: -prr * sn, qy: -prr * c }] };
+      cases[w.id] = { udl: model.members.map(function (mb, mi) {
+        if (mb.role === 'COL') return mb.side === 'L' ? { m: mi, qx: pl, qy: 0 } : { m: mi, qx: -pr, qy: 0 };
+        return mb.side === 'L' ? { m: mi, qx: plr * sn, qy: -plr * c } : { m: mi, qx: -prr * sn, qy: -prr * c };
+      }) };
     });
-    var Ws = ld.dead.roof * g.W * s + 2 * swr * g.slopeLen + swc * g.H + ld.dead.wall * s * g.H;
     var Vb = ld.seismic.Ah * Ws;
-    cases.EL = { nodal: [{ n: 1, fx: Vb / 2 }, { n: 3, fx: Vb / 2 }] };
-    cases.ELn = { nodal: [{ n: 1, fx: -Vb / 2 }, { n: 3, fx: -Vb / 2 }] };
+    cases.EL = { nodal: model.eaveNodes.map(function (n) { return { n: n, fx: Vb / 2 }; }) };
+    cases.ELn = { nodal: model.eaveNodes.map(function (n) { return { n: n, fx: -Vb / 2 }; }) };
     return { cases: cases, seismicWeight: Ws, Vb: Vb };
   }
 
-  function stations(mr) {
+  function stations(mr, nst) {
+    nst = nst || NST;
     var out = { N: [], V: [], M: [], x: [] };
-    for (var k = 0; k < NST; k++) {
-      var x = mr.L * k / (NST - 1), f = AN.forcesAt(mr, x);
+    for (var k = 0; k < nst; k++) {
+      var x = mr.L * k / (nst - 1), f = AN.forcesAt(mr, x);
       out.x.push(x); out.N.push(f.N); out.V.push(f.V); out.M.push(f.M);
     }
     return out;
   }
 
+  /** analyse every load case; returns per-case results and member stations */
+  function analyseCases(model, cases, nst) {
+    var res = {}, st = {};
+    Object.keys(cases).forEach(function (k) { res[k] = AN.analyse(model, cases[k]); st[k] = res[k].members.map(function (m) { return stations(m, nst); }); });
+    return { res: res, st: st };
+  }
+  /** factored station forces for one combination: array per member {N,V,M,x} */
+  function comboStations(st, cb, nMem) {
+    var out = [];
+    for (var mi = 0; mi < nMem; mi++) {
+      var ref = st.DL[mi], n = ref.x.length, N = new Array(n).fill(0), V = new Array(n).fill(0), M = new Array(n).fill(0);
+      Object.keys(cb.f).forEach(function (lc) { var f = cb.f[lc], a = st[lc] && st[lc][mi]; if (!a) return; for (var k = 0; k < n; k++) { N[k] += f * a.N[k]; V[k] += f * a.V[k]; M[k] += f * a.M[k]; } });
+      out.push({ N: N, V: V, M: M, x: ref.x });
+    }
+    return out;
+  }
+  function reactionsOf(model, res, combos) {
+    var sup = model.supports;
+    return combos.map(function (cb) {
+      var R = new Array(model.nodes.length * 3).fill(0);
+      Object.keys(cb.f).forEach(function (lc) { if (res[lc]) res[lc].R.forEach(function (v, i) { R[i] += cb.f[lc] * v; }); });
+      var o = { combo: cb.id, sup: sup.map(function (n) { return { node: n, H: R[n * 3], V: R[n * 3 + 1], M: R[n * 3 + 2] }; }) };
+      o.left = o.sup[0]; o.right = o.sup[o.sup.length - 1];
+      return o;
+    });
+  }
+  function serviceability(inp, ld, g, model, res, deflDiv) {
+    var apex = Math.abs(res.LL.D[model.apexNode * 3 + 1]) * 1000;
+    var sway = 0, swayCase = '';
+    ld.windCases.forEach(function (w) {
+      var d = Math.max.apply(null, model.eaveNodes.map(function (n) { return Math.abs(res[w.id].D[n * 3]); })) * 1000;
+      if (d > sway) { sway = d; swayCase = w.id; }
+    });
+    var dd = deflDiv || (inp.cladding === 'brittle' ? 240 : 180);
+    var deflLim = g.W * 1000 / dd, swayLim = g.H * 1000 / (inp.cladding === 'brittle' ? 240 : 150);
+    return { apex: apex, apexLim: deflLim, apexDiv: dd, apexRatio: apex / deflLim, sway: sway, swayLim: swayLim, swayRatio: sway / swayLim, swayCase: swayCase };
+  }
+
   function evalFrame(inp, ld, g, lay, combos, col, raf, keepDetail) {
     var model = frameModel(inp, g, col, raf);
-    var fc = frameCases(inp, ld, g, lay, col, raf);
-    var res = {}, st = {};
-    Object.keys(fc.cases).forEach(function (k) {
-      res[k] = AN.analyse(model, fc.cases[k]);
-      st[k] = res[k].members.map(stations);
-    });
+    var fc = frameCases(inp, ld, g, lay, model);
+    var an = analyseCases(model, fc.cases), res = an.res, st = an.st;
     // haunch depth ratio per rafter station
     var Lr = g.slopeLen, Lh = lay.haunchLen / Math.cos(g.theta);
     function dRatio(mi, x) {
@@ -156,15 +209,7 @@
     var rafL = { KLz: g.slopeLen * 1000, KLy: fly * 1000, LLT: fly * 1000, slLimit: 180 };
     var worstC = null, worstR = null;
     var envelope = combos.map(function (cb) {
-      var mem = [0, 1, 2, 3].map(function (mi) {
-        var N = [], V = [], M = [];
-        for (var k = 0; k < NST; k++) { N.push(0); V.push(0); M.push(0); }
-        Object.keys(cb.f).forEach(function (lc) {
-          var f = cb.f[lc], a = st[lc][mi];
-          for (var k = 0; k < NST; k++) { N[k] += f * a.N[k]; V[k] += f * a.V[k]; M[k] += f * a.M[k]; }
-        });
-        return { N: N, V: V, M: M, x: st.DL[mi].x };
-      });
+      var mem = comboStations(st, cb, 4);
       [[0, 3], [1, 2]].forEach(function (pair, gi) {
         pair.forEach(function (mi) {
           var m = mem[mi], Pc = 0, Mz = 0, Vm = 0, Nt = 0;
@@ -182,19 +227,7 @@
       });
       return keepDetail ? mem : null;
     });
-    // serviceability (unfactored)
-    var apex = Math.abs(res.LL.D[2 * 3 + 1]) * 1000;
-    var sway = 0, swayCase = '';
-    ld.windCases.forEach(function (w) {
-      var d = Math.max(Math.abs(res[w.id].D[3]), Math.abs(res[w.id].D[9])) * 1000;
-      if (d > sway) { sway = d; swayCase = w.id; }
-    });
-    var deflLim = g.W * 1000 / (inp.cladding === 'brittle' ? 240 : 180);
-    var swayLim = g.H * 1000 / (inp.cladding === 'brittle' ? 240 : 150);
-    var serv = {
-      apex: apex, apexLim: deflLim, apexRatio: apex / deflLim,
-      sway: sway, swayLim: swayLim, swayRatio: sway / swayLim, swayCase: swayCase
-    };
+    var serv = serviceability(inp, ld, g, model, res);
     var util = Math.max(worstC.util, worstR.util, serv.apexRatio, serv.swayRatio);
     var wt = 2 * g.H * col.w + 2 * g.slopeLen * raf.w;
     var out = { col: col, raf: raf, colRes: worstC, rafRes: worstR, serv: serv, util: util,
@@ -203,13 +236,24 @@
     if (keepDetail) {
       out.combForces = envelope; out.caseResults = res; out.model = model; out.caseStations = st;
       // support reactions (max/min per combo) for base plate design
-      out.reactions = combos.map(function (cb) {
-        var R = new Array(15).fill(0);
-        Object.keys(cb.f).forEach(function (lc) { res[lc].R.forEach(function (v, i) { R[i] += cb.f[lc] * v; }); });
-        return { combo: cb.id, left: { H: R[0], V: R[1], M: R[2] }, right: { H: R[12], V: R[13], M: R[14] } };
-      });
+      out.reactions = reactionsOf(model, res, combos);
+      out.conn = connForces(envelope, 1, 2);
+      out.roles = model.members.map(function (m) { return m.role; });
     }
     return out;
+  }
+
+  /** knee (start of rafter mi) and apex (end of rafter mi) forces */
+  function connForces(envelope, kneeMem, apexMem) {
+    var o = { knee: { M: 0, V: 0, N: 0 }, apex: { M: 0, V: 0, N: 0 } };
+    envelope.forEach(function (mem) {
+      var a = mem[kneeMem], b = mem[apexMem === undefined ? kneeMem : apexMem];
+      if (Math.abs(a.M[0]) > o.knee.M) { o.knee.M = Math.abs(a.M[0]); o.knee.N = a.N[0]; }
+      o.knee.V = Math.max(o.knee.V, Math.abs(a.V[0]));
+      if (Math.abs(b.M[0]) > o.apex.M) { o.apex.M = Math.abs(b.M[0]); o.apex.N = b.N[0]; }
+      o.apex.V = Math.max(o.apex.V, Math.abs(b.V[0]));
+    });
+    return o;
   }
 
   // ------------- secondary members ---------------
@@ -292,16 +336,11 @@
     return true;
   }
 
-  /** Run full design. opts.override = {GROUP: sectionName}; stock = {items:{name:{on,qty}}, families:{GROUP:[...]}} */
-  function run(rawInp, stock, override) {
-    var inp = merge(rawInp);
-    override = override || {};
-    var ld = LD.compute(inp), g = ld.geom, lay = layout(inp, g);
-    var combos = LD.combinations(ld.windCases.map(function (w) { return w.id; }));
-    var out = { inp: inp, loads: ld, geom: g, lay: lay, combos: combos, groups: {}, warnings: [] };
-
-    // ---- main frame: search column/rafter pairs ----
-    var cc = candidates(GROUPS[0], inp, stock, lay), rc = candidates(GROUPS[1], inp, stock, lay);
+  /** Portal frame: search every column x rafter pair from stock */
+  function designPortal(ctx) {
+    var inp = ctx.inp, ld = ctx.ld, g = ctx.g, lay = ctx.lay, combos = ctx.combos, out = ctx.out, override = ctx.override;
+    var defs = MAIN.PORTAL;
+    var cc = candidates(defs[0], inp, ctx.stock, lay), rc = candidates(defs[1], inp, ctx.stock, lay);
     if (!cc.length || !rc.length) throw new Error('No column or rafter sections are available in stock. Enable some I-sections in the Steel Stock tab.');
     var pairs = [];
     cc.forEach(function (c) { rc.forEach(function (r) { pairs.push({ c: c, r: r, w: 2 * g.H * c.w + 2 * g.slopeLen * r.w }); }); });
@@ -313,32 +352,50 @@
     }
     out.frameSearch = { pairs: pairs.length, evaluated: evaluated };
     var colSec = override.COL ? S.get(override.COL) : null, rafSec = override.RAF ? S.get(override.RAF) : null;
+    if (colSec && colSec.family === 'BU') colSec = null; if (rafSec && rafSec.family === 'BU') rafSec = null;
     if (!colSec || !rafSec) {
       if (alts.length) {
-        // honour a single override by picking the lightest passing partner
         var pick = alts.filter(function (a) { return (!colSec || a.col === colSec) && (!rafSec || a.raf === rafSec); })[0];
         if (!pick && (colSec || rafSec)) {
-          var partner = (colSec ? rc : cc).map(function (p) { return colSec ? evalFrame(inp, ld, g, lay, combos, colSec, p, false) : evalFrame(inp, ld, g, lay, combos, p, rafSec, false); })
+          pick = (colSec ? rc : cc).map(function (p) { return colSec ? evalFrame(inp, ld, g, lay, combos, colSec, p, false) : evalFrame(inp, ld, g, lay, combos, p, rafSec, false); })
             .filter(function (e) { return e.pass; })[0];
-          pick = partner;
         }
         if (!pick) { pick = alts[0]; out.warnings.push('Overridden section has no passing partner – lightest passing frame used.'); }
         colSec = pick.col; rafSec = pick.raf;
       } else {
         colSec = colSec || cc[cc.length - 1]; rafSec = rafSec || rc[rc.length - 1];
-        out.warnings.push('No column/rafter combination from the available stock passes all IS 800 checks. Heaviest available sections are shown – add heavier sections to stock or reduce bay spacing.');
+        out.warnings.push('No column/rafter combination from the available stock passes all IS 800 checks. Heaviest available sections are shown – add heavier sections to stock, reduce bay spacing, or try the PEB / truss system.');
       }
     }
     out.frame = evalFrame(inp, ld, g, lay, combos, colSec, rafSec, true);
-    out.frameAlts = alts;
+    out.frameAlts = alts.map(function (a) { return { label: a.col.name + ' / ' + a.raf.name, parts: [['Column', a.col.name], ['Rafter', a.raf.name]], weightPerFrame: a.weightPerFrame,
+      utils: [a.colRes.util, a.rafRes.util], serv: a.serv, override: { COL: a.col.name, RAF: a.raf.name }, current: a.col === colSec && a.raf === rafSec }; });
     out.groups.COL = { sec: colSec, res: out.frame.colRes, pass: out.frame.colRes.util <= inp.targetUtil };
     out.groups.RAF = { sec: rafSec, res: out.frame.rafRes, pass: out.frame.rafRes.util <= inp.targetUtil };
+    out.groups.COL.options = alts.map(function (a) { return a.col; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).slice(0, 8).map(function (s) { return { sec: s }; });
+    out.groups.RAF.options = alts.map(function (a) { return a.raf; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).slice(0, 8).map(function (s) { return { sec: s }; });
+  }
+
+  /** Run full design. override = {GROUP: sectionName}; stock = {items:{name:{on,qty}}, families:{GROUP:[...]}, plates:{t:bool}} */
+  function run(rawInp, stock, override) {
+    var inp = merge(rawInp);
+    override = override || {};
+    if (inp.system === 'TRUSS' && inp.trussType !== 'PARALLEL' && !inp.kneeBrace && inp.baseType !== 'fixed') inp.baseType = 'fixed';
+    var ld = LD.compute(inp), g = ld.geom, lay = layout(inp, g);
+    var combos = LD.combinations(ld.windCases.map(function (w) { return w.id; }));
+    var defs = groupDefs(inp.system, inp);
+    var out = { inp: inp, loads: ld, geom: g, lay: lay, combos: combos, groups: {}, warnings: [], system: inp.system, groupDefs: defs };
+    var ctx = { inp: inp, ld: ld, g: g, lay: lay, combos: combos, out: out, override: override, stock: stock };
+    if (inp.system === 'PEB') (node ? require('./peb.js') : root.PEB).design(ctx, api);
+    else if (inp.system === 'TRUSS') (node ? require('./truss.js') : root.Truss).design(ctx, api);
+    else designPortal(ctx);
+    lay = out.lay;
 
     // ---- secondary members ----
     var totalSW = out.frame.seismicWeight * g.nFrames;
     var bf = bracingForces(inp, ld, g, lay, totalSW);
     out.bracing = bf;
-    GROUPS.slice(2).forEach(function (grp) {
+    SECONDARY.forEach(function (grp) {
       var cand = candidates(grp, inp, stock, lay).filter(function (s) { return minSize(grp.id, s); });
       var list = cand.map(function (s) {
         var r = designSecondary(grp.id, inp, ld, g, lay, s, bf);
@@ -359,14 +416,14 @@
         options: list.filter(function (x) { return x.pass; }).slice(0, 8),
         all: list.map(function (x) { return { name: x.sec.name, util: x.res.util, pass: x.pass, w: x.sec.w }; }) };
     });
-    out.groups.COL.options = alts.map(function (a) { return a.col; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).slice(0, 8).map(function (s) { return { sec: s }; });
-    out.groups.RAF.options = alts.map(function (a) { return a.raf; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).slice(0, 8).map(function (s) { return { sec: s }; });
-    out.candidates = {};
-    GROUPS.forEach(function (grp) { out.candidates[grp.id] = candidates(grp, inp, stock, lay).filter(function (s) { return minSize(grp.id, s); }).map(function (s) { return s.name; }); });
+    out.candidates = out.candidates || {};
+    defs.forEach(function (grp) { if (!out.candidates[grp.id]) out.candidates[grp.id] = candidates(grp, inp, stock, lay).filter(function (s) { return minSize(grp.id, s); }).map(function (s) { return s.name; }); });
     out.allPass = Object.keys(out.groups).every(function (k) { return out.groups[k].pass; }) && out.frame.pass;
     return out;
   }
 
-  var api = { run: run, DEFAULTS: DEFAULTS, GROUPS: GROUPS, merge: merge, layout: layout, NST: NST };
+  var api = { run: run, DEFAULTS: DEFAULTS, GROUPS: GROUPS, MAIN: MAIN, SECONDARY: SECONDARY, groupDefs: groupDefs, merge: merge, layout: layout, NST: NST,
+    candidates: candidates, frameCases: frameCases, stations: stations, analyseCases: analyseCases, comboStations: comboStations,
+    reactionsOf: reactionsOf, serviceability: serviceability, connForces: connForces };
   if (node) module.exports = api; else root.Engine = api;
 })(this);

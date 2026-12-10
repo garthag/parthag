@@ -34,8 +34,8 @@
     return { L: L, c: dx / L, s: dy / L };
   }
 
-  function localK(E, A, I, L) {
-    var EA = E * A / L, EI = E * I;
+  function localK(E, A, I, L, pin) {
+    var EA = E * A / L, EI = pin ? 0 : E * I;
     var k1 = 12 * EI / Math.pow(L, 3), k2 = 6 * EI / (L * L), k3 = 4 * EI / L, k4 = 2 * EI / L;
     return [
       [EA, 0, 0, -EA, 0, 0],
@@ -67,7 +67,7 @@
     var K = []; for (var i = 0; i < nd; i++) { K.push(new Array(nd).fill(0)); }
     var F = new Array(nd).fill(0);
     var cache = mem.map(function (m) {
-      var g = memberGeom(nodes, m), k = localK(m.E, m.A, m.I, g.L), T = Tmat(g.c, g.s);
+      var g = memberGeom(nodes, m), k = localK(m.E, m.A, m.I, g.L, m.pin), T = Tmat(g.c, g.s);
       var kg = mul(tr(T), mul(k, T));
       var dofs = [m.i * 3, m.i * 3 + 1, m.i * 3 + 2, m.j * 3, m.j * 3 + 1, m.j * 3 + 2];
       for (var a = 0; a < 6; a++) for (var b = 0; b < 6; b++) K[dofs[a]][dofs[b]] += kg[a][b];
@@ -77,7 +77,8 @@
       var C = cache[u.m], g = C.g;
       var wa = u.qx * g.c + u.qy * g.s, wp = -u.qx * g.s + u.qy * g.c;
       C.wa += wa; C.wp += wp;
-      var L = g.L, fe = [wa * L / 2, wp * L / 2, wp * L * L / 12, wa * L / 2, wp * L / 2, -wp * L * L / 12];
+      var L = g.L, fe = mem[u.m].pin ? [wa * L / 2, wp * L / 2, 0, wa * L / 2, wp * L / 2, 0] :
+        [wa * L / 2, wp * L / 2, wp * L * L / 12, wa * L / 2, wp * L / 2, -wp * L * L / 12];
       for (var a = 0; a < 6; a++) C.feq[a] += fe[a];
       var fg = mulv(tr(C.T), fe);
       for (a = 0; a < 6; a++) F[C.dofs[a]] += fg[a];
@@ -85,8 +86,9 @@
     (lc.nodal || []).forEach(function (p) {
       F[p.n * 3] += p.fx || 0; F[p.n * 3 + 1] += p.fy || 0; F[p.n * 3 + 2] += p.mz || 0;
     });
-    var free = [];
-    nodes.forEach(function (n, idx) { for (var d = 0; d < 3; d++) if (!(n.fix && n.fix[d])) free.push(idx * 3 + d); });
+    var free = [], hasFrame = nodes.map(function () { return false; });
+    mem.forEach(function (m) { if (!m.pin) { hasFrame[m.i] = true; hasFrame[m.j] = true; } });
+    nodes.forEach(function (n, idx) { for (var d = 0; d < 3; d++) if (!(n.fix && n.fix[d]) && !(d === 2 && !hasFrame[idx])) free.push(idx * 3 + d); });
     var Kff = free.map(function (r) { return free.map(function (c) { return K[r][c]; }); });
     var Ff = free.map(function (r) { return F[r]; });
     var df = solve(Kff, Ff);
