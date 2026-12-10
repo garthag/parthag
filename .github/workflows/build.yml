@@ -74,6 +74,11 @@ jobs:
     needs: [test-and-build-apk, build-windows]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Build single-file Steel Designer
+        run: node steel-design/build.js && cp steel-design/dist/SteelDesigner.html SteelDesigner.html
+
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
@@ -87,8 +92,10 @@ jobs:
           body: |
             **Android:** download `SiteDPR-android.apk` on the phone and open it to install.
             **Windows:** download `SiteDPR-windows.zip`, extract it, and run `site_dpr.exe` inside the `SiteDPR` folder.
+            **Steel Designer (IS 800):** download `SteelDesigner.html` and double-click it – a single offline file (buildings, PEB, trusses, girders, columns, drawings, BOM, PDF/DXF).
 
             See the README section "Download & install" for step-by-step help.
           files: |
             SiteDPR-android.apk
             SiteDPR-windows.zip
+            SteelDesigner.html

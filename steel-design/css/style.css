@@ -73,7 +73,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .gcard{border:2px solid var(--line);border-radius:10px;padding:8px;background:#fff;cursor:pointer;text-align:center;font-size:12px;transition:.15s}
 .gcard:hover{border-color:#9fb6d6}.gcard.on{border-color:var(--acc);background:var(--acc2);box-shadow:0 0 0 2px #cfe0f6}
-.gcard svg{width:100%;height:70px;display:block}.gcard b{display:block;font-size:13px;margin-top:4px;color:#0f2a4a}
+.gcard svg{width:100%;height:70px;display:block}
+.gallery.mini{grid-template-columns:repeat(2,1fr);gap:6px}.gallery.mini .gcard{padding:4px}.gallery.mini .gcard svg{height:44px}.gallery.mini .gcard b{font-size:11px}.gcard b{display:block;font-size:13px;margin-top:4px;color:#0f2a4a}
 .locinfo{margin-top:6px;font-size:12px}
 .tabs .gtab{color:#8a5a00;font-weight:600}
 .gwrap{display:grid;grid-template-columns:360px 1fr;gap:14px;align-items:start}
@@ -101,3 +102,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   .report{border:none;padding:0;max-width:none}
   th{position:static}
 }
+
+.modal{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:60px 16px}
+.modal[hidden]{display:none}.mbox{background:#fff;border-radius:12px;padding:16px 18px;max-width:900px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}

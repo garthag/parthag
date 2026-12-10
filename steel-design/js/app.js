@@ -437,7 +437,7 @@
   /* ---------------- 7. Drawings ---------------- */
   function renderDrawings() {
     var h = '<div class="viewer"><div class="bar"><button class="small" id="dPrev">◀</button><b id="dName"></b><button class="small" id="dNext">▶</button><span style="flex:1"></span>' +
-      '<button class="small" id="dSvg">⬇ SVG</button><button class="small" id="dDxf">⬇ DXF (this sheet)</button><button class="small" id="dDxfAll">⬇ DXF (all sheets)</button><button class="small primary" id="dPrint">🖨 Print / PDF all (A3)</button></div><div id="dView"></div></div>';
+      '<button class="small primary" id="dPdf">⬇ PDF (all sheets)</button><button class="small" id="dSvg">⬇ SVG</button><button class="small" id="dDxf">⬇ DXF (this sheet)</button><button class="small" id="dDxfAll">⬇ DXF (all sheets)</button><button class="small primary" id="dPrint">🖨 Print / PDF all (A3)</button></div><div id="dView"></div></div>';
     h += '<div class="sheetlist">' + SHEETS.map(function (s, i) { return '<div class="thumb" data-sh="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title.replace('Fabrication drawing – ', 'Fab ')) + '</span></div></div>'; }).join('') + '</div>';
     $('#tab-drawings').innerHTML = h;
     function show() { $('#dView').innerHTML = SHEETS[curSheet].svg(); $('#dName').textContent = SHEETS[curSheet].no + ' – ' + SHEETS[curSheet].title + '  (' + (curSheet + 1) + '/' + SHEETS.length + ')'; }
@@ -448,6 +448,7 @@
     $('#dDxf').onclick = function () { download(SHEETS[curSheet].no + '.dxf', SHEETS[curSheet].dxf(), 'application/dxf'); };
     $('#dDxfAll').onclick = function () { download(fileBase() + '_all_drawings.dxf', Drawings.dxfAll(SHEETS), 'application/dxf'); };
     $('#dPrint').onclick = function () { printSheets(); };
+    $('#dPdf').onclick = function () { PDFExport.download(SHEETS, fileBase() + '_drawings.pdf', R.inp.projectName); };
     $$('#tab-drawings [data-sh]').forEach(function (el) { el.addEventListener('click', function () { curSheet = +el.getAttribute('data-sh'); show(); window.scrollTo({ top: 0, behavior: 'smooth' }); }); });
   }
   function printSheets() {
@@ -528,5 +529,32 @@
   };
   $('#btnReset').onclick = function () { if (confirm('Reset all inputs and stock to defaults?')) { state = defaults(); save(); renderInput(); renderStock(); run(); } };
 
+  /* ---------------- local project database (stored on this computer) ---------------- */
+  var PKEY = 'is-steel-projects';
+  function projects() { try { return JSON.parse(localStorage.getItem(PKEY)) || []; } catch (e) { return []; } }
+  function setProjects(l) { localStorage.setItem(PKEY, JSON.stringify(l)); }
+  function snapshot() { return { building: { inp: state.inp, stock: state.stock, override: state.override }, member: JSON.parse(localStorage.getItem('is-girder-v1') || 'null') }; }
+  function showProjects() {
+    var l = projects(), m = $('#projModal');
+    var kb = Math.round(JSON.stringify(l).length / 1024);
+    m.innerHTML = '<div class="mbox"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🗄 Project database <span class="muted small">(' + l.length + ' projects · ' + kb + ' KB, stored in this browser on this PC)</span></h3><button id="pmClose">✕</button></div>' +
+      '<div style="display:flex;gap:6px;margin:10px 0;flex-wrap:wrap"><input id="pmName" placeholder="Project name" value="' + esc(state.inp.projectName || '') + '" style="flex:1;min-width:200px"><button class="primary" id="pmSave">Save current project</button><button id="pmExport">⬇ Backup all (JSON)</button><label class="btn">⬆ Restore backup<input type="file" id="pmImport" accept=".json" hidden></label></div>' +
+      '<table><tr><th>Name</th><th>Saved</th><th>Building</th><th>Member</th><th></th></tr>' + (l.length ? l.map(function (p, i) {
+        var b = p.data.building && p.data.building.inp || {}, mm = p.data.member || {};
+        return '<tr><td><b>' + esc(p.name) + '</b></td><td class="small">' + esc(p.date) + '</td><td class="small">' + esc((b.system || 'PORTAL') + ' ' + b.length + '×' + b.width + ' m ' + (b.location || '')) + '</td><td class="small">' + esc(mm.mode ? mm.mode + ' ' + ((mm.mode === 'column' ? mm.c : mm.g) || {}).mark : '–') + '</td><td><button class="small" data-po="' + i + '">Open</button> <button class="small" data-pd="' + i + '">Delete</button></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No saved projects yet.</td></tr>') + '</table></div>';
+    m.hidden = false;
+    $('#pmClose').onclick = function () { m.hidden = true; };
+    $('#pmSave').onclick = function () { var l2 = projects(), nm = $('#pmName').value || 'Project'; l2 = l2.filter(function (p) { return p.name !== nm; }); l2.unshift({ name: nm, date: new Date().toLocaleString('en-IN'), data: snapshot() }); setProjects(l2); showProjects(); };
+    $('#pmExport').onclick = function () { download('steel_projects_backup.json', JSON.stringify(projects(), null, 1), 'application/json'); };
+    $('#pmImport').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { try { var d = JSON.parse(rd.result); if (!Array.isArray(d)) throw new Error('not a backup file'); setProjects(d.concat(projects())); showProjects(); } catch (er) { alert(er.message); } }; rd.readAsText(f); };
+    $$('#projModal [data-po]').forEach(function (b) { b.onclick = function () { var p = projects()[+b.getAttribute('data-po')]; localStorage.setItem(KEY, JSON.stringify(p.data.building)); if (p.data.member) localStorage.setItem('is-girder-v1', JSON.stringify(p.data.member)); location.reload(); }; });
+    $$('#projModal [data-pd]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this project?')) return; var l2 = projects(); l2.splice(+b.getAttribute('data-pd'), 1); setProjects(l2); showProjects(); }; });
+  }
+  $('#btnProj').onclick = showProjects;
+  window.AppAPI = { selectTruss: function (tt) {
+    state.inp.system = 'TRUSS'; state.inp.trussType = tt; state.override = {}; state.inp.slopeRatio = tt === 'PARALLEL' ? 10 : 4;
+    save(); renderInput(); renderStock(); run(); var b = document.querySelector('#tabs button[data-tab=input]'); if (b) b.click(); window.scrollTo(0, 0);
+  } };
   renderInput(); renderStock(); renderCodes(); run();
 })();

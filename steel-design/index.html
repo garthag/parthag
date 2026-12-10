@@ -17,13 +17,14 @@
   </div>
   <div class="actions">
     <button id="btnRun" class="primary">▶ Design</button>
+    <button id="btnProj" title="Project database (saved on this PC)">🗄 Projects</button>
     <button id="btnSave" title="Save project file">Save</button>
     <label class="btn" title="Open project file">Open<input type="file" id="fileOpen" accept=".json" hidden></label>
     <button id="btnReset" title="Reset to defaults">Reset</button>
   </div>
 </header>
 <nav class="tabs" id="tabs">
-  <button data-tab="girder" class="gtab">▦ Girder designer</button>
+  <button data-tab="girder" class="gtab">▦ Member designer (girders · columns)</button>
   <button data-tab="input" class="active">1 · Building</button>
   <button data-tab="stock">2 · Steel stock</button>
   <button data-tab="analysis">3 · Loads &amp; analysis</button>
@@ -50,6 +51,7 @@
   <section id="tab-codes" class="tab"></section>
 </main>
 <div id="printArea"></div>
+<div id="projModal" class="modal" hidden></div>
 <script src="js/sections.js"></script>
 <script src="js/loads.js"></script>
 <script src="js/analysis.js"></script>
@@ -61,9 +63,12 @@
 <script src="js/detailing.js"></script>
 <script src="js/drawings.js"></script>
 <script src="js/codes.js"></script>
+<script src="js/pdf.js"></script>
 <script src="js/view3d.js"></script>
 <script src="js/girder.js"></script>
 <script src="js/girderdraw.js"></script>
+<script src="js/column.js"></script>
+<script src="js/columndraw.js"></script>
 <script src="js/girderui.js"></script>
 <script src="js/app.js"></script>
 </body>

@@ -1,49 +1,108 @@
-# Design of Steel Structure – IS 800 steel building designer
+# IS Steel Designer – Design of Steel Structure (IS 800:2007)
 
-This is a browser app that designs a single-span pitched-roof **portal-frame steel building** to Indian Standards. It covers the whole chain: loads, analysis, member design, section choice from your own steel stock, connection detailing, BOM, cutting plan and A3 fabrication drawings.
+This is an offline steel design and detailing app in the style of STAAD Pro, Tekla and AutoCAD, built to Indian Standards. All dimensions are in **mm** and loads are in **kN**. Every result updates as soon as you change an input.
 
-It works offline. Open `index.html` in Chrome, Edge or Firefox. There is nothing to install.
+## Get it
 
-## What you enter
-Only the **length** and **width (span)** of the building are required. Everything else has an IS-code default you can change:
-- eave height, slope, bay spacing, base type, haunch
-- steel grade, bolt grade and concrete grade
-- dead, imposed and snow loads
-- wind (Vb, terrain, k-factors, Cpi), or a city preset
-- seismic zone, soil, I and R
+There are three ways to run it:
 
-## What the app does
-| Step | Tab | What happens |
-|---|---|---|
-| 1 | Building | Inputs. Changing a value re-runs the design automatically. |
-| 2 | Steel stock | Untick sections you don't have and enter the metres you have in stock. You also choose which section families each member group may use. |
-| 3 | Loads & analysis | **Loads:** IS 875-1/2/4 gravity loads. IS 875-3:2015 wind gives Vz, pz, pd (with Ka, Kd, Kc), Cpe from Tables 5 and 6, and 4 wind cases. IS 1893:2016 seismic gives T, Sa/g and Ah.<br>**Analysis:** 2D direct-stiffness frame analysis. BMD, SFD and AFD for every IS 800 Table 4 combination, plus reactions, sway and deflection. |
-| 4 | Design & combos | **Member checks:** IS 800:2007 checks for every group: section class, compression buckling, LTB (Annex E), shear, N+M interaction (cl 9.3) and slenderness. Each check shows its clause.<br>**Section choice:** every column × rafter pair in stock is analysed. The lightest passing pair is picked, and the alternatives are listed so you can choose one. Any section can be overridden from a dropdown. |
-| 5 | Detailing | **Connections:**<ul><li>Base plate and anchor bolts (cl 7.4)</li><li>Knee and apex extended end plates: bolt rows, plate thickness, welds</li><li>Column stiffeners</li><li>Bracing gussets with dimensions, bolts, Whitmore width and block shear</li><li>Purlin and girt cleats</li></ul>**Schedule:** assembly marks with cut lengths and plumb-cut angles. |
-| 6 | BOM & cutting | Member, plate, bolt and anchor-bolt BOM. Stock vs requirement with shortfall, a cutting plan on mill lengths, procurement weight and painting area. CSV export. |
-| 7 | Drawings | 15–20 A3 sheets:<ul><li>**GA:** frame elevation, roof plan, wall elevations, anchor-bolt plan with base-plate detail</li><li>**Connection plates:** end plates, gussets, cleats</li><li>**Fabrication drawing for each mark:** dimensioned elevation, hole positions, section, part list and notes</li></ul>Export as SVG, DXF (AutoCAD; one sheet or all sheets) or print to PDF. |
-| 8 | Report | A printable design report with all checks and clause references. |
-| – | Codes | All IS / SP codes referred to, and how each is used: applied, on drawings, or reference. |
+- **Single file.** Download `SteelDesigner.html` from the [Releases page](https://github.com/garthag/parthag/releases/latest) and double-click it. It is one file of about 460 KB and needs no install, internet, .NET, SQL server or licence.
+- **Build the single file yourself:**
+
+  ```bash
+  node steel-design/build.js
+  ```
+
+  This writes `steel-design/dist/SteelDesigner.html`.
+- **From the source folder:** open `steel-design/index.html` directly.
+
+## Modules
+
+### 1. Building designer
+**What you enter:** length, width, eave height and **location**. Type a town (Bokaro, Salem, Erode…) and the app sets the basic wind speed Vb and the seismic zone. These values are indicative, so verify them against IS 875-3 Fig 1 and IS 1893 Fig 1.
+
+**What you choose from galleries:**
+- **Building use:** industrial, warehouse, workshop, cold storage or hangar.
+- **Structural system:**
+  - Portal frame (hot-rolled sections)
+  - PEB (tapered built-up sections from plates)
+  - Roof truss on columns: Pratt, Howe, Fink, Fan, Warren or parallel-chord, with knee braces
+
+**What it does:**
+- **Loads:** IS 875 Parts 1–5 (dead, imposed, wind including Cpe/Cpi, snow) and IS 1893:2016 seismic.
+- **Analysis:** 2D frame and truss stiffness analysis, run for every IS 800 Table 4 load combination.
+- **Design:** checks every member to IS 800 using only the steel you tick in **Steel stock**, including plate thicknesses for PEB. It offers alternative section combinations to choose from.
+- **Connections:** base plates and anchor bolts, knee, apex and splice end plates, truss node gussets, bracing gussets, and purlin and girt cleats.
+- **Fabrication output:**
+  - assembly marks and cut lengths
+  - BOM, bolt list and stock cutting plan
+  - GA drawings and shop drawings for each assembly mark
+  - single-part plate drawings and a drawing register
+  - 3D model view
+  - design report
+
+### 2. Member designer (girders · columns)
+Pick a model from the **model library**, then give its dimensions.
+
+| Library | Models |
+|---|---|
+| Girders | Box girder (lacing on both faces), lattice girder, N-girder (Pratt), double-lacing (X) girder. You choose top and bottom chords (e.g. ISMB 200), length, depth, lacing spacing or angle, and single or double lacing angles. |
+| Columns | Single rolled section; 2 channels **back-to-back** (laced or battened); 2 channels **face-to-face**; twin I-sections; 4-angle box. All built-up columns follow IS 800 cl 7.6 (lacing) and cl 7.7 (battens). |
+| Trusses | Opens the truss in the Building designer (it is designed with its columns, wind and seismic loads). |
+
+**Design checks:**
+- **Stage-wise IS 800 design:**
+  1. section properties and spacing
+  2. slenderness (+5 % laced, +10 % battened)
+  3. axial strength
+  4. axial + bending
+  5. chord or component between lacing/batten points
+  6. lacing or battens
+  7. welds
+  8. tie plates
+  9. base and cap plates
+- **Automatic weld design:** balanced fillet welds for angle members (heel and toe run lengths), batten welds, and weld totals with electrode estimate.
+- **Automatic gusset design:** plate outline from the weld zones, thickness from the Whitmore section, and the gusset-to-chord weld.
+
+**Results and tools:**
+- **CAD view:** pan, zoom, **measure** (snaps to nodes and corners), layer toggles, X/Y read-out in mm, and click a member to see its properties.
+- **3D view.**
+- **Drawings:**
+  - girders: general arrangement (half elevation, plan, section A-A), **marking plan**, joint details and weld schedule, chord set-out with running dimensions, BOM, single parts
+  - columns: **front elevation, side elevation, sections A-A (top), B-B (middle), C-C (bottom)**, stage-wise calculation sheet, details and BOM
+- **Auto-size:** finds the lightest passing chords, components and lacing.
+
+## Export
+- **PDF:** vector, A3, one page per sheet, written directly by the app with selectable text.
+- **DXF:** AutoCAD R12 with layers. AutoCAD, BricsCAD, ZWCAD, LibreCAD and DraftSight open it directly. If a `.dwg` is required, use **Save As → DWG** in AutoCAD or the free ODA File Converter. The DWG format is proprietary, so the app writes DXF, its open equivalent.
+- **SVG:** drawings.
+- **CSV:** BOM, procurement list, bolt list and cutting plan.
+- **Print:** the design report and drawings.
+
+## Project database
+The **🗄 Projects** button saves named projects in a small local database inside the browser on this PC. You can save, open and delete projects, and back up or restore them as a single JSON file. Nothing is uploaded.
 
 ## Files
 ```
-index.html          UI shell
-css/style.css
-js/sections.js      IS 808 / IS 4923 / IS 811 section library, IS 2062 grades
-js/loads.js         IS 875 Parts 1–5, IS 1893 Part 1
-js/analysis.js      2D frame stiffness solver
-js/design.js        IS 800:2007 member checks
-js/engine.js        model, load cases, combinations, section optimiser
-js/detailing.js     connections, marks, cut lengths, BOM, cutting plan
-js/drawings.js      GA + fabrication sheets, SVG & DXF writer
-js/codes.js         code reference table
-js/app.js           UI controller
+index.html                 UI shell            build.js        single-file builder
+js/sections.js             IS 808 / IS 4923 / IS 811 sections, double angles, built-up I
+js/loads.js                IS 875 (1–5), IS 1893      js/locations.js   town → Vb, seismic zone
+js/analysis.js             2D frame/truss stiffness solver
+js/design.js               IS 800 member checks
+js/engine.js, peb.js, truss.js     building systems & optimisers
+js/detailing.js            connections, marks, BOM, cutting plan
+js/drawings.js             sheets, SVG/DXF writer       js/pdf.js   vector PDF writer
+js/girder.js, girderdraw.js        box / lattice girders
+js/column.js, columndraw.js        built-up columns (cl 7.6 / 7.7)
+js/girderui.js             member designer workspace    js/view3d.js   3D viewer
+js/app.js, js/codes.js     building UI, codes reference
 ```
-The engine modules also run in Node (`require('./js/engine.js').run({length: 36, width: 20})`).
+The engines also run in Node, for example `require('./js/girder.js').run({...})`.
 
 ## Limitations
-- Single-span, symmetric, gable-roof portal frames with no crane or mezzanine. Foundations are not designed.
-- First-order linear analysis of a typical interior frame. Sway is handled through effective lengths.
-- ISMB, ISWB, ISHB and ISMC properties come from IS 808 tables. Angles, hollow sections and cold-formed sections are computed from nominal dimensions. Cold-formed purlins and girts are checked on gross elastic properties, so verify the effective section to IS 801 or the manufacturer's tables.
-- BIS may issue amendments or revisions, so verify the applicable editions.
+- First-order linear analysis. Sway effects are covered through effective lengths.
+- No crane loads and no foundation design.
+- Section properties come from IS 808 tables where available. All others are computed from nominal dimensions.
+- Cold-formed members are checked on their gross elastic properties.
+- Wind speed and seismic zone presets are indicative.
 - **This is a design aid. All output must be checked and signed by a qualified structural engineer.**
