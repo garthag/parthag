@@ -144,6 +144,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="actions">
     <button id="btnRun" class="primary">▶ Design</button>
     <button id="btnProj" title="Project database (saved on this PC)">🗄 Projects</button>
+    <button id="btnCo" title="Company name, logo and signatories printed in every drawing title block">🏢 Title block</button>
     <button id="btnSave" title="Save project file">Save</button>
     <label class="btn" title="Open project file">Open<input type="file" id="fileOpen" accept=".json" hidden></label>
     <button id="btnReset" title="Reset to defaults">Reset</button>
@@ -151,7 +152,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </header>
 <nav class="tabs" id="tabs">
   <button data-tab="modeller" class="gtab">⬢ 3D Structure modeller</button>
-  <button data-tab="girder" class="gtab">▦ Member designer (girders · columns)</button>
+  <button data-tab="girder" class="gtab">▦ Member designer (girders · columns · gantry)</button>
   <button data-tab="input" class="active">1 · Building</button>
   <button data-tab="stock">2 · Steel stock</button>
   <button data-tab="analysis">3 · Loads &amp; analysis</button>
@@ -375,11 +376,31 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       rmin: d / 4, rz: d / 4, ry: d / 4, perim: Math.PI * d, tf: d, tw: d };
   }
 
+  // IS 12778:2004 parallel-flange sections (NPB ≈ IPE, WPB ≈ HE A): h, b, tw, tf, r
+  var NPB = [[100,55,4.1,5.7,7],[120,64,4.4,6.3,7],[140,73,4.7,6.9,7],[160,82,5.0,7.4,9],[180,91,5.3,8.0,9],[200,100,5.6,8.5,12],[220,110,5.9,9.2,12],
+    [240,120,6.2,9.8,15],[270,135,6.6,10.2,15],[300,150,7.1,10.7,15],[330,160,7.5,11.5,18],[360,170,8.0,12.7,18],[400,180,8.6,13.5,21],[450,190,9.4,14.6,21],
+    [500,200,10.2,16.0,21],[550,210,11.1,17.2,24],[600,220,12.0,19.0,24]];
+  var WPB = [[96,100,5,8,12],[114,120,5,8,12],[133,140,5.5,8.5,12],[152,160,6,9,15],[171,180,6,9.5,15],[190,200,6.5,10,18],[210,220,7,11,18],[230,240,7.5,12,21],
+    [250,260,7.5,12.5,24],[270,280,8,13,24],[290,300,8.5,14,27],[310,300,9,15.5,27],[330,300,9.5,16.5,27],[350,300,10,17.5,27],[390,300,11,19,27],[440,300,11.5,21,27],[490,300,12,23,27],[590,300,13,25,27]];
+  function parallel(r, fam) {
+    var h = r[0], b = r[1], tw = r[2], tf = r[3], rr = r[4], hw = h - 2 * tf, fil = (4 - Math.PI) * rr * rr;
+    var A = 2 * b * tf + hw * tw + fil;
+    var Iz = (b * Math.pow(h, 3) - (b - tw) * Math.pow(hw, 3)) / 12 + fil * Math.pow(hw / 2 - 0.2234 * rr, 2);
+    var Iy = 2 * tf * Math.pow(b, 3) / 12 + hw * Math.pow(tw, 3) / 12 + fil * Math.pow(tw / 2 + 0.2234 * rr, 2);
+    var w = A * STEEL_DENSITY / 1e6;
+    var s = { name: fam + ' ' + h + 'x' + b + 'x' + (Math.round(w * 10) / 10), family: fam, type: 'I', rolled: true, h: h, b: b, tf: tf, tw: tw, A: A, w: r1(w),
+      Iz: Iz, Iy: Iy, Zez: 2 * Iz / h, Zey: 2 * Iy / b, Zpz: b * tf * (h - tf) + tw * hw * hw / 4 + fil * (hw / 2 - 0.2234 * rr), Zpy: tf * b * b / 2 + hw * tw * tw / 4,
+      It: (2 * b * Math.pow(tf, 3) + hw * Math.pow(tw, 3)) / 3 };
+    s.Iw = Iy * Math.pow(h - tf, 2) / 4; s.rz = Math.sqrt(Iz / A); s.ry = Math.sqrt(Iy / A); s.rmin = s.ry; s.perim = 2 * h + 4 * b - 2 * tw;
+    return s;
+  }
   var LIB = [];
   ISMB.forEach(function (r) { LIB.push(fromTable(r, 'ISMB', 'I')); });
   ISWB.forEach(function (r) { LIB.push(fromTable(r, 'ISWB', 'I')); });
   ISHB.forEach(function (r) { LIB.push(fromTable(r, 'ISHB', 'I')); });
   ISMC.forEach(function (r) { LIB.push(fromTable(r, 'ISMC', 'C')); });
+  NPB.forEach(function (r) { LIB.push(parallel(r, 'NPB')); });
+  WPB.forEach(function (r) { LIB.push(parallel(r, 'WPB')); });
   ISA.forEach(function (r) { LIB.push(angle(r[0], r[1])); });
   SHS.forEach(function (r) { LIB.push(rhs(r[0], r[1], r[2], 'SHS')); });
   RHS.forEach(function (r) { LIB.push(rhs(r[1], r[0], r[2], 'RHS')); });
@@ -422,6 +443,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     { id: 'ISWB', label: 'ISWB – Wide flange beams', code: 'IS 808:2021' },
     { id: 'ISHB', label: 'ISHB – Column sections', code: 'IS 808:2021' },
     { id: 'ISMC', label: 'ISMC – Channels', code: 'IS 808:2021' },
+    { id: 'NPB', label: 'NPB – Parallel-flange beams', code: 'IS 12778:2004' },
+    { id: 'WPB', label: 'WPB – Parallel-flange columns', code: 'IS 12778:2004' },
     { id: 'ISA', label: 'ISA – Equal angles', code: 'IS 808:2021' },
     { id: 'SHS', label: 'SHS – Square hollow', code: 'IS 4923:2017' },
     { id: 'RHS', label: 'RHS – Rectangular hollow', code: 'IS 4923:2017' },
@@ -2871,7 +2894,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       return y + rh * (rows.length + 1);
     },
     frame: function () {
-      var o = this.o, inp = o.inp;
+      var o = this.o, inp = Object.assign({}, o.inp), C = api.company || {};
+      ['designer', 'checker', 'approver', 'client'].forEach(function (k) { if (!inp[k] && C[k]) inp[k] = C[k]; });
       this.rect(5, 5, W - 10, H - 10, 'b'); this.rect(15, 8, W - 23, H - 16, 'm');
       var tx = W - 8 - 150, ty = H - 8 - 42;
       this.rect(tx, ty, 150, 42, 'b');
@@ -2881,7 +2905,15 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       this.text(tx + 2, ty + 13.5, 'CLIENT: ' + (inp.client || '-') + '   LOCATION: ' + (inp.location || '-'), 2.3);
       this.text(tx + 2, ty + 21.5, this.title.toUpperCase(), 3, 'start', 'tb');
       this.text(tx + 2, ty + 29, 'DRG NO: ' + this.no, 2.6, 'start', 'tb');
-      this.text(tx + 77, ty + 29, 'REV: 0   SCALE: NTS   SIZE: A3', 2.3);
+      this.text(tx + 77, ty + 29, 'REV: ' + (C.rev || '0') + '   SCALE: NTS   SIZE: A3', 2.3);
+      if (C.name) {
+        this.rect(tx, ty - 13, 150, 13, 'b', C.color || '#eef3fa');
+        if (C.logo) { this.rect(tx + 2, ty - 11.5, 16, 10, 'm', '#dbe8f7'); this.text(tx + 10, ty - 4.8, String(C.logo).slice(0, 4).toUpperCase(), 3.6, 'middle', 'tb'); }
+        var cx = tx + (C.logo ? 21 : 2);
+        this.text(cx, ty - 7.2, String(C.name).toUpperCase(), 3.2, 'start', 'tb');
+        if (C.address) this.text(cx, ty - 2.6, C.address, 1.9);
+      }
+      if (C.note) this.text(tx - 3, H - 10, C.note, 1.8, 'end');
       this.text(tx + 2, ty + 39, 'DRAWN: ' + (inp.designer || '-') + '  CHKD: ' + (inp.checker || '-'), 2.1);
       this.text(tx + 77, ty + 39, 'APPD: ' + (inp.approver || '-'), 2.1);
       this.text(tx + 114, ty + 39, 'JOB: ' + (inp.jobNo || '-'), 2.1);
@@ -3737,7 +3769,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     return s.join('');
   }
 
-  var api = { all: all, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll, view: view, partTable: partTable, notes: notes };
+  var api = { company: null, all: all, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll, view: view, partTable: partTable, notes: notes };
   if (node) module.exports = api; else root.Drawings = api;
 })(this);
 
@@ -3754,7 +3786,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     { group: 'Main design and loading codes', items: [
       ['IS 800:2007', 'General construction in steel – Code of practice', 'applied', 'Limit-state design: section classification (Table 2, rolled & welded), tension (cl 6), compression & buckling curves (cl 7.1, Table 7–10), single/double angle struts (cl 7.5), laced columns (cl 7.6: +5 % λ, Vt = 2.5 % P, 40°–70°, L0/r ≤ 50 & 0.7λ, lacing KL/r ≤ 145, tie plates), battened columns (cl 7.7: +10 % λ, batten spacing, Vb = Vt·C/(N·a), Mb = Vt·C/(2N), batten depth ≥ ¾a / a), bending & LTB (cl 8.2, Annex E), shear incl. web buckling (cl 8.4, 8.4.2.2), combined forces (cl 9.3), bolts & welds incl. balanced angle welds (cl 10), base plates (cl 7.4), PSF (Table 4, 5), deflection (Table 6), slenderness (Table 3).'],
       ['IS 875 (Part 1):1987', 'Dead loads – unit weights', 'applied', 'Sheeting, purlin, collateral and wall-cladding dead loads (kN/m²) + member self-weight from IS 808 unit weights.'],
-      ['IS 875 (Part 2):1987', 'Imposed loads', 'applied', 'Roof imposed load from Table 2: 0.75 kN/m² up to 10°, reduced 0.02 kN/m² per degree, min 0.40 kN/m².'],
+      ['IS 875 (Part 2):1987', 'Imposed loads', 'applied', 'Roof imposed load from Table 2: 0.75 kN/m² up to 10°, reduced 0.02 kN/m² per degree, min 0.40 kN/m². Crane loads (cl 6.3): impact +25 % vertical, 10 % lateral surge, 5 % longitudinal for EOT cranes in the gantry girder designer.'],
       ['IS 875 (Part 3):2015', 'Wind loads', 'applied', 'Vz = Vb·k1·k2·k3·k4, pz = 0.6 Vz², pd = Kd·Ka·Kc·pz (≥ 0.7 pz); k2 Table 2; Cpe walls Table 5 & pitched roofs Table 6; Cpi ±0.2/±0.5/±0.7; 4 wind load cases.'],
       ['IS 875 (Part 4):2021', 'Snow loads', 'applied', 'Roof snow s = μ1·s0 with shape coefficient μ1 for pitched roofs; governs over imposed load when larger.'],
       ['IS 875 (Part 5):1987', 'Special loads and load combinations', 'applied', 'Load combinations (aligned with IS 800 Table 4).'],
@@ -3764,7 +3796,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     ] },
     { group: 'Steel sections and materials', items: [
       ['IS 808:2021', 'Dimensions & properties of hot-rolled beams, columns, channels and angles', 'applied', 'Section library: ISMB, ISWB, ISHB, ISMC, ISA (unit weight, A, Iz, Iy, Ze; Zp & It computed).'],
-      ['IS 12778:2004', 'Hot-rolled parallel-flange beam & column sections', 'reference', 'NPB/WPB sections not yet in the library – add to stock manually in a future version.'],
+      ['IS 12778:2004', 'Hot-rolled parallel-flange beam & column sections', 'applied', 'NPB (beams) and WPB (columns) series in the library, properties computed from nominal h, b, tw, tf and root radius r.'],
       ['IS 4923:2017', 'Hollow steel sections for structural use', 'applied', 'SHS / RHS for eave struts (properties computed from nominal dimensions).'],
       ['IS 801:1975', 'Cold-formed light-gauge steel members', 'applied', 'Z / C purlins and girts designed on elastic section modulus (no plastic reserve). Effective-width check per IS 801 is advised for thin sections.'],
       ['IS 2062 (Part 1):2025', 'Hot-rolled structural steel', 'applied', 'Grades E250–E450: fy by thickness band and fu used in all checks.'],
@@ -3787,7 +3819,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     ] },
     { group: 'Crane girders and special structures', items: [
       ['IS 3177:2020', 'EOT and gantry cranes', 'reference', 'Crane loads are not included in this version (building without crane).'],
-      ['IS 807:2006', 'Structural portion of cranes and hoists', 'reference', 'Not included in this version.'],
+      ['IS 807:2006', 'Structural portion of cranes and hoists', 'applied', 'Crane wheel loads for the gantry girder designer: max wheel reaction from crab at hook approach, two-wheel end carriage at wheel base c. Fatigue to IS 800 Section 13 noted for crane class M5+.'],
       ['IS 802 (series)', 'Transmission-line towers', 'reference', 'Out of scope.'],
       ['IS 806:1968', 'Steel tubes in general building construction', 'applied', 'CHS (pipe) sections available for eave struts.'],
       ['IS 6533 (series)', 'Steel chimneys', 'reference', 'Out of scope.'],
@@ -3812,7 +3844,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     d: { w: 0.15, c: '0.04 0.35 0.79' }, g: { w: 0.15, c: '0.6 0.6 0.6', d: [3, 1.5] }, r: { w: 0.35, c: '0.8 0.27 0' }, k: { w: 0.4, c: '0 0.47 0.33' }
   };
   var TXT = { tx: '0.07 0.07 0.07', dt: '0.04 0.35 0.79', tb: '0.07 0.07 0.07', th: '0.07 0.07 0.07', tr: '0.8 0.27 0', tg: '0 0.47 0.33' };
-  var WIN = { '×': 0xD7, '°': 0xB0, '²': 0xB2, '³': 0xB3, '±': 0xB1, '–': 0x96, '—': 0x97, '½': 0xBD, '¼': 0xBC, '¾': 0xBE, 'φ': 0xF8, 'ø': 0xF8, '·': 0xB7, '’': 0x92, '‘': 0x91, '“': 0x93, '”': 0x94, '•': 0x95, 'µ': 0xB5, 'é': 0xE9, '→': 0xBB, '≥': 0xB3, '≤': 0xAB };
+  var WIN = { '×': 0xD7, '°': 0xB0, '²': 0xB2, '³': 0xB3, '±': 0xB1, '–': 0x96, '—': 0x97, '½': 0xBD, '¼': 0xBC, '¾': 0xBE, 'φ': 0xF8, 'ø': 0xF8, '·': 0xB7, '’': 0x92, '‘': 0x91, '“': 0x93, '”': 0x94, '•': 0x95, 'µ': 0xB5, 'é': 0xE9, '→': 0xBB };
   function n(x) { return (Math.round(x * 100) / 100).toString(); }
   function X(x) { return x * K; }
   function Y(y) { return PH - y * K; }
@@ -3829,10 +3861,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       if (code >= 32 && code < 127) out += (ch === '(' || ch === ')' || ch === '\\') ? '\\' + ch : ch;
       else if (WIN[ch]) out += '\\' + ('00' + WIN[ch].toString(8)).slice(-3);
       else if (ch === '⊿' || ch === '✓' || ch === '✔' || ch === '⚠') out += '';
+      else if (GR[ch]) out += GR[ch];
       else out += '?';
     }
     return out;
   }
+  var GR = { 'λ': 'lambda', 'χ': 'chi', 'δ': 'delta', 'Δ': 'Delta', 'Σ': 'Sum', 'φ': 'phi', 'Φ': 'dia', 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'θ': 'theta', 'σ': 'sigma', 'τ': 'tau', 'ψ': 'psi', 'π': 'pi', 'ε': 'eps', 'η': 'eta', 'ω': 'omega', '√': 'sqrt', '≤': '<=', '≥': '>=', '≈': '~', '→': '->', '←': '<-', '−': '-', '–': '-', '⁴': '^4', '⁶': '^6', '₀': '0', '₁': '1', '₂': '2', '∑': 'Sum', '∞': 'inf', '⌀': 'dia' };
   function textWidth(s, size) { return s.length * size * 0.5; } // Helvetica average
 
   function page(sheet) {
@@ -5122,6 +5156,338 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
 </script>
 <script>
+/* Crane gantry girder (EOT crane) – IS 800:2007 + IS 875 (Part 2) / IS 807.
+ * Section: rolled I (ISMB / ISWB / NPB / WPB) with a channel (ISMC) on the top
+ * flange (web of the channel flat on the flange, toes down). Units mm, kN.
+ * Stage-wise: wheel loads → impact (vertical 25 %, lateral 10 %, longitudinal 5 %)
+ * → absolute max BM / SF for two moving wheels → compound section properties →
+ * biaxial bending with LTB (cl 8.2, 9.3.1) → shear (cl 8.4) → web local
+ * capacity under wheel (cl 8.7.4) → deflections (Table 6: L/750 vertical,
+ * L/400 lateral) → I–channel weld (cl 10.5).
+ */
+(function (root) {
+  'use strict';
+  var node = typeof module !== 'undefined' && module.exports;
+  var S = node ? require('./sections.js') : root.Sections;
+  var DS = node ? require('./design.js') : root.Design;
+  var GM0 = 1.10;
+  var DEFAULTS = { mark: 'GG1', title: 'Gantry girder', W: 100, Wc: 30, Wb: 160, Lc: 20000, a: 1000, c: 3500, L: 6000, I: 'ISWB 500', C: 'ISMC 250', rail: 30, grade: 'E250', qty: 2, impactV: 0.25, impactH: 0.10, impactL: 0.05 };
+  function merge(r) { var o = {}; Object.keys(DEFAULTS).forEach(function (k) { var v = r && r[k]; o[k] = (v === undefined || v === '' || v === null || (typeof DEFAULTS[k] === 'number' && isNaN(+v))) ? DEFAULTS[k] : (typeof DEFAULTS[k] === 'number' ? +v : v); }); return o; }
+
+  /** compound I + top channel (web flat on flange) – properties about horizontal (z) & vertical (y) axes */
+  function compound(I, C) {
+    // channel web sits on the I top flange, flanges (toes) hang down; cy is measured from the web back (= top face)
+    var A = I.A + C.A, yI = I.h / 2, yC = I.h + C.tw - C.cy;
+    var ybar = (I.A * yI + C.A * yC) / A;
+    var Iz = I.Iz + I.A * Math.pow(ybar - yI, 2) + C.Iy + C.A * Math.pow(yC - ybar, 2); // channel bends about its minor axis here
+    var ytop = I.h + C.tw; // top of channel web
+    var Zt = Iz / (ytop - ybar), Zb = Iz / ybar;
+    // top flange region for lateral bending: channel (about its major axis) + I top flange
+    var Iyt = C.Iz + I.tf * Math.pow(I.b, 3) / 12, Zyt = Iyt / (C.h / 2);
+    var Iy = I.Iy + C.Iz;
+    return { A: A, ybar: ybar, Iz: Iz, Zt: Zt, Zb: Zb, Iy: Iy, Iyt: Iyt, Zyt: Zyt, h: I.h + C.tw, ytop: ytop, yC: yC };
+  }
+  /** absolute max moment & shear for two equal moving loads P at spacing c on simple span L */
+  function moving(P, c, L) {
+    var M2 = c < 0.586 * L ? P * Math.pow(L - c / 2, 2) / (2 * L) : 0, M1 = P * L / 4;
+    var V = P * (1 + Math.max(0, (L - c)) / L);
+    return { M: Math.max(M1, M2), V: V, case: M2 > M1 ? 'both wheels, CL midway between resultant & wheel' : 'single wheel at mid-span' };
+  }
+  function run(raw) {
+    var g = merge(raw), I = S.get(g.I), C = S.get(g.C), st = [], warn = [];
+    if (!I || I.type !== 'I') throw new Error('Choose an I-section for the girder');
+    if (!C || C.type !== 'C') throw new Error('Choose a channel (ISMC) for the top cap');
+    var fy = S.fyOf(g.grade, Math.max(I.tf, C.tw)), Ls = g.L / 1000;
+    // 1 wheel loads
+    var Rmax = g.Wb / 4 + (g.W + g.Wc) * (g.Lc - g.a) / (2 * g.Lc);
+    var Pv = Rmax * (1 + g.impactV), Hl = g.impactH * (g.W + g.Wc) / 4, Fl = g.impactL * Rmax;
+    st.push({ n: 1, title: 'Crane wheel loads', clause: 'IS 875 (Part 2) cl 6, IS 807', rows: [['Max reaction per wheel Rmax = Wb/4 + (W+Wc)(Lc−a)/(2Lc)', Rmax.toFixed(1) + ' kN'], ['Vertical with impact (+' + g.impactV * 100 + ' %)', Pv.toFixed(1) + ' kN'], ['Lateral per wheel = ' + g.impactH * 100 + ' % (W+Wc)/4', Hl.toFixed(2) + ' kN'], ['Longitudinal per wheel = ' + g.impactL * 100 + ' % Rmax', Fl.toFixed(2) + ' kN']] });
+    // 2 moments & shears
+    var cp = compound(I, C), sw = (I.w + C.w + g.rail) * 9.81e-3;
+    var mv = moving(Pv, g.c / 1000, Ls), mh = moving(Hl, g.c / 1000, Ls);
+    var Md = sw * Ls * Ls / 8, Vd = sw * Ls / 2;
+    var Mz = 1.5 * (mv.M + Md), Vz = 1.5 * (mv.V + Vd), My = 1.5 * mh.M;
+    st.push({ n: 2, title: 'Bending moments & shear (factored 1.5)', clause: 'Influence-line, absolute max', rows: [['Load position', mv.case], ['M vertical (wheels + impact)', mv.M.toFixed(1) + ' kNm'], ['M self-weight + rail', Md.toFixed(1) + ' kNm'], ['Mz,d = 1.5 (Σ)', Mz.toFixed(1) + ' kNm'], ['My,d lateral = 1.5 · ' + mh.M.toFixed(2), My.toFixed(2) + ' kNm'], ['Vd = 1.5 (V wheels + V sw)', Vz.toFixed(1) + ' kN']] });
+    // 3 section
+    st.push({ n: 3, title: 'Compound section ' + I.name + ' + ' + C.name, clause: 'section properties', rows: [['Area', (cp.A / 100).toFixed(1) + ' cm²'], ['Neutral axis from bottom', cp.ybar.toFixed(1) + ' mm'], ['Iz', (cp.Iz / 1e4).toFixed(0) + ' cm⁴'], ['Ze top / bottom', (cp.Zt / 1e3).toFixed(0) + ' / ' + (cp.Zb / 1e3).toFixed(0) + ' cm³'], ['Top-flange region Iy,top', (cp.Iyt / 1e4).toFixed(0) + ' cm⁴']] });
+    // 4 bending with LTB (elastic, monosymmetric approx: use top-flange region)
+    var Zmin = Math.min(cp.Zt, cp.Zb), LLT = g.L;
+    var hf = cp.h - I.tf, Mcr = Math.PI * Math.PI * 2e5 * cp.Iy * hf / (2 * LLT * LLT) * Math.sqrt(1 + (1 / 20) * Math.pow((LLT / Math.sqrt(cp.Iy / cp.A)) / (hf / (I.tf + C.tw)), 2));
+    var lam = Math.sqrt(Zmin * fy / Mcr), phi = 0.5 * (1 + 0.21 * (lam - 0.2) + lam * lam), chi = Math.min(1, lam <= 0.4 ? 1 : 1 / (phi + Math.sqrt(phi * phi - lam * lam)));
+    var Mdz = chi * Zmin * fy / GM0 / 1e6, Mdy = cp.Zyt * fy / GM0 / 1e6, inter = Mz / Mdz + My / Mdy;
+    st.push({ n: 4, title: 'Biaxial bending with lateral-torsional buckling', clause: 'IS 800 cl 8.2.2, 9.3.1.1', rows: [['Mcr', (Mcr / 1e6).toFixed(0) + ' kNm'], ['λLT / χLT', lam.toFixed(2) + ' / ' + chi.toFixed(3)], ['Mdz = χLT Ze fy/γm0 (elastic, semi-compact)', Mdz.toFixed(1) + ' kNm'], ['Mdy (top-flange region)', Mdy.toFixed(1) + ' kNm']],
+      checks: [{ name: 'Mz/Mdz + My/Mdy,top ≤ 1', clause: 'cl 9.3.1.1', demand: inter, capacity: 1, ratio: inter }] });
+    // 5 shear
+    var Vdc = I.h * I.tw * fy / (Math.sqrt(3) * GM0) / 1e3;
+    st.push({ n: 5, title: 'Shear', clause: 'cl 8.4', rows: [['Vd = h tw fy/(√3 γm0)', Vdc.toFixed(1) + ' kN']], checks: [{ name: 'V ≤ Vd', clause: 'cl 8.4', demand: Vz, capacity: Vdc, ratio: Vz / Vdc }] });
+    // 6 web under wheel (local yielding, dispersion 1:2.5 through flange + channel web + rail)
+    var rr = 10, b1 = 50, n2 = 2.5 * (I.tf + C.tw + rr + 50), Fw = (b1 + n2) * I.tw * fy / GM0 / 1e3, Pw = 1.5 * Pv;
+    st.push({ n: 6, title: 'Web local capacity under wheel', clause: 'cl 8.7.4', rows: [['Stiff bearing b1 + dispersion n2', (b1 + n2).toFixed(0) + ' mm'], ['Fw = (b1+n2) tw fy/γm0', Fw.toFixed(1) + ' kN']], checks: [{ name: 'Factored wheel ≤ Fw', clause: 'cl 8.7.4', demand: Pw, capacity: Fw, ratio: Pw / Fw }] });
+    // 7 deflections (service, no impact)
+    var mvS = moving(Rmax, g.c / 1000, Ls), mhS = moving(g.impactH * (g.W + g.Wc) / 4, g.c / 1000, Ls);
+    var dv = mvS.M * 1e6 * g.L * g.L / (9.6 * 2e5 * cp.Iz) + 5 * sw * Math.pow(g.L, 4) / (384 * 2e5 * cp.Iz), dl = mhS.M * 1e6 * g.L * g.L / (9.6 * 2e5 * cp.Iyt);
+    var limV = g.W > 500 ? g.L / 1000 : g.L / 750, limH = g.L / 400;
+    st.push({ n: 7, title: 'Deflections (service)', clause: 'IS 800 Table 6 (EOT crane)', rows: [['Vertical δ ≈ M L²/(9.6 EI)', dv.toFixed(1) + ' mm'], ['Lateral δ', dl.toFixed(1) + ' mm']],
+      checks: [{ name: 'Vertical ≤ L/' + (g.W > 500 ? 1000 : 750), clause: 'Table 6', demand: dv, capacity: limV, ratio: dv / limV }, { name: 'Lateral ≤ L/400', clause: 'Table 6', demand: dl, capacity: limH, ratio: dl / limH }] });
+    // 8 weld I–channel (shear flow at interface)
+    var Q = C.A * (cp.yC - cp.ybar), q = Vz * 1e3 * Q / cp.Iz, fwd = 410 / (Math.sqrt(3) * 1.25), s = Math.max(6, Math.ceil(q / (2 * 0.7 * fwd)));
+    st.push({ n: 8, title: 'Channel-to-I weld', clause: 'cl 10.5.7', rows: [['Shear flow q = V Q / I', q.toFixed(0) + ' N/mm'], ['Fillet (both toes)', s + ' mm continuous (or 150 @ 250 intermittent if q < 50 % capacity)']], checks: [{ name: 'q ≤ 2 × 0.7 s fwd', clause: 'cl 10.5.7', demand: q, capacity: 2 * 0.7 * s * fwd, ratio: q / (2 * 0.7 * s * fwd) }] });
+    st.forEach(function (x) { x.util = (x.checks || []).reduce(function (m, k) { return Math.max(m, k.ratio); }, 0); });
+    var util = st.reduce(function (m, x) { return Math.max(m, x.util); }, 0);
+    var stiff = { t: Math.max(10, Math.ceil(I.tf)), b: Math.floor((I.b - I.tw) / 2 - 5), h: I.h - 2 * I.tf };
+    var bom = [
+      { mark: 'G1', desc: 'Gantry girder', profile: I.name, qty: 1, L: g.L, B: '', unit: I.w * g.L / 1000 },
+      { mark: 'G2', desc: 'Top cap channel', profile: C.name, qty: 1, L: g.L, B: '', unit: C.w * g.L / 1000 },
+      { mark: 'S1', desc: 'Bearing stiffener (pair each end)', profile: 'PL' + stiff.t, qty: 4, L: stiff.h, B: stiff.b, unit: stiff.h * stiff.b * stiff.t * 7.85e-6 },
+      { mark: 'P1', desc: 'Bearing / seat plate', profile: 'PL20', qty: 2, L: 300, B: Math.round(I.b + 60), unit: 300 * (I.b + 60) * 20 * 7.85e-6 },
+      { mark: 'R1', desc: 'Crane rail (by others, ' + g.rail + ' kg/m) – clips @ 600', profile: 'RAIL', qty: 1, L: g.L, B: '', unit: g.rail * g.L / 1000 }
+    ];
+    bom.forEach(function (b) { b.wt = b.unit * b.qty; });
+    var steel = bom.reduce(function (a, b) { return a + b.wt; }, 0);
+    return { inp: g, weldS: s, stages: st, util: util, allPass: util <= 1, comp: cp, I: I, C: C, Pv: Pv, Rmax: Rmax, bom: bom, warnings: warn, stiff: stiff,
+      summary: { steel: steel, total: steel * g.qty, perM: steel / Ls, util: util }, Mz: Mz, My: My, Vz: Vz };
+  }
+  function optimize(raw) {
+    var g = merge(raw), Is = S.LIB.filter(function (s) { return (s.family === 'ISWB' || s.family === 'ISMB' || s.family === 'NPB' || s.family === 'WPB') && s.h >= 200; }).sort(function (a, b) { return a.w - b.w; });
+    var Cs = S.LIB.filter(function (s) { return s.family === 'ISMC' && s.h >= 150; }).sort(function (a, b) { return a.w - b.w; }), best = null;
+    Is.forEach(function (I) { Cs.forEach(function (C) { if (C.h < I.b) return; var o = Object.assign({}, raw, { I: I.name, C: C.name }), r; try { r = run(o); } catch (e) { return; } if (r.allPass && (!best || r.summary.steel < best.res.summary.steel)) best = { inp: o, res: r }; }); });
+    return best || { inp: raw, res: run(raw) };
+  }
+  var SAMPLES = {
+    'EOT 10 t, 20 m crane span, 6 m bay': { W: 100, Wc: 30, Wb: 160, Lc: 20000, a: 1000, c: 3500, L: 6000, I: 'ISWB 500', C: 'ISMC 250', rail: 30 },
+    'EOT 20 t, 24 m crane span, 7.5 m bay': { W: 200, Wc: 60, Wb: 280, Lc: 24000, a: 1200, c: 3800, L: 7500, I: 'WPB 590x300x177.8', C: 'ISMC 300', rail: 40 },
+    'EOT 5 t, 15 m crane span, 6 m bay': { W: 50, Wc: 15, Wb: 90, Lc: 15000, a: 900, c: 3000, L: 6000, I: 'ISMB 400', C: 'ISMC 200', rail: 22 }
+  };
+  var api = { run: run, optimize: optimize, compound: compound, moving: moving, DEFAULTS: DEFAULTS, SAMPLES: SAMPLES, merge: merge };
+  if (node) module.exports = api; else root.Gantry = api;
+})(this);
+
+</script>
+<script>
+/* Crane gantry girder drawings: CAD model (elevation + cross-section),
+ * A3 sheets (GA with elevation / section / stiffener & rail-clip details,
+ * stage-wise IS 800 design sheet, BOM) and 3D segments. Units mm.
+ */
+(function (root) {
+  'use strict';
+  var node = typeof module !== 'undefined' && module.exports;
+  var DR = node ? require('./drawings.js') : root.Drawings;
+  function f0(x) { return Math.round(x); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* cross-section outlines (x across, y up; origin bottom-centre of I) */
+  function sectionShapes(o) {
+    var I = o.I, C = o.C, h = I.h, b = I.b, tf = I.tf, tw = I.tw, out = [];
+    var s = o.stiff;
+    out.push({ layer: 'stiff', info: 'Bearing stiffener PL' + s.t, pts: [[tw / 2, tf], [tw / 2 + s.b, tf], [tw / 2 + s.b, h - tf], [tw / 2, h - tf]] });
+    out.push({ layer: 'stiff', info: 'Bearing stiffener PL' + s.t, pts: [[-tw / 2 - s.b, tf], [-tw / 2, tf], [-tw / 2, h - tf], [-tw / 2 - s.b, h - tf]] });
+    out.push({ layer: 'member', info: I.name, pts: [[-b / 2, 0], [b / 2, 0], [b / 2, tf], [tw / 2, tf], [tw / 2, h - tf], [b / 2, h - tf], [b / 2, h], [-b / 2, h], [-b / 2, h - tf], [-tw / 2, h - tf], [-tw / 2, tf], [-b / 2, tf]] });
+    var y1 = h + C.tw, hc = C.h / 2, yb = y1 - C.b, t = C.tf;
+    out.push({ layer: 'plate', info: C.name + ' cap channel (web on flange, toes down)', pts: [[-hc, y1], [hc, y1], [hc, yb], [hc - t, yb], [hc - t, h], [-hc + t, h], [-hc + t, yb], [-hc, yb]] });
+    var rh = railH(o), rw = 55;
+    out.push({ layer: 'rail', info: 'Crane rail ' + o.inp.rail + ' kg/m', pts: [[-rw / 2, y1], [rw / 2, y1], [rw / 2, y1 + 12], [9, y1 + 18], [9, y1 + rh - 18], [rw / 2 - 8, y1 + rh - 14], [rw / 2 - 8, y1 + rh], [-rw / 2 + 8, y1 + rh], [-rw / 2 + 8, y1 + rh - 14], [-9, y1 + rh - 18], [-9, y1 + 18], [-rw / 2, y1 + 12]] });
+    return out;
+  }
+  function railH(o) { return Math.max(60, Math.round(o.inp.rail * 2.2)); }
+
+  function model(o) {
+    var g = o.inp, I = o.I, C = o.C, L = g.L, h = I.h, Ht = h + C.tw, polys = [], lines = [], labels = [], snaps = [];
+    function box(x0, y0, x1, y1, layer, info) { polys.push({ layer: layer, info: info, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }); snaps.push([x0, y0], [x1, y0], [x1, y1], [x0, y1]); }
+    // elevation
+    box(0, 0, L, I.tf, 'member', 'G1 ' + I.name + ' bottom flange');
+    box(0, I.tf, L, h - I.tf, 'member', 'G1 ' + I.name + ' web');
+    box(0, h - I.tf, L, h, 'member', 'G1 ' + I.name + ' top flange');
+    box(0, h, L, Ht, 'plate', 'G2 ' + C.name + ' L = ' + L);
+    lines.push({ layer: 'hidden', a: [0, Ht - C.b], b: [L, Ht - C.b] });
+    box(0, Ht, L, Ht + railH(o), 'rail', 'R1 crane rail');
+    var st = o.stiff, xs = [150, L - 150 - st.t];
+    xs.forEach(function (x) { box(x, I.tf, x + st.t, h - I.tf, 'stiff', 'S1 bearing stiffener PL' + st.t + '×' + st.b + '×' + st.h); });
+    box(-60, -20, 240, 0, 'stiff', 'P1 seat plate'); box(L - 240, -20, L + 60, 0, 'stiff', 'P1 seat plate');
+    // rail clips @ 600
+    for (var x = 300; x < L; x += 600) lines.push({ layer: 'weld', a: [x - 30, Ht + 10], b: [x + 30, Ht + 10] });
+    // intermittent / continuous channel welds
+    lines.push({ layer: 'weld', a: [0, h + 2], b: [L, h + 2] });
+    lines.push({ layer: 'workline', a: [-200, o.comp.ybar], b: [L + 200, o.comp.ybar] });
+    labels.push({ x: L / 2, y: Ht + railH(o) + 120, t: g.mark + ' – ' + I.name + ' + ' + C.name + ', span ' + L });
+    labels.push({ x: 300, y: -260, t: 'S1' }, { x: L - 300, y: -260, t: 'S1' });
+    // section to the right
+    var sx = L + Math.max(900, I.b * 3), shapes = sectionShapes(o);
+    shapes.forEach(function (s) { polys.push({ layer: s.layer, info: 'Section A-A: ' + s.info, pts: s.pts.map(function (p) { return [p[0] + sx, p[1]]; }) }); s.pts.forEach(function (p) { snaps.push([p[0] + sx, p[1]]); }); });
+    lines.push({ layer: 'workline', a: [sx - C.h, o.comp.ybar], b: [sx + C.h, o.comp.ybar] });
+    labels.push({ x: sx, y: Ht + railH(o) + 120, t: 'SECTION A-A' });
+    var bx = [-100, sx + C.h / 2 + 200, -400, Ht + railH(o) + 300];
+    return { polys: polys, lines: lines, labels: labels, snaps: snaps, bbox: [bx[0], bx[2], bx[1], bx[3]], sx: sx, Ht: Ht };
+  }
+  var COL = { member: ['#2a3a52', '#9fc3ff'], plate: ['#4a3d22', '#e8c46a'], rail: ['#3d2a2a', '#ff9e9e'], stiff: ['#2f4632', '#8fe39a'] };
+  function cadSVG(o, layers) {
+    var M = model(o), b = M.bbox, vb = [b[0], -b[3], b[2] - b[0], b[3] - b[1]];
+    var s = ['<svg xmlns="http://www.w3.org/2000/svg" class="cad" viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet"><style>.lyr-hidden{display:none}.cad text{font-family:Arial,sans-serif}</style>'];
+    s.push('<rect x="' + (vb[0] - 1e5) + '" y="' + (vb[1] - 1e5) + '" width="' + (vb[2] + 2e5) + '" height="' + (vb[3] + 2e5) + '" fill="#10151d"/><g transform="scale(1,-1)">');
+    var grp = { member: [], plate: [], rail: [], stiff: [], weld: [], workline: [], hidden: [] };
+    M.polys.forEach(function (p) { var c2 = COL[p.layer]; grp[p.layer].push('<polygon class="ent" data-info="' + esc(p.info || '') + '" points="' + p.pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '" fill="' + c2[0] + '" stroke="' + c2[1] + '" stroke-width="3"/>'); });
+    M.lines.forEach(function (l) { var st = l.layer === 'weld' ? 'stroke="#ff8a3d" stroke-width="9"' : l.layer === 'workline' ? 'stroke="#d65db1" stroke-width="3" stroke-dasharray="40 15 6 15"' : 'stroke="#6d7b91" stroke-width="3" stroke-dasharray="20 12"'; grp[l.layer].push('<line x1="' + l.a[0].toFixed(1) + '" y1="' + l.a[1].toFixed(1) + '" x2="' + l.b[0].toFixed(1) + '" y2="' + l.b[1].toFixed(1) + '" ' + st + '/>'); });
+    ['member', 'plate', 'rail', 'stiff', 'hidden', 'weld', 'workline'].forEach(function (k) { s.push('<g class="lyr' + (layers && layers[k] === false ? ' lyr-hidden' : '') + '" data-lyr="' + k + '">' + grp[k].join('') + '</g>'); });
+    s.push('</g>');
+    var th = Math.max(50, o.inp.L / 90), L = o.inp.L, dy = 180;
+    s.push('<g class="lyr' + (layers && layers.text === false ? ' lyr-hidden' : '') + '" data-lyr="text" fill="#e8eef7" font-size="' + th + '">' + M.labels.map(function (l) { return '<text x="' + l.x + '" y="' + (-l.y) + '" text-anchor="middle">' + esc(l.t) + '</text>'; }).join('') + '</g>');
+    s.push('<g class="lyr' + (layers && layers.dim === false ? ' lyr-hidden' : '') + '" data-lyr="dim" stroke="#4fc3f7" fill="#4fc3f7" font-size="' + th + '"><line x1="0" y1="' + dy + '" x2="' + L + '" y2="' + dy + '" stroke-width="4"/><text x="' + L / 2 + '" y="' + (dy + th * 1.3) + '" text-anchor="middle" stroke="none">SPAN ' + L + '</text>' +
+      '<line x1="' + (-80) + '" y1="0" x2="-80" y2="' + (-M.Ht) + '" stroke-width="4"/><text x="-120" y="' + (-M.Ht / 2) + '" text-anchor="middle" stroke="none" transform="rotate(-90 -120 ' + (-M.Ht / 2) + ')">' + f0(M.Ht) + '</text></g>');
+    s.push('<g id="cadOverlay"></g></svg>');
+    return { svg: s.join(''), model: { snaps: M.snaps }, viewBox: vb };
+  }
+
+  /* ---------------- sheets ---------------- */
+  function hdr(o, no, title, sub) { var sh = new DR.Sheet({ inp: { projectName: o.inp.title + ' – ' + o.inp.mark, jobNo: o.inp.mark } }, no, title, sub); sh.frame(); return sh; }
+  function fill(l) { return l === 'plate' ? '#f3e7c9' : l === 'rail' ? '#f6d6d6' : l === 'stiff' ? '#d9f0dc' : '#c9d6ea'; }
+  function notes(o) {
+    var g = o.inp;
+    return ['Steel ' + g.grade + ' to IS 2062; rail to IS 3443; welding to IS 816 / IS 9595, E7018 electrodes.',
+      'Channel-to-girder fillet ' + o.weldS + ' mm both toes, continuous over 500 mm at each end, 150 @ 250 c/c elsewhere (or continuous where noted).',
+      'Bearing stiffeners S1 fitted to bottom flange (ground for bearing) and fillet welded to web.',
+      'Rail clips @ 600 c/c, staggered; rail joints welded or fish-plated as per crane manufacturer.',
+      'Crane loads: W ' + g.W + ' kN, crab ' + g.Wc + ' kN, bridge ' + g.Wb + ' kN, Lc ' + g.Lc + ' mm, wheel c/c ' + g.c + ' mm (IS 875-2 impact ' + g.impactV * 100 + '/' + g.impactH * 100 + '/' + g.impactL * 100 + ' %).',
+      'Fatigue (IS 800 Section 13) to be checked for crane class M5 and above.'];
+  }
+  function sheetGA(o) {
+    var g = o.inp, sh = hdr(o, g.mark + '-01', 'Gantry girder – general arrangement', 'ELEVATION, SECTION A-A, STIFFENER & SEAT DETAILS'), M = model(o), L = g.L;
+    var s = Math.min(250 / (L + 300), 70 / (M.Ht + railH(o) + 200)), X = function (x) { return 30 + (x + 60) * s; }, Y = function (y) { return 110 - y * s; };
+    M.polys.forEach(function (p) { if (p.pts[0][0] > L + 200) return; sh.pl(p.pts.map(function (q) { return [X(q[0]), Y(q[1])]; }), p.layer === 'member' ? 'm' : 't', true, fill(p.layer)); });
+    M.lines.forEach(function (l) { if (l.a[0] > L + 300 || l.layer === 'workline') return; sh.line(X(l.a[0]), Y(l.a[1]), X(l.b[0]), Y(l.b[1]), l.layer === 'weld' ? 'r' : 'h'); });
+    sh.dim(X(0), Y(-20), X(L), Y(-20), 8, 'SPAN ' + L); sh.dim(X(L), Y(0), X(L), Y(M.Ht), 6, f0(M.Ht));
+    sh.text(X(L / 2), Y(M.Ht + railH(o)) - 6, 'ELEVATION – ' + g.mark + ' (No. off ' + g.qty + ')', 2.6, 'middle', 'tb');
+    sh.leader(X(L * 0.3), Y(M.Ht - 5), X(L * 0.3) + 15, Y(M.Ht) - 14, 'G2 ' + o.C.name);
+    sh.leader(X(L * 0.6), Y(o.I.h / 2), X(L * 0.6) + 15, Y(o.I.h / 2) - 14, 'G1 ' + o.I.name);
+    sh.leader(X(150), Y(o.I.h / 2), X(150) + 12, Y(o.I.h / 2) + 22, 'S1 PL' + o.stiff.t + ' pair');
+    // section A-A (scaled)
+    var shapes = sectionShapes(o), Hs = M.Ht + railH(o), sc = Math.min(80 / Hs, 70 / o.C.h), cx = 330, cy = 175;
+    shapes.forEach(function (p) { sh.pl(p.pts.map(function (q) { return [cx + q[0] * sc, cy - q[1] * sc]; }), p.layer === 'member' ? 'm' : 't', true, fill(p.layer)); });
+    sh.dim(cx - o.C.h / 2 * sc, cy - M.Ht * sc, cx + o.C.h / 2 * sc, cy - M.Ht * sc, -(6 + railH(o) * sc), f0(o.C.h));
+    sh.dim(cx - o.I.b / 2 * sc, cy, cx + o.I.b / 2 * sc, cy, 6, f0(o.I.b));
+    sh.dim(cx + o.C.h / 2 * sc, cy, cx + o.C.h / 2 * sc, cy - M.Ht * sc, 8, f0(M.Ht));
+    sh.line(cx - o.C.h / 2 * sc - 8, cy - o.comp.ybar * sc, cx + o.C.h / 2 * sc + 4, cy - o.comp.ybar * sc, 'c');
+    sh.text(cx - o.C.h / 2 * sc - 9, cy - o.comp.ybar * sc + 1, 'N.A. ' + f0(o.comp.ybar), 1.9, 'end');
+    sh.text(cx, cy + 14, 'SECTION A-A', 2.6, 'middle', 'tb');
+    sh.weld(cx + o.C.h / 2 * sc - 2, cy - o.I.h * sc, cx + o.C.h / 2 * sc + 20, cy - o.I.h * sc + 18, o.weldS + ' ⊿ both toes');
+    // stiffener & seat detail
+    var st = o.stiff, bx = 40, by = 140;
+    sh.text(bx, by, 'S1 – BEARING STIFFENER (4 nos)', 2.3, 'start', 'tb');
+    var s2 = Math.min(50 / st.h, 30 / st.b); sh.rect(bx, by + 4, st.b * s2, st.h * s2, 'm', '#d9f0dc');
+    sh.dim(bx, by + 4 + st.h * s2, bx + st.b * s2, by + 4 + st.h * s2, -4, f0(st.b)); sh.dim(bx + st.b * s2, by + 4, bx + st.b * s2, by + 4 + st.h * s2, -4, f0(st.h));
+    sh.text(bx, by + st.h * s2 + 14, 'PL' + st.t + ' × ' + st.b + ' × ' + st.h + ', 15×15 corner snipes, 6 ⊿ to web', 2);
+    var p1 = o.bom.filter(function (r) { return r.mark === 'P1'; })[0];
+    sh.text(bx + 80, by, 'P1 – SEAT PLATE (2 nos)', 2.3, 'start', 'tb'); sh.rect(bx + 80, by + 4, 45, 22, 'm', '#d9f0dc');
+    [[8, 6], [37, 6], [8, 16], [37, 16]].forEach(function (q) { sh.circ(bx + 80 + q[0], by + 4 + q[1], 1.6, 'm'); });
+    sh.text(bx + 80, by + 32, 'PL20 × ' + p1.B + ' × 300, 4 slotted holes 22×40 (M20)', 2);
+    DR.notes(sh, 20, 218, notes(o));
+    return sh;
+  }
+  function sheetCalc(o) {
+    var sh = hdr(o, o.inp.mark + '-02', 'Gantry girder – stage-wise design', 'IS 800:2007 / IS 875 (PART 2) DESIGN CALCULATION'), y = 24, col = 0;
+    o.stages.forEach(function (st) {
+      var rows = st.rows.map(function (r) { return [r[0], r[1]]; }).concat((st.checks || []).map(function (c) { return ['CHECK ' + c.name + ' (' + c.clause + ')', c.ratio.toFixed(2) + (c.ratio <= 1 ? '  OK' : '  FAIL')]; }));
+      var hgt = 3.6 * (rows.length + 1) + 6;
+      if (y + hgt > 222) { y = 24; col++; }
+      var x = 20 + col * 200;
+      sh.text(x, y + 3, 'STAGE ' + st.n + ' – ' + st.title.toUpperCase() + '   [' + st.clause + ']', 2.2, 'start', 'tb');
+      sh.table(x, y + 5, [{ h: 'Item', w: 120 }, { h: 'Value', w: 70 }], rows, 3.6);
+      y += hgt + 2;
+    });
+    sh.text(20, 232, 'RESULT: max utilisation ' + o.util.toFixed(2) + (o.allPass ? ' – SECTION ADEQUATE' : ' – REVISE SECTION'), 3, 'start', 'tb');
+    return sh;
+  }
+  function sheetBOM(o) {
+    var g = o.inp, sh = hdr(o, g.mark + '-03', 'Gantry girder – BOM & single parts', 'BILL OF MATERIALS (per girder), SINGLE-PART CUT LIST');
+    var rows = o.bom.map(function (r) { return [r.mark, r.desc, r.profile, r.qty, r.L, r.B, r.unit.toFixed(2), r.wt.toFixed(1), (r.wt * g.qty).toFixed(1)]; });
+    rows.push(['', 'TOTAL per girder (incl. rail)', '', '', '', '', '', o.summary.steel.toFixed(1), o.summary.total.toFixed(1)]);
+    sh.text(20, 24, 'BILL OF MATERIALS – ' + g.mark + ' (No. off ' + g.qty + ')', 2.6, 'start', 'tb');
+    sh.table(20, 27, [{ h: 'Mark', w: 14 }, { h: 'Description', w: 80 }, { h: 'Profile', w: 40 }, { h: 'Qty', w: 10 }, { h: 'L mm', w: 16 }, { h: 'B mm', w: 16 }, { h: 'kg/ea', w: 18 }, { h: 'kg', w: 18 }, { h: 'kg all', w: 20 }], rows, 4.2);
+    var y = 70;
+    [['G1', o.I.name, g.L, '#c9d6ea'], ['G2', o.C.name, g.L, '#f3e7c9']].forEach(function (p) { sh.text(20, y, p[0] + ' – ' + p[1] + ', SQUARE CUT', 2.3, 'start', 'tb'); sh.rect(20, y + 3, 200, 8, 'm', p[3]); sh.dim(20, y + 11, 220, y + 11, -4, 'CUT ' + p[2]); y += 26; });
+    DR.notes(sh, 20, 200, notes(o));
+    return sh;
+  }
+  function sheets(o) { return [sheetGA(o), sheetCalc(o), sheetBOM(o)]; }
+
+  function segments3d(o) {
+    var L = o.inp.L, segs = [], I = o.I, C = o.C;
+    function prism(pts, x0, x1, c) { for (var i = 0; i < pts.length; i++) { var a = pts[i], b = pts[(i + 1) % pts.length]; segs.push({ a: [x0, a[0], a[1]], b: [x0, b[0], b[1]], c: c }, { a: [x1, a[0], a[1]], b: [x1, b[0], b[1]], c: c }); if (i % 2 === 0) segs.push({ a: [x0, a[0], a[1]], b: [x1, a[0], a[1]], c: c, w: 1.2 }); } }
+    var cols = { member: '#5aa9ff', plate: '#e8c46a', rail: '#ff9e9e' };
+    sectionShapes(o).forEach(function (s) { if (s.layer === 'stiff') { prism(s.pts, 150, 150 + o.stiff.t, '#8fe39a'); prism(s.pts, L - 150 - o.stiff.t, L - 150, '#8fe39a'); } else prism(s.pts, 0, L, cols[s.layer]); });
+    return segs;
+  }
+  var api = { model: model, cadSVG: cadSVG, sheets: sheets, segments3d: segments3d, sectionShapes: sectionShapes };
+  if (node) module.exports = api; else root.GantryDraw = api;
+})(this);
+
+</script>
+<script>
+/* Validation pack – runs the solvers and code formulae of this app live on
+ * textbook problems with known closed-form answers, so the engineer can see
+ * that the numbers can be trusted. Units N, mm unless stated.
+ */
+(function (root) {
+  'use strict';
+  var node = typeof module !== 'undefined' && module.exports;
+  var A2, A3, DS, GT, E = 2e5;
+  function load() { A2 = node ? require('./analysis.js') : root.Analysis; A3 = node ? require('./analysis3d.js') : root.Analysis3D; DS = node ? require('./design.js') : root.Design; GT = node ? require('./gantry.js') : root.Gantry; }
+  function rec(group, name, ref, expected, got, unit, tol) { var err = Math.abs(got - expected) / Math.max(Math.abs(expected), 1e-9); return { group: group, name: name, ref: ref, expected: expected, got: got, unit: unit, err: err, pass: err <= (tol || 0.005) }; }
+
+  function run() {
+    load();
+    var out = [];
+    // 1. 3D cantilever – tip deflection PL³/3EI in both planes
+    var L = 3000, I = 1e8, P = 1e4;
+    var m1 = { nodes: [[0, 0, 0], [L / 2, 0, 0], [L, 0, 0]], fix: { 0: [1, 1, 1, 1, 1, 1] }, elems: [{ i: 0, j: 1, A: 5000, Iy: I, Iz: I, J: 1e6, rot: 0 }, { i: 1, j: 2, A: 5000, Iy: I, Iz: I, J: 1e6, rot: 0 }] };
+    var r1 = A3.analyse(m1, { V: { nodal: [{ n: 2, f: [0, 0, -P, 0, 0, 0] }] }, H: { nodal: [{ n: 2, f: [0, P, 0, 0, 0, 0] }] } });
+    var d1 = P * L * L * L / (3 * E * I);
+    out.push(rec('3D frame solver', 'Cantilever 3 m, 10 kN tip – vertical deflection', 'δ = PL³/3EI', d1, -r1.V.disp[2][2], 'mm'));
+    out.push(rec('3D frame solver', 'Cantilever 3 m, 10 kN tip – lateral deflection', 'δ = PL³/3EI', d1, r1.H.disp[2][1], 'mm'));
+    out.push(rec('3D frame solver', 'Cantilever – fixed-end moment', 'M = PL', P * L / 1e6, Math.abs(r1.V.reac[0][4] || r1.V.reac[0][3]) / 1e6, 'kNm'));
+    // 2. simply supported beam, UDL – midspan moment and deflection
+    var Ls = 6000, q = 10;
+    var m2 = { nodes: [[0, 0, 0], [Ls / 2, 0, 0], [Ls, 0, 0]], fix: { 0: [1, 1, 1, 1, 0, 0], 2: [0, 1, 1, 0, 0, 0] }, elems: [{ i: 0, j: 1, A: 5000, Iy: I, Iz: I, J: 1e6, rot: 0 }, { i: 1, j: 2, A: 5000, Iy: I, Iz: I, J: 1e6, rot: 0 }] };
+    var r2 = A3.analyse(m2, { Q: { udl: [{ e: 0, q: [0, 0, -q] }, { e: 1, q: [0, 0, -q] }] } });
+    var fm = A3.forcesAt(r2.Q.elems[0], m2.elems[0], Ls / 2);
+    out.push(rec('3D frame solver', 'Simply supported 6 m, 10 kN/m – midspan moment', 'M = wL²/8', q * Ls * Ls / 8 / 1e6, Math.max(Math.abs(fm.Mz), Math.abs(fm.My)) / 1e6, 'kNm'));
+    out.push(rec('3D frame solver', 'Simply supported 6 m, 10 kN/m – midspan deflection', 'δ = 5wL⁴/384EI', 5 * q * Math.pow(Ls, 4) / (384 * E * I), -r2.Q.disp[1][2], 'mm'));
+    out.push(rec('3D frame solver', 'Simply supported – support reaction', 'R = wL/2', q * Ls / 2 / 1e3, r2.Q.reac[0][2] / 1e3, 'kN'));
+    // 3. 2D fixed-fixed beam – end moment wL²/12
+    var r3 = A2.analyse({ nodes: [{ x: 0, y: 0, fix: [1, 1, 1] }, { x: Ls, y: 0, fix: [1, 1, 1] }], members: [{ i: 0, j: 1, E: E, A: 5000, I: I }] }, { udl: [{ m: 0, qx: 0, qy: -q }] });
+    out.push(rec('2D frame solver', 'Fixed-fixed 6 m, 10 kN/m – end moment', 'M = wL²/12', q * Ls * Ls / 12 / 1e6, Math.abs(r3.members[0].f[2]) / 1e6, 'kNm'));
+    // 4. propped cantilever – reaction at prop 3wL/8
+    var r4 = A2.analyse({ nodes: [{ x: 0, y: 0, fix: [1, 1, 1] }, { x: Ls, y: 0, fix: [0, 1, 0] }], members: [{ i: 0, j: 1, E: E, A: 5000, I: I }] }, { udl: [{ m: 0, qx: 0, qy: -q }] });
+    out.push(rec('2D frame solver', 'Propped cantilever – prop reaction', 'R = 3wL/8', 3 * q * Ls / 8 / 1e3, r4.R[4] / 1e3, 'kN'));
+    // 5. two-bar truss at 45° – bar force P/(2 sin45)
+    var r5 = A2.analyse({ nodes: [{ x: 0, y: 0, fix: [1, 1, 0] }, { x: 4000, y: 0, fix: [1, 1, 0] }, { x: 2000, y: 2000, fix: [0, 0, 0] }], members: [{ i: 0, j: 2, E: E, A: 1000, I: 0, pin: true }, { i: 1, j: 2, E: E, A: 1000, I: 0, pin: true }] }, { nodal: [{ n: 2, fx: 0, fy: -P }] });
+    out.push(rec('2D frame solver', 'Two-bar truss 45°, 10 kN apex – bar force', 'N = P / (2 sin 45°)', P / (2 * Math.SQRT1_2) / 1e3, Math.abs(r5.members[0].f[0]) / 1e3, 'kN'));
+    // 6. portal frame sway – 2D vs 3D solver must agree
+    var h = 4000, sp = 6000, H = 1e4;
+    var p2 = A2.analyse({ nodes: [{ x: 0, y: 0, fix: [1, 1, 1] }, { x: 0, y: h }, { x: sp, y: h }, { x: sp, y: 0, fix: [1, 1, 1] }], members: [{ i: 0, j: 1, E: E, A: 5000, I: I }, { i: 1, j: 2, E: E, A: 5000, I: I }, { i: 2, j: 3, E: E, A: 5000, I: I }] }, { nodal: [{ n: 1, fx: H, fy: 0 }] });
+    var f3 = [1, 1, 1, 1, 1, 1];
+    var p3 = A3.analyse({ nodes: [[0, 0, 0], [0, 0, h], [sp, 0, h], [sp, 0, 0]], fix: { 0: f3, 3: f3 }, elems: [{ i: 0, j: 1, A: 5000, Iy: I, Iz: I, J: 1e6, rot: 0 }, { i: 1, j: 2, A: 5000, Iy: I, Iz: I, J: 1e6, rot: 0 }, { i: 2, j: 3, A: 5000, Iy: I, Iz: I, J: 1e6, rot: 0 }] }, { H: { nodal: [{ n: 1, f: [H, 0, 0, 0, 0, 0] }] } });
+    out.push(rec('Cross-check', 'Fixed portal 6 × 4 m, 10 kN sway – 3D vs 2D solver', '2D solver result', p2.D[3], p3.H.disp[1][0], 'mm'));
+    // 7. IS 800 Table 9(c): fy 250, KL/r = 100 → fcd = 107 MPa; Table 9(b): KL/r 50 → 205 MPa
+    out.push(rec('IS 800 compression', 'fcd, fy 250, KL/r 100, curve c', 'IS 800 Table 9(c): 107 MPa', 107, DS.fcd(250, 100, 1, 0.49).fcd, 'MPa', 0.01));
+    function hand(fy, sl, al) { var fcc = Math.PI * Math.PI * E / (sl * sl), lam = Math.sqrt(fy / fcc), ph = 0.5 * (1 + al * (lam - 0.2) + lam * lam); return Math.min(fy / 1.1, fy / 1.1 / (ph + Math.sqrt(ph * ph - lam * lam))); }
+    [[250, 50, 0.34, 'b'], [250, 150, 0.21, 'a'], [350, 80, 0.76, 'd']].forEach(function (t) { out.push(rec('IS 800 compression', 'fcd, fy ' + t[0] + ', KL/r ' + t[1] + ', curve ' + t[3], 'hand calc cl 7.1.2.1 (Perry-Robertson)', hand(t[0], t[1], t[2]), DS.fcd(t[0], t[1], 1, t[2]).fcd, 'MPa', 0.002)); });
+    // 8. gantry moving loads – formula vs brute-force scan
+    if (GT) {
+      var Pw = 150, c = 3.5, Lg = 6, best = 0;
+      for (var x = 0; x <= Lg; x += 0.001) { // left wheel at x, right wheel at x + c (if on span)
+        var loads = [[x, Pw]]; if (x + c <= Lg) loads.push([x + c, Pw]);
+        var Ra = loads.reduce(function (s, l) { return s + l[1] * (Lg - l[0]) / Lg; }, 0);
+        loads.forEach(function (l) { var M = Ra * l[0] - loads.reduce(function (s, k) { return s + (k[0] < l[0] ? k[1] * (l[0] - k[0]) : 0); }, 0); if (M > best) best = M; });
+      }
+      out.push(rec('Crane gantry', 'Two wheels 150 kN @ 3.5 m on 6 m – absolute max BM', 'influence-line scan (1 mm steps)', best, GT.moving(Pw, c, Lg).M, 'kNm', 0.002));
+    }
+    return out;
+  }
+  var api = { run: run };
+  if (node) module.exports = api; else root.Validate = api;
+})(this);
+
+</script>
+<script>
 /* Girder designer workspace: inputs (mm), CAD model view with pan / zoom /
  * measure / layers / selection, 3D view, results, welds & gussets, BOM and
  * auto-generated fabrication drawings. Updates live as inputs change.
@@ -5135,15 +5501,15 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   function fx(x, d) { return (x === null || x === undefined || isNaN(x)) ? '–' : Number(x).toFixed(d === undefined ? 2 : d); }
   function ubar(r) { var p = Math.min(r, 1.2) / 1.2 * 100; return '<div style="display:flex;gap:6px;align-items:center"><div class="ubar ' + (r > 1 ? 'over' : r > 0.9 ? 'hi' : '') + '" style="flex:1"><i style="width:' + p + '%"></i></div><b style="min-width:36px;text-align:right;color:' + (r > 1 ? 'var(--bad)' : 'inherit') + '">' + fx(r) + '</b></div>'; }
 
-  var ST = loadAll(), mode = ST.mode || 'girder', gInp = ST.g, cInp = ST.c, inp = mode === 'column' ? cInp : gInp;
-  var R = null, SH = [], cur = 0, sub = 'cad', layers = {}, tool = 'select', view3d = null, cad = null, libCat = mode === 'column' ? 'col' : 'gir';
+  var ST = loadAll(), mode = ST.mode || 'girder', gInp = ST.g, cInp = ST.c, yInp = ST.y, inp = mode === 'column' ? cInp : mode === 'gantry' ? yInp : gInp;
+  var R = null, SH = [], cur = 0, sub = 'cad', layers = {}, tool = 'select', view3d = null, cad = null, libCat = mode === 'column' ? 'col' : mode === 'gantry' ? 'gan' : 'gir';
   function loadAll() {
-    var d = { mode: 'girder', g: Object.assign({}, Girder.DEFAULTS, Girder.SAMPLES[Object.keys(Girder.SAMPLES)[0]]), c: Object.assign({}, Column.DEFAULTS, Column.SAMPLES[Object.keys(Column.SAMPLES)[0]]) };
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.g) { d.mode = s.mode || 'girder'; d.g = Object.assign({}, Girder.DEFAULTS, s.g); d.c = Object.assign({}, Column.DEFAULTS, s.c || {}); } } catch (e) { }
+    var d = { mode: 'girder', g: Object.assign({}, Girder.DEFAULTS, Girder.SAMPLES[Object.keys(Girder.SAMPLES)[0]]), c: Object.assign({}, Column.DEFAULTS, Column.SAMPLES[Object.keys(Column.SAMPLES)[0]]), y: Object.assign({}, Gantry.DEFAULTS) };
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.g) { d.mode = s.mode || 'girder'; d.g = Object.assign({}, Girder.DEFAULTS, s.g); d.c = Object.assign({}, Column.DEFAULTS, s.c || {}); d.y = Object.assign({}, Gantry.DEFAULTS, s.y || {}); } } catch (e) { }
     return d;
   }
-  function save() { if (mode === 'column') cInp = inp; else gInp = inp; try { localStorage.setItem(KEY, JSON.stringify({ mode: mode, g: gInp, c: cInp })); } catch (e) { } }
-  function MOD() { return mode === 'column' ? { eng: Column, drw: ColumnDraw } : { eng: Girder, drw: GirderDraw }; }
+  function save() { if (mode === 'column') cInp = inp; else if (mode === 'gantry') yInp = inp; else gInp = inp; try { localStorage.setItem(KEY, JSON.stringify({ mode: mode, g: gInp, c: cInp, y: yInp })); } catch (e) { } }
+  function MOD() { return mode === 'column' ? { eng: Column, drw: ColumnDraw } : mode === 'gantry' ? { eng: Gantry, drw: GantryDraw } : { eng: Girder, drw: GirderDraw }; }
   var LIB = {
     gir: { name: 'Girders', items: [
       ['girder', { type: 'BOX', pattern: 'WARREN' }, 'Box girder – Warren lacing', 'M4 18 H76 M4 52 H76 M4 18 V52 M76 18 V52 M4 52 L12 18 L20 52 L28 18 L36 52 L44 18 L52 52 L60 18 L68 52 L76 18'],
@@ -5157,6 +5523,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       ['column', { type: 'CH_BB', system: 'BATTEN' }, '2 channels back-to-back – battened', 'M36 10 V60 M44 10 V60 M36 10 H24 M36 60 H24 M44 10 H56 M44 60 H56 M22 24 H58 M22 28 H58 M22 44 H58 M22 48 H58'],
       ['column', { type: 'I_TWIN', system: 'LACE_D' }, 'Twin I-sections – double laced', 'M18 10 V60 M62 10 V60 M12 10 H24 M12 60 H24 M56 10 H68 M56 60 H68 M18 18 L62 38 M18 38 L62 18 M18 40 L62 60 M18 60 L62 40'],
       ['column', { type: 'ANG4', system: 'LACE_S' }, '4 angles box – laced', 'M18 12 H62 V58 H18 Z M18 12 H28 M18 12 V22 M62 58 H52 M62 58 V48 M18 58 V48 M62 12 V22 M18 22 L62 32 L18 42 L62 52']] },
+    gan: { name: 'Crane gantry', items: [
+      ['gantry', { W: 100, Wc: 30, Wb: 160, Lc: 20000, a: 1000, c: 3500, L: 6000, rail: 30, I: 'ISWB 500', C: 'ISMC 250' }, 'EOT 10 t – I + top channel', 'M14 50 H66 M14 22 H66 M40 22 V50 M14 22 V16 H66 V22 M36 16 V10 H44 V16'],
+      ['gantry', { W: 50, Wc: 15, Wb: 90, Lc: 15000, a: 900, c: 3000, L: 6000, rail: 22, I: 'ISMB 400', C: 'ISMC 200' }, 'Light EOT 5 t', 'M6 46 H74 M6 34 H74 M6 34 V46 M74 34 V46 M26 30 a4 4 0 1 0 0.1 0 M54 30 a4 4 0 1 0 0.1 0 M40 34 V14'],
+      ['gantry', { W: 200, Wc: 60, Wb: 280, Lc: 24000, a: 1200, c: 3800, L: 7500, rail: 40, I: 'WPB 590x300x177.8', C: 'ISMC 300' }, 'Medium EOT 20 t', 'M6 48 H74 M6 32 H74 M6 32 V48 M74 32 V48 M22 28 a5 5 0 1 0 0.1 0 M58 28 a5 5 0 1 0 0.1 0 M40 32 V10 M34 10 H46']] },
     tru: { name: 'Trusses', items: [
       ['truss', 'PRATT', 'Pratt roof truss', 'M6 50 L40 22 L74 50 Z M17 50 V41 M28 50 V32 M40 50 V22 M52 50 V32 M63 50 V41 M17 41 L28 50 M28 32 L40 50 M52 32 L40 50 M63 41 L52 50'],
       ['truss', 'HOWE', 'Howe roof truss', 'M6 50 L40 22 L74 50 Z M17 50 V41 M28 50 V32 M40 50 V22 M52 50 V32 M63 50 V41 M17 50 L28 32 M28 50 L40 22 M52 50 L40 22 M63 50 L52 32'],
@@ -5189,10 +5559,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     var chordF = ['ISMB', 'ISWB', 'ISHB', 'ISMC', '2ISA', 'SHS', 'RHS'], lacF = ['ISA'];
     var samples = Object.keys(MOD().eng.SAMPLES);
     var h = '<div class="gwrap"><aside class="gside">' + library() +
-      '<div class="card"><h3>' + (mode === 'column' ? 'Column designer' : 'Girder designer') + ' <span class="muted small">units: mm, kN</span></h3>' +
+      '<div class="card"><h3>' + (mode === 'column' ? 'Column designer' : mode === 'gantry' ? 'Crane gantry girder designer' : 'Girder designer') + ' <span class="muted small">units: mm, kN</span></h3>' +
       '<div class="field"><label>Load a sample</label><select id="gSample"><option value="">— choose a sample —</option>' + samples.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" id="gAuto">⚡ Auto-size (lightest passing)</button><button id="gSave">Save</button><label class="btn">Open<input type="file" id="gOpen" accept=".json" hidden></label></div></div>' +
-      (mode === 'column' ? columnInputs() : girderInputs(chordF, lacF)) + '</aside>' +
+      (mode === 'column' ? columnInputs() : mode === 'gantry' ? gantryInputs() : girderInputs(chordF, lacF)) + '</aside>' +
 
       '<section class="gmain"><div id="gKpi" class="kpis"></div><div class="subtabs" id="gSub">' +
       [['cad', 'Model (CAD)'], ['3d', '3D view'], ['res', 'Design checks'], ['weld', 'Welds & gussets'], ['bom', 'BOM'], ['dwg', 'Fabrication drawings']].map(function (t) { return '<button data-s="' + t[0] + '"' + (t[0] === sub ? ' class="active"' : '') + '>' + t[1] + '</button>'; }).join('') +
@@ -5203,14 +5573,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     $$('#tab-girder [data-lib]').forEach(function (c) { c.onclick = function () {
       var p = c.getAttribute('data-lib').split('|'), it = LIB[p[0]].items[+p[1]];
       if (it[0] === 'truss') { if (window.AppAPI) window.AppAPI.selectTruss(it[1]); return; }
-      if (it[0] !== mode) { save(); mode = it[0]; inp = mode === 'column' ? cInp : gInp; }
+      if (it[0] !== mode) { save(); mode = it[0]; inp = mode === 'column' ? cInp : mode === 'gantry' ? yInp : gInp; }
       Object.keys(it[1]).forEach(function (k) { inp[k] = it[1][k]; });
       if (mode === 'column') { var cs = Sections.get(inp.section); var need = inp.type === 'ANG4' ? 'L' : (inp.type === 'CH_BB' || inp.type === 'CH_FF') ? 'C' : 'I'; if (!cs || (inp.type !== 'SINGLE' && cs.type !== need)) inp.section = need === 'L' ? 'ISA 100x100x10' : need === 'C' ? 'ISMC 250' : 'ISMB 300'; if (inp.type === 'SINGLE' && cs && cs.type !== 'I') inp.section = 'ISHB 300'; }
       save(); render(); run(); }; });
     $('#gSample').onchange = function (e) { if (!e.target.value) return; inp = Object.assign({}, MOD().eng.DEFAULTS, MOD().eng.SAMPLES[e.target.value]); save(); render(); run(); };
     $('#gAuto').onclick = function () { var z = MOD().eng.optimize(inp); if (z.res) { inp = Object.assign({}, inp, z.inp); save(); render(); run(); } };
     $('#gSave').onclick = function () { dl((inp.mark || mode) + '.' + mode + '.json', JSON.stringify(Object.assign({ _model: mode }, inp), null, 1), 'application/json'); };
-    $('#gOpen').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { try { var d = JSON.parse(rd.result); save(); mode = d._model === 'column' ? 'column' : 'girder'; inp = Object.assign({}, MOD().eng.DEFAULTS, d); delete inp._model; save(); render(); run(); } catch (er) { alert(er.message); } }; rd.readAsText(f); };
+    $('#gOpen').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { try { var d = JSON.parse(rd.result); save(); mode = d._model === 'column' || d._model === 'gantry' ? d._model : 'girder'; inp = Object.assign({}, MOD().eng.DEFAULTS, d); delete inp._model; save(); render(); run(); } catch (er) { alert(er.message); } }; rd.readAsText(f); };
     $$('#gSub button').forEach(function (b) { b.onclick = function () { sub = b.getAttribute('data-s'); $$('#gSub button').forEach(function (x) { x.classList.toggle('active', x === b); }); body(); }; });
   }
   function girderInputs(chordF, lacF) {
@@ -5258,6 +5628,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       R.ctx = { client: '', location: '', designer: '', checker: '', jobNo: inp.mark };
       SH = MOD().drw.sheets(R); if (cur >= SH.length) cur = 0;
       if (mode === 'column') { runColumnKpi(); body(); return; }
+      if (mode === 'gantry') { runGantryKpi(); body(); return; }
       var s = R.summary;
       $('#gGeoInfo').innerHTML = '→ ' + s.n + ' panels @ <b>' + fx(s.panel, 1) + ' mm</b>, lacing angle <b>' + fx(s.thetaDeg, 1) + '°</b>' + (s.thetaDeg < 40 || s.thetaDeg > 70 ? ' <span class="pill warn">outside 40–70°</span>' : ' <span class="pill ok">40–70° OK</span>');
       var umax = Math.max.apply(null, R.groups.map(function (x) { return x.util; }));
@@ -5266,6 +5637,20 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
         k(R.allPass ? '<span style="color:var(--ok)">PASS</span>' : '<span style="color:var(--bad)">CHECK</span>', 'IS 800 status');
       body();
     } catch (e) { console.error(e); $('#gBody').innerHTML = '<div class="bar" style="background:var(--badbg);color:var(--bad);padding:10px;border-radius:8px">Error: ' + esc(e.message) + '</div>'; }
+  }
+  function gantryInputs() {
+    return '<div class="card"><h3>1 · Crane data <span class="muted small">IS 875-2 / IS 807</span></h3>' + F('mark', 'Girder mark', '', 'text') + F('title', 'Title', '', 'text') +
+      '<div class="row3">' + F('W', 'Crane capacity W', 'kN') + F('Wc', 'Crab / trolley', 'kN') + F('Wb', 'Crane bridge', 'kN') + '</div>' +
+      '<div class="row3">' + F('Lc', 'Crane span Lc', 'mm') + F('a', 'Hook approach a', 'mm', 'number', null, 'min. distance of hook to rail') + F('c', 'Wheel base c', 'mm') + '</div>' +
+      '<div class="row3">' + F('impactV', 'Impact vertical', '×', 'number', null, '0.25 EOT, 0.10 hand') + F('impactH', 'Lateral surge', '×') + F('impactL', 'Longitudinal', '×') + '</div></div>' +
+      '<div class="card"><h3>2 · Girder</h3>' + '<div class="row2">' + F('L', 'Girder span L (bay)', 'mm') + F('qty', 'No. of girders', '') + '</div>' +
+      F('I', 'Main I-section', '', 'sec', secOpts(['ISMB', 'ISWB', 'NPB', 'WPB', 'ISHB'], inp.I)) + F('C', 'Top cap channel', '', 'sec', secOpts(['ISMC'], inp.C)) +
+      '<div class="row2">' + F('rail', 'Rail', 'kg/m') + F('grade', 'Steel', '', 'sel', [['E250', 'E250'], ['E350', 'E350'], ['E410', 'E410']]) + '</div><div id="gGeoInfo" class="small muted"></div></div>';
+  }
+  function runGantryKpi() {
+    if ($('#gGeoInfo')) $('#gGeoInfo').innerHTML = '→ wheel load ' + fx(R.Rmax, 1) + ' kN (+impact ' + fx(R.Pv, 1) + '), N.A. ' + fx(R.comp.ybar, 0) + ' mm from bottom';
+    $('#gKpi').innerHTML = k(fx(R.summary.steel, 0) + ' kg', 'per girder incl. rail (' + fx(R.summary.perM, 1) + ' kg/m)') + k(fx(R.util), 'max utilisation') + k(fx(R.Mz, 0) + ' kNm', 'factored Mz (vertical)') + k(fx(R.My, 1) + ' kNm', 'factored My (surge)') + k(fx(R.Vz, 0) + ' kN', 'factored shear') +
+      k(R.allPass ? '<span style="color:var(--ok)">PASS</span>' : '<span style="color:var(--bad)">CHECK</span>', 'IS 800 status');
   }
   function runColumnKpi() {
     var P = R.props;
@@ -5280,7 +5665,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     var warn = R.warnings.length ? '<div class="card" style="background:var(--warnbg);color:var(--warn)">⚠ ' + R.warnings.map(esc).join('<br>⚠ ') + '</div>' : '';
     if (sub === 'cad') {
       b.innerHTML = warn + '<div class="cadbar"><button data-t="select" class="small">⬚ Select</button><button data-t="measure" class="small">📏 Measure</button><button id="cadFit" class="small">⤢ Zoom extents</button><button id="cadIn" class="small">＋</button><button id="cadOut" class="small">－</button><span class="sep"></span>' +
-        (mode === 'column' ? ['member', 'plate', 'lacing', 'weld', 'workline', 'hidden', 'text', 'dim'] : ['chord', 'lacing', 'gusset', 'weld', 'workline', 'node', 'text', 'dim', 'hidden', 'grid']).map(function (l) { return '<label class="chip"><input type="checkbox" data-l="' + l + '"' + (layers[l] === false ? '' : ' checked') + '>' + l + '</label>'; }).join('') +
+        (mode === 'column' ? ['member', 'plate', 'lacing', 'weld', 'workline', 'hidden', 'text', 'dim'] : mode === 'gantry' ? ['member', 'plate', 'rail', 'stiff', 'weld', 'workline', 'hidden', 'text', 'dim'] : ['chord', 'lacing', 'gusset', 'weld', 'workline', 'node', 'text', 'dim', 'hidden', 'grid']).map(function (l) { return '<label class="chip"><input type="checkbox" data-l="' + l + '"' + (layers[l] === false ? '' : ' checked') + '>' + l + '</label>'; }).join('') +
         '<span style="flex:1"></span><span id="cadXY" class="mono">X 0  Y 0</span></div><div class="cadwrap" id="cadWrap"></div><div class="cadinfo" id="cadInfo">Click a member to see its properties · wheel = zoom · drag = pan · Measure snaps to nodes & corners</div>';
       var c = MOD().drw.cadSVG(R, layers); $('#cadWrap').innerHTML = c.svg; cad = { svg: $('#cadWrap svg'), vb: c.viewBox.slice(), base: c.viewBox.slice(), model: c.model, pts: [] };
       bindCad();
@@ -5291,16 +5676,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       $('#cadOut').onclick = function () { zoomAt(cad.vb[0] + cad.vb[2] / 2, cad.vb[1] + cad.vb[3] / 2, 1.4); };
     } else if (sub === '3d') {
       b.innerHTML = warn + '<div class="cadbar"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Top</button><button class="small" data-p="side">End</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom</span></div><canvas id="g3d" class="c3d"></canvas>';
-      view3d = new View3D($('#g3d'), MOD().drw.segments3d(R), { label: inp.mark + ' – ' + (mode === 'column' ? Column.TYPES[inp.type] + ', L ' + inp.L + ' mm' : (inp.type === 'BOX' ? 'box' : 'lattice') + ' girder ' + inp.L + ' mm') });
+      view3d = new View3D($('#g3d'), MOD().drw.segments3d(R), { label: inp.mark + ' – ' + (mode === 'column' ? Column.TYPES[inp.type] + ', L ' + inp.L + ' mm' : mode === 'gantry' ? 'gantry girder ' + inp.I + ' + ' + inp.C + ', span ' + inp.L + ' mm' : (inp.type === 'BOX' ? 'box' : 'lattice') + ' girder ' + inp.L + ' mm') });
       $$('[data-p]').forEach(function (x) { x.onclick = function () { view3d.preset(x.getAttribute('data-p')); }; });
-    } else if (sub === 'res' && mode === 'column') {
+    } else if (sub === 'res' && mode !== 'girder') {
       b.innerHTML = warn + R.stages.map(function (st) {
         return '<div class="card"><h3>Stage ' + st.n + ' – ' + esc(st.title) + ' <span class="muted small">' + esc(st.clause) + '</span> ' + (st.checks ? (st.util <= 1 ? '<span class="pill ok">OK ' + fx(st.util) + '</span>' : '<span class="pill bad">FAIL ' + fx(st.util) + '</span>') : '') + '</h3><table>' +
           st.rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + esc(r[1]) + '</td></tr>'; }).join('') +
           (st.checks || []).map(function (c) { return '<tr><td>✓ ' + esc(c.name) + ' <span class="muted small">' + esc(c.clause) + '</span></td><td>' + ubar(c.ratio) + '</td></tr>'; }).join('') + '</table></div>';
       }).join('');
-    } else if (sub === 'weld' && mode === 'column') {
-      var st7 = R.stages.filter(function (s2) { return s2.n === 7 || s2.n === 8 || s2.n === 6; });
+    } else if (sub === 'weld' && mode !== 'girder') {
+      var st7 = R.stages.filter(function (s2) { return mode === 'gantry' ? s2.n === 8 || s2.n === 6 : s2.n === 7 || s2.n === 8 || s2.n === 6; });
       b.innerHTML = warn + (st7.length ? st7.map(function (st) { return '<div class="card"><h3>' + esc(st.title) + ' <span class="muted small">' + esc(st.clause) + '</span></h3><table>' + st.rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + esc(r[1]) + '</td></tr>'; }).join('') + '</table></div>'; }).join('') : '<div class="card">Single rolled section – no lacing / batten welds. Column-to-base-plate weld: 6 mm fillet all round (ends milled for bearing).</div>');
     } else if (sub === 'res') {
       var h = warn + '<div class="card"><h3>Member groups (IS 800:2007)</h3><table><tr><th>Group</th><th>Section</th><th>Governing member</th><th>Forces</th><th style="min-width:150px">Utilisation</th><th></th></tr>';
@@ -5403,8 +5788,175 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   }
   function dl(name, text, type) { var bl = new Blob([text], { type: type }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
 
-  window.GirderUI = { init: function () { render(); run(); } };
+  window.GirderUI = { init: function () { render(); run(); }, refresh: function () { if ($('#tab-girder') && $('#tab-girder').innerHTML) run(); } };
 })();
+
+</script>
+<script>
+/* 3D space-frame analysis (direct stiffness, 6 DOF per node), linear elastic.
+ * Units: N, mm. Elements: 'frame' (rigid ends) or 'pin' (moment-released both
+ * ends → axial only; transverse loads go to the ends as simple reactions).
+ * Banded LDLᵀ solver with reverse Cuthill–McKee node ordering; several load
+ * cases share one factorisation.
+ * Internal force sign convention (local axes): N + tension, Mz from
+ * bending in the local x–y plane, My in the x–z plane.
+ */
+(function (root) {
+  'use strict';
+  var E = 2.0e5, G = 76923;
+
+  function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function norm(a) { var l = Math.sqrt(dot(a, a)); return [a[0] / l, a[1] / l, a[2] / l]; }
+
+  /** local axes: x along member; for non-vertical members local y is the
+   *  vertical component (major-axis bending under gravity); for vertical
+   *  members local y = global X rotated by `rot` (radians) about Z. */
+  function axes(a, b, rot) {
+    var x = norm(sub(b, a)), y;
+    if (Math.abs(x[2]) > 0.999) y = [Math.cos(rot || 0), Math.sin(rot || 0), 0];
+    else { var Z = [0, 0, 1], d = dot(Z, x); y = norm([Z[0] - d * x[0], Z[1] - d * x[1], Z[2] - d * x[2]]); }
+    var z = cross(x, y);
+    y = cross(z, x);
+    return [x, y, z];
+  }
+
+  function kLocal(el) {
+    var L = el.L, A = el.A, Iy = el.Iy, Iz = el.Iz, J = el.J, k = [];
+    for (var i = 0; i < 12; i++) { k.push(new Array(12).fill(0)); }
+    var ea = E * A / L; k[0][0] = ea; k[0][6] = -ea; k[6][0] = -ea; k[6][6] = ea;
+    if (el.pin) return k;
+    var gj = G * J / L; k[3][3] = gj; k[3][9] = -gj; k[9][3] = -gj; k[9][9] = gj;
+    var a = 12 * E * Iz / Math.pow(L, 3), b = 6 * E * Iz / (L * L), c = 4 * E * Iz / L, d = 2 * E * Iz / L; // bending in x-y (about z): v, θz
+    [[1, 1, a], [1, 5, b], [1, 7, -a], [1, 11, b], [5, 5, c], [5, 7, -b], [5, 11, d], [7, 7, a], [7, 11, -b], [11, 11, c]].forEach(function (t) { k[t[0]][t[1]] = t[2]; k[t[1]][t[0]] = t[2]; });
+    a = 12 * E * Iy / Math.pow(L, 3); b = 6 * E * Iy / (L * L); c = 4 * E * Iy / L; d = 2 * E * Iy / L;      // bending in x-z (about y): w, θy
+    [[2, 2, a], [2, 4, -b], [2, 8, -a], [2, 10, -b], [4, 4, c], [4, 8, b], [4, 10, d], [8, 8, a], [8, 10, b], [10, 10, c]].forEach(function (t) { k[t[0]][t[1]] = t[2]; k[t[1]][t[0]] = t[2]; });
+    return k;
+  }
+  /** equivalent nodal loads (local) for a uniform local load q = [qx, qy, qz] (N/mm) */
+  function feq(el, q) {
+    var L = el.L, f = new Array(12).fill(0);
+    f[0] = f[6] = q[0] * L / 2; f[1] = f[7] = q[1] * L / 2; f[2] = f[8] = q[2] * L / 2;
+    if (!el.pin) { f[5] = q[1] * L * L / 12; f[11] = -q[1] * L * L / 12; f[4] = -q[2] * L * L / 12; f[10] = q[2] * L * L / 12; }
+    return f;
+  }
+  function toLocal(T, v) { return [dot(T[0], v), dot(T[1], v), dot(T[2], v)]; }
+
+  /* reverse Cuthill–McKee ordering */
+  function rcm(nN, adj) {
+    var order = [], seen = new Array(nN).fill(false), deg = adj.map(function (a) { return a.length; });
+    for (;;) {
+      var start = -1; for (var i = 0; i < nN; i++) if (!seen[i] && (start < 0 || deg[i] < deg[start])) start = i;
+      if (start < 0) break;
+      var q = [start]; seen[start] = true;
+      while (q.length) { var v = q.shift(); order.push(v); adj[v].slice().sort(function (a, b) { return deg[a] - deg[b]; }).forEach(function (w) { if (!seen[w]) { seen[w] = true; q.push(w); } }); }
+    }
+    order.reverse();
+    var pos = new Array(nN); order.forEach(function (n, i) { pos[n] = i; });
+    return pos;
+  }
+
+  /**
+   * model = { nodes: [[x,y,z]], fix: {node: [6 bools]}, elems: [{i, j, A, Iy, Iz, J, rot, pin}] }
+   * cases = { name: { udl: [{e, q:[gx,gy,gz]}] (global N/mm), nodal: [{n, f:[Fx,Fy,Fz,Mx,My,Mz]}] } }
+   */
+  function analyse(model, cases) {
+    var nN = model.nodes.length, adj = [], i;
+    for (i = 0; i < nN; i++) adj.push([]);
+    var hasRot = new Array(nN).fill(false);
+    model.elems.forEach(function (el) {
+      var a = model.nodes[el.i], b = model.nodes[el.j]; el.L = Math.sqrt(dot(sub(b, a), sub(b, a))); el.T = axes(a, b, el.rot); el.k = kLocal(el);
+      adj[el.i].push(el.j); adj[el.j].push(el.i); if (!el.pin) { hasRot[el.i] = true; hasRot[el.j] = true; }
+    });
+    var pos = rcm(nN, adj), n = nN * 6, dofOf = function (node, d) { return pos[node] * 6 + d; };
+    var fixed = new Array(n).fill(false);
+    for (i = 0; i < nN; i++) { var f = model.fix[i]; for (var d = 0; d < 6; d++) if ((f && f[d]) || (d >= 3 && !hasRot[i])) fixed[dofOf(i, d)] = true; }
+    // bandwidth
+    var bw = 0; model.elems.forEach(function (el) { bw = Math.max(bw, Math.abs(pos[el.i] - pos[el.j]) * 6 + 6); });
+    var K = []; for (i = 0; i < n; i++) K.push(new Float64Array(bw)); // K[i][j-i], j>=i
+    function addK(r, c, v) { if (c < r) { var t = r; r = c; c = t; } K[r][c - r] += v; }
+    model.elems.forEach(function (el) {
+      var T = el.T, kl = el.k, R = [];
+      for (var a = 0; a < 12; a++) { R.push(new Array(12).fill(0)); }
+      for (var blk = 0; blk < 4; blk++) for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) R[blk * 3 + r][blk * 3 + c] = T[r][c];
+      el.R = R;
+      // kg = Rᵀ k R
+      var kR = [], p, q, s;
+      for (p = 0; p < 12; p++) { kR.push(new Array(12).fill(0)); for (q = 0; q < 12; q++) { s = 0; for (var m = 0; m < 12; m++) s += kl[p][m] * R[m][q]; kR[p][q] = s; } }
+      var dofs = []; for (p = 0; p < 6; p++) dofs.push(dofOf(el.i, p)); for (p = 0; p < 6; p++) dofs.push(dofOf(el.j, p));
+      for (p = 0; p < 12; p++) for (q = 0; q < 12; q++) { if (dofs[q] < dofs[p]) continue; s = 0; for (var m2 = 0; m2 < 12; m2++) s += R[m2][p] * kR[m2][q]; if (s) addK(dofs[p], dofs[q], s); }
+      el.dofs = dofs;
+    });
+    // impose supports: zero rows/cols, unit diagonal
+    for (i = 0; i < n; i++) if (fixed[i]) { for (var j = 0; j < bw; j++) K[i][j] = 0; for (var r2 = Math.max(0, i - bw + 1); r2 < i; r2++) K[r2][i - r2] = 0; K[i][0] = 1; }
+    // LDLᵀ (banded, in place: K[i][0] = D, K[i][j-i] = L(j,i) stored by row i)
+    for (i = 0; i < n; i++) {
+      var di = K[i][0];
+      if (Math.abs(di) < 1e-9) throw new Error('Structure is unstable – add bracing, fixed bases or rigid joints (singular at DOF ' + i + ').');
+      for (var jj = 1; jj < bw && i + jj < n; jj++) {
+        var lij = K[i][jj]; if (!lij) continue;
+        var fct = lij / di;
+        for (var kk = jj; kk < bw && i + kk < n; kk++) { var v = K[i][kk]; if (v) K[i + jj][kk - jj] -= fct * v; }
+        K[i][jj] = fct;
+      }
+    }
+    function solve(F) {
+      var y = Float64Array.from(F), ii, jjj;
+      for (ii = 0; ii < n; ii++) { var v = y[ii]; if (!v) continue; for (jjj = 1; jjj < bw && ii + jjj < n; jjj++) if (K[ii][jjj]) y[ii + jjj] -= K[ii][jjj] * v; }
+      for (ii = 0; ii < n; ii++) y[ii] /= K[ii][0];
+      for (ii = n - 1; ii >= 0; ii--) { var s2 = y[ii]; for (jjj = 1; jjj < bw && ii + jjj < n; jjj++) if (K[ii][jjj]) s2 -= K[ii][jjj] * y[ii + jjj]; y[ii] = s2; }
+      return y;
+    }
+    var out = {};
+    Object.keys(cases).forEach(function (name) {
+      var lc = cases[name], F = new Float64Array(n), elLoad = model.elems.map(function () { return null; });
+      (lc.udl || []).forEach(function (u) {
+        var el = model.elems[u.e], ql = toLocal(el.T, u.q);
+        var prev = elLoad[u.e] || [0, 0, 0]; elLoad[u.e] = [prev[0] + ql[0], prev[1] + ql[1], prev[2] + ql[2]];
+        var fl = feq(el, ql);
+        for (var p = 0; p < 12; p++) { var sum = 0; for (var m = 0; m < 12; m++) sum += el.R[m][p] * fl[m]; F[el.dofs[p]] += sum; }
+      });
+      (lc.nodal || []).forEach(function (nl) { for (var d2 = 0; d2 < 6; d2++) F[dofOf(nl.n, d2)] += nl.f[d2] || 0; });
+      var Fs = Float64Array.from(F);
+      for (var z = 0; z < n; z++) if (fixed[z]) F[z] = 0;
+      var D = solve(F);
+      var disp = []; for (var nd = 0; nd < nN; nd++) { var row = []; for (var d3 = 0; d3 < 6; d3++) row.push(D[dofOf(nd, d3)]); disp.push(row); }
+      var reac = {}, elems = model.elems.map(function (el, ei) {
+        var dg = el.dofs.map(function (dd) { return D[dd]; }), dl = new Array(12).fill(0), p, m;
+        for (p = 0; p < 12; p++) { var s3 = 0; for (m = 0; m < 12; m++) s3 += el.R[p][m] * dg[m]; dl[p] = s3; }
+        var q = elLoad[ei] || [0, 0, 0], fe = feq(el, q), fl = new Array(12).fill(0);
+        for (p = 0; p < 12; p++) { var s4 = 0; for (m = 0; m < 12; m++) s4 += el.k[p][m] * dl[m]; fl[p] = s4 - fe[p]; }
+        // global end forces for reactions
+        [el.i, el.j].forEach(function (nd2, end) {
+          if (!model.fix[nd2]) return;
+          var r = reac[nd2] || [0, 0, 0, 0, 0, 0];
+          for (var c = 0; c < 6; c++) { var g = 0; for (var mm = 0; mm < 6; mm++) g += el.R[end * 6 + mm][end * 6 + c] * fl[end * 6 + mm]; r[c] += g; }
+          reac[nd2] = r;
+        });
+        return { f: fl, q: q, L: el.L };
+      });
+      // subtract applied nodal loads at supports from reactions (reaction = Σ end forces − applied)
+      (lc.nodal || []).forEach(function (nl) { if (reac[nl.n]) for (var c2 = 0; c2 < 6; c2++) reac[nl.n][c2] -= nl.f[c2] || 0; });
+      out[name] = { disp: disp, elems: elems, reac: reac };
+    });
+    out._bw = bw; out._n = n;
+    return out;
+  }
+
+  /** internal forces at x along an element (local axes) */
+  function forcesAt(er, el, x) {
+    var f = er.f, q = er.q;
+    if (el.pin) { // simply supported transverse action, axial from ends
+      var L = er.L;
+      return { N: -(f[0] + q[0] * x), Vy: q[1] * (x - L / 2), Vz: q[2] * (x - L / 2), Mz: q[1] * x * (x - L) / 2, My: -q[2] * x * (x - L) / 2, T: 0 };
+    }
+    return { N: -(f[0] + q[0] * x), Vy: f[1] + q[1] * x, Vz: f[2] + q[2] * x, Mz: -f[5] + f[1] * x + q[1] * x * x / 2, My: f[4] + f[2] * x + q[2] * x * x / 2, T: -f[3] };
+  }
+
+  var api = { analyse: analyse, forcesAt: forcesAt, axes: axes, E: E, G: G };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Analysis3D = api;
+})(this);
 
 </script>
 <script>
@@ -5762,6 +6314,279 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
 </script>
 <script>
+/* Modeller – 3D analysis & design layer.
+ * Builds a space-frame from the modeller objects, applies IS 875 (1, 2, 3) and
+ * IS 1893 loads, runs every IS 800 Table 4 / IS 1893 cl 6.3 combination,
+ * checks P-Δ sensitivity (λcr, amplified sway, IS 800 cl 4.4), storey drift,
+ * designs members (IS 800), beam-to-column joints (fin / end plates, column
+ * stiffeners) and base plates, and detects clashes.
+ */
+(function (root) {
+  'use strict';
+  var node = typeof module !== 'undefined' && module.exports;
+  var S = node ? require('./sections.js') : root.Sections;
+  var DS = node ? require('./design.js') : root.Design;
+  var A3 = node ? require('./analysis3d.js') : root.Analysis3D;
+  var MOD = node ? require('./modeller.js') : root.Modeller;
+  var DT = node ? require('./detailing.js') : root.Detailing;
+
+  var STRUCT = { column: 1, floor: 1, tie: 1, wind: 1, crossover: 1, bracing: 1, strut: 1, joist: 1, stringer: 1, chord: 1, web: 1, tread: 1 };
+  var BEAMS = { floor: 1, tie: 1, wind: 1, crossover: 1, joist: 1, stringer: 1 };
+  var ZONE = { II: 0.10, III: 0.16, IV: 0.24, V: 0.36 }, MINAH = { II: 0.007, III: 0.011, IV: 0.016, V: 0.024 };
+
+  function settings(model) {
+    var d = { analysis: '3d', base: 'fixed', joints: 'rigid', K: 1.0, wind: { on: true, Vb: 44, terrain: 2, mode: 'open', Cf: 2.0, shield: 0.8 }, eq: { on: true, zone: 'III', soil: 'II', I: 1.0, R: 4 } };
+    var s = model.settings || {};
+    Object.keys(d).forEach(function (k) { if (s[k] === undefined) s[k] = d[k]; else if (typeof d[k] === 'object') Object.keys(d[k]).forEach(function (kk) { if (s[k][kk] === undefined) s[k][kk] = d[k][kk]; }); });
+    model.settings = s; return s;
+  }
+  function k2(z, tc) { var H = [10, 15, 20, 30, 50, 100], T = { 1: [1.05, 1.09, 1.12, 1.15, 1.20, 1.26], 2: [1.00, 1.05, 1.07, 1.12, 1.17, 1.24], 3: [0.91, 0.97, 1.01, 1.06, 1.12, 1.20], 4: [0.80, 0.80, 0.80, 0.97, 1.10, 1.20] }[tc] || [1, 1.05, 1.07, 1.12, 1.17, 1.24]; z = Math.max(z / 1000, 10); for (var i = 1; i < H.length; i++) if (z <= H[i]) return T[i - 1] + (T[i] - T[i - 1]) * (z - H[i - 1]) / (H[i] - H[i - 1]); return T[T.length - 1]; }
+  function sa(T, soil) { if (T < 0.1) return 1 + 15 * T; if (soil === 'I') return T <= 0.4 ? 2.5 : 1 / T; if (soil === 'II') return T <= 0.55 ? 2.5 : 1.36 / T; return T <= 0.67 ? 2.5 : 1.67 / T; }
+  function segDist(p1, q1, p2, q2) { // closest distance between segments
+    var d1 = [q1[0] - p1[0], q1[1] - p1[1], q1[2] - p1[2]], d2 = [q2[0] - p2[0], q2[1] - p2[1], q2[2] - p2[2]], r = [p1[0] - p2[0], p1[1] - p2[1], p1[2] - p2[2]];
+    function dt(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    var a = dt(d1, d1), e = dt(d2, d2), f = dt(d2, r), c = dt(d1, r), b = dt(d1, d2), den = a * e - b * b, s = 0, t;
+    s = den > 1e-9 ? Math.max(0, Math.min(1, (b * f - c * e) / den)) : 0;
+    t = (b * s + f) / e; if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -c / a)); } else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (b - c) / a)); }
+    var c1 = [p1[0] + d1[0] * s, p1[1] + d1[1] * s, p1[2] + d1[2] * s], c2 = [p2[0] + d2[0] * t, p2[1] + d2[1] * t, p2[2] + d2[2] * t];
+    return { d: Math.hypot(c1[0] - c2[0], c1[1] - c2[1], c1[2] - c2[2]), s: s, t: t, p: c1 };
+  }
+
+  function analyse3d(model) {
+    var st = settings(model), B = MOD.analyse(model), Lds = model.loads, warn = [];
+    var objById = {}; model.objects.forEach(function (o) { objById[o.id] = o; });
+    // ---- nodes & elements (split members at intermediate nodes) ----
+    var nodes = [], key = {};
+    function nodeOf(p) { var k = Math.round(p[0]) + ',' + Math.round(p[1]) + ',' + Math.round(p[2]); if (key[k] === undefined) { key[k] = nodes.length; nodes.push([Math.round(p[0]), Math.round(p[1]), Math.round(p[2])]); } return key[k]; }
+    var sm = B.members.filter(function (m) { return STRUCT[m.role] && S.get(m.sec); });
+    sm.forEach(function (m) { m.ni = nodeOf(m.a); m.nj = nodeOf(m.b); });
+    var elems = [];
+    sm.forEach(function (m) {
+      var a = m.a, b = m.b, L = m.L, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, uz = (b[2] - a[2]) / L, ts = [];
+      nodes.forEach(function (p, ni) { if (ni === m.ni || ni === m.nj) return; var t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy + (p[2] - a[2]) * uz; if (t <= 1 || t >= L - 1) return; var d = Math.hypot(a[0] + ux * t - p[0], a[1] + uy * t - p[1], a[2] + uz * t - p[2]); if (d < 2) ts.push([t, ni]); });
+      ts.sort(function (x, y) { return x[0] - y[0]; });
+      var chain = [m.ni].concat(ts.map(function (x) { return x[1]; }), [m.nj]), s = S.get(m.sec), o = objById[m.obj] || {};
+      var pin = m.role === 'bracing' || m.role === 'web' || (st.joints === 'pinned' && BEAMS[m.role]);
+      m.elems = [];
+      for (var i = 0; i < chain.length - 1; i++) {
+        elems.push({ i: chain[i], j: chain[i + 1], A: s.A, Iz: s.Iz, Iy: s.Iy || s.Iz, J: s.It || s.A * Math.pow(s.tf || 5, 2) / 3, rot: (o.rot || 0) * Math.PI / 180, pin: pin, mem: m });
+        m.elems.push(elems.length - 1);
+      }
+    });
+    // supports: lowest end of every column at the lowest level of that column stack
+    var fix = {}, zmin = Math.min.apply(null, nodes.map(function (p) { return p[2]; }));
+    sm.forEach(function (m) { if (m.role !== 'column') return; var lo = m.a[2] <= m.b[2] ? m.ni : m.nj; if (Math.abs(nodes[lo][2] - zmin) < 1 || !elems.some(function (e) { return e.mem.role === 'column' && (e.j === lo || e.i === lo) && e.mem !== m; })) fix[lo] = st.base === 'fixed' ? [1, 1, 1, 1, 1, 1] : [1, 1, 1, 0, 0, 0]; });
+    if (!Object.keys(fix).length) throw new Error('No column bases found – add columns.');
+    // connected components without supports (free-standing stairs, walkways…): support them so the model solves
+    var adjN = nodes.map(function () { return []; }); elems.forEach(function (e) { adjN[e.i].push(e.j); adjN[e.j].push(e.i); });
+    var comp = new Array(nodes.length).fill(-1), nc = 0;
+    for (var s0 = 0; s0 < nodes.length; s0++) { if (comp[s0] >= 0 || !adjN[s0].length) continue; var stack = [s0]; comp[s0] = nc; while (stack.length) { var v = stack.pop(); adjN[v].forEach(function (w) { if (comp[w] < 0) { comp[w] = nc; stack.push(w); } }); } nc++; }
+    for (var ci = 0; ci < nc; ci++) {
+      var nn = []; comp.forEach(function (c, ni) { if (c === ci) nn.push(ni); });
+      if (nn.some(function (ni) { return fix[ni]; })) continue;
+      var objs = {}; elems.forEach(function (e) { if (comp[e.i] === ci) objs[e.mem.obj] = 1; });
+      var low = Math.min.apply(null, nn.map(function (ni) { return nodes[ni][2]; }));
+      var high = Math.max.apply(null, nn.map(function (ni) { return nodes[ni][2]; }));
+      var sup = nn.filter(function (ni) { return nodes[ni][2] < low + 50 || (high - low > 500 && nodes[ni][2] > high - 50 && model.levels.some(function (l) { return Math.abs(l.z - high) < 60; })); });
+      if (low > zmin + 50) { // elevated & unconnected: assume supported at the extreme ends (brackets)
+        var gx = model.grids.x, gy = model.grids.y;
+        sup = nn.filter(function (ni) { var p = nodes[ni]; return gx.some(function (x) { return Math.abs(p[0] - x) < 60; }) || gy.some(function (y) { return Math.abs(p[1] - y) < 60; }); });
+        if (sup.length < 2) { var ext = nn.slice().sort(function (a, b) { return nodes[a][0] + nodes[a][1] - nodes[b][0] - nodes[b][1]; }); sup = [ext[0], ext[ext.length - 1]]; }
+        warn.push('Objects ' + Object.keys(objs).map(function (k) { return '#' + k; }).join(', ') + ' are not connected to the frame – assumed supported by brackets at ' + sup.length + ' points (on grid lines). Model brackets / beams to connect them.');
+      }
+      sup.forEach(function (ni, k) { fix[ni] = k === 0 ? [1, 1, 1, 1, 1, 1] : [1, 1, 1, 0, 0, 0]; });
+      if (low <= zmin + 50 && high - low > 500) warn.push('Objects ' + Object.keys(objs).map(function (k) { return '#' + k; }).join(', ') + ' (free-standing) – supported at grade and at the top landing level.');
+    }
+    // ---- load cases ----
+    var cases = { DL: { udl: [], nodal: [] }, LL: { udl: [], nodal: [] }, WX: { udl: [], nodal: [] }, WY: { udl: [], nodal: [] }, EX: { udl: [], nodal: [] }, EY: { udl: [], nodal: [] } };
+    var levelW = {}; // seismic weight lumped by level z
+    var lvZ = model.levels.map(function (l) { return l.z; });
+    function addW(z, w) { var best = lvZ.reduce(function (a, b) { return Math.abs(b - z) < Math.abs(a - z) ? b : a; }, lvZ[0]); var k = Math.round(best); levelW[k] = (levelW[k] || 0) + w; }
+    elems.forEach(function (el, ei) {
+      var m = el.mem, s = S.get(m.sec), o = objById[m.obj] || {}, sw = s.w * 9.81e-3; // kN/m = N/mm
+      var a = nodes[el.i], b = nodes[el.j], Lm = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      var dl = 0, ll = 0;
+      if (o.udl !== undefined && o.udl !== '' && o.udl !== null && BEAMS[m.role]) ll = +o.udl;
+      else if (m.role === 'joist' && o.type === 'walkway') { ll = Lds.walkLL; dl = 0.5; }
+      else if (m.role === 'floor' || m.role === 'joist') { var tr = o.type === 'platform' ? (o.joist || 1000) / 1000 : 2.0; dl = Lds.floorDL * tr; ll = Lds.floorLL * tr; }
+      else if (m.role === 'stringer') { var wd = (o.width || 1000) / 2000; ll = (o.type === 'stair' ? Lds.stairLL : Lds.walkLL) * wd; dl = 0.5; }
+      cases.DL.udl.push({ e: ei, q: [0, 0, -(sw + dl)] });
+      if (ll) cases.LL.udl.push({ e: ei, q: [0, 0, -ll] });
+      el.dl = sw + dl; el.ll = ll;
+      var frac = Lds.floorLL > 3 ? 0.5 : 0.25; // IS 1893 Table 10
+      var Wt = (sw + dl + frac * ll) * Lm / 1000; // kN
+      if (m.role === 'column') { addW(a[2], Wt / 2); addW(b[2], Wt / 2); } else addW((a[2] + b[2]) / 2, Wt);
+      // wind (open frame: force coefficient on projected depth)
+      if (st.wind.on && st.wind.mode === 'open') {
+        var zc = (a[2] + b[2]) / 2, vz = st.wind.Vb * k2(zc, st.wind.terrain), pz = 0.6 * vz * vz / 1e6; // N/mm²
+        var dproj = Math.max(s.h || 50, s.b || 50), ux = (b[0] - a[0]) / Lm, uy = (b[1] - a[1]) / Lm;
+        var qx = st.wind.Cf * st.wind.shield * pz * dproj * Math.sqrt(Math.max(0, 1 - ux * ux)), qy = st.wind.Cf * st.wind.shield * pz * dproj * Math.sqrt(Math.max(0, 1 - uy * uy));
+        if (qx) cases.WX.udl.push({ e: ei, q: [qx, 0, 0] });
+        if (qy) cases.WY.udl.push({ e: ei, q: [0, qy, 0] });
+      }
+    });
+    if (st.wind.on && st.wind.mode === 'clad') {
+      var g = model.grids, xs = g.x, ys = g.y;
+      elems.forEach(function (el, ei) {
+        if (el.mem.role !== 'column') return; var p = nodes[el.i], q = nodes[el.j], zc = (p[2] + q[2]) / 2, vz = st.wind.Vb * k2(zc, st.wind.terrain), pz = 0.6 * vz * vz / 1e6;
+        function trib(arr, v) { var i = arr.indexOf(v); if (i < 0) return 0; return ((i > 0 ? v - arr[i - 1] : 0) + (i < arr.length - 1 ? arr[i + 1] - v : 0)) / 2; }
+        var X0 = Math.min.apply(null, xs), X1 = Math.max.apply(null, xs), Y0 = Math.min.apply(null, ys), Y1 = Math.max.apply(null, ys);
+        if (Math.abs(p[0] - X0) < 5) cases.WX.udl.push({ e: ei, q: [0.7 * pz * trib(ys, p[1]), 0, 0] });
+        if (Math.abs(p[0] - X1) < 5) cases.WX.udl.push({ e: ei, q: [0.5 * pz * trib(ys, p[1]), 0, 0] });
+        if (Math.abs(p[1] - Y0) < 5) cases.WY.udl.push({ e: ei, q: [0, 0.7 * pz * trib(xs, p[0]), 0] });
+        if (Math.abs(p[1] - Y1) < 5) cases.WY.udl.push({ e: ei, q: [0, 0.5 * pz * trib(xs, p[0]), 0] });
+      });
+    }
+    // seismic (IS 1893 cl 7.6): VB = Ah W, Qi = VB Wi hi² / Σ Wj hj²
+    var hTop = (Math.max.apply(null, nodes.map(function (p) { return p[2]; })) - zmin) / 1000;
+    var braced = sm.some(function (m) { return m.role === 'bracing'; });
+    var X0b = Math.min.apply(null, nodes.map(function (p) { return p[0]; })), X1b = Math.max.apply(null, nodes.map(function (p) { return p[0]; }));
+    var Tn = braced ? 0.09 * hTop / Math.sqrt(Math.max((X1b - X0b) / 1000, 1)) : 0.085 * Math.pow(hTop, 0.75);
+    var Ah = Math.max(ZONE[st.eq.zone] / 2 * sa(Tn, st.eq.soil) * st.eq.I / st.eq.R, MINAH[st.eq.zone]);
+    var Wtot = 0, sumWh2 = 0; Object.keys(levelW).forEach(function (z) { var h = (z - zmin) / 1000; Wtot += levelW[z]; if (h > 0.01) sumWh2 += levelW[z] * h * h; });
+    var VB = Ah * Wtot, Q = {};
+    if (st.eq.on && sumWh2 > 0) Object.keys(levelW).forEach(function (z) {
+      var h = (z - zmin) / 1000; if (h < 0.01) return;
+      var Qi = VB * levelW[z] * h * h / sumWh2, at = []; nodes.forEach(function (p, ni) { if (Math.abs(p[2] - z) < 300 && elems.some(function (e) { return e.mem.role === 'column' && (e.i === ni || e.j === ni); })) at.push(ni); });
+      if (!at.length) nodes.forEach(function (p, ni) { if (Math.abs(p[2] - z) < 300) at.push(ni); });
+      Q[z] = Qi;
+      at.forEach(function (ni) { cases.EX.nodal.push({ n: ni, f: [Qi * 1000 / at.length, 0, 0, 0, 0, 0] }); cases.EY.nodal.push({ n: ni, f: [0, Qi * 1000 / at.length, 0, 0, 0, 0] }); });
+    });
+    var res = A3.analyse({ nodes: nodes, fix: fix, elems: elems }, cases);
+    // ---- P-Δ sensitivity (λcr per storey, Horne's method) & drift ----
+    var levels = [zmin].concat(model.levels.map(function (l) { return l.z; }).filter(function (z) { return z > zmin + 500 && nodes.some(function (p) { return Math.abs(p[2] - z) < 300; }); })).sort(function (a, b) { return a - b; });
+    function storeyDrift(caseName, dir) {
+      var out = [];
+      for (var i = 1; i < levels.length; i++) {
+        var z0 = levels[i - 1], z1 = levels[i], top = [], bot = [];
+        nodes.forEach(function (p, ni) { if (Math.abs(p[2] - z1) < 300) top.push(res[caseName].disp[ni][dir]); if (Math.abs(p[2] - z0) < 300) bot.push(res[caseName].disp[ni][dir]); });
+        if (!top.length) continue;
+        var dt = top.reduce(function (a, b) { return a + b; }, 0) / top.length, db = bot.length ? bot.reduce(function (a, b) { return a + b; }, 0) / bot.length : 0;
+        out.push({ z0: z0, z1: z1, h: z1 - z0, d: Math.abs(dt - db) });
+      }
+      return out;
+    }
+    function gravityAbove(z) { var s = 0; elems.forEach(function (e) { var p = nodes[e.i], q = nodes[e.j], L = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); if ((p[2] + q[2]) / 2 > z + 1) s += 1.2 * (e.dl + e.ll) * L / 1000; }); return s; }
+    function shearAbove(caseName, dir, z) { var s = 0; (cases[caseName].nodal || []).forEach(function (n) { if (nodes[n.n][2] > z + 1) s += Math.abs(n.f[dir]); }); (cases[caseName].udl || []).forEach(function (u) { var e = elems[u.e], p = nodes[e.i], q = nodes[e.j], L = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); var frac = Math.max(0, Math.min(1, (Math.max(p[2], q[2]) - z) / Math.max(Math.abs(q[2] - p[2]), 1))); if (Math.min(p[2], q[2]) > z + 1) frac = 1; s += Math.abs(u.q[dir]) * L * frac; }); return s / 1000; }
+    var pdelta = {}, drift = {};
+    [['X', 0], ['Y', 1]].forEach(function (d) {
+      var lat = st.eq.on ? 'E' + d[0] : 'W' + d[0], lc = shearAbove(lat, d[1], levels[0] - 1) > 0 ? lat : 'W' + d[0];
+      var sd = storeyDrift(lc, d[1]), lam = Infinity;
+      sd.forEach(function (x) { var H = shearAbove(lc, d[1], x.z0), N = gravityAbove(x.z0); if (x.d > 1e-6 && N > 0) { x.lcr = H * x.h / (N * x.d); lam = Math.min(lam, x.lcr); } });
+      var amp = lam >= 10 ? 1 : lam > 1 ? 1 / (1 - 1 / lam) : 3;
+      pdelta[d[0]] = { lcr: lam, amp: amp, basis: lc };
+      if (lam < 10) warn.push('Sway sensitive in ' + d[0] + ': λcr = ' + lam.toFixed(2) + (lam < 4 ? ' < 4 – IS 800 cl 4.4: full second-order analysis / stiffen the frame.' : ' (4–10): lateral effects amplified by ' + amp.toFixed(2) + ' (amplified sway method, IS 800 cl 4.4).'));
+      drift['W' + d[0]] = storeyDrift('W' + d[0], d[1]).map(function (x) { x.lim = x.h / 300; x.ratio = x.d / x.lim; return x; });
+      drift['E' + d[0]] = storeyDrift('E' + d[0], d[1]).map(function (x) { x.d *= st.eq.R; x.lim = 0.004 * x.h; x.ratio = x.d / x.lim; return x; });
+    });
+    // ---- combinations ----
+    var ax = pdelta.X.amp, ay = pdelta.Y.amp, combos = [{ id: 'C1', f: { DL: 1.5, LL: 1.5 }, d: '1.5(DL+LL)' }], n = 2;
+    [['WX', ax], ['WY', ay]].forEach(function (w) { if (!st.wind.on) return; [1, -1].forEach(function (sg) { var s2 = sg > 0 ? '+' : '−'; combos.push({ id: 'C' + n++, f: { DL: 1.2, LL: 1.2, [w[0]]: 1.2 * sg * w[1] }, d: '1.2(DL+LL' + s2 + w[0] + ')' }, { id: 'C' + n++, f: { DL: 1.5, [w[0]]: 1.5 * sg * w[1] }, d: '1.5(DL' + s2 + w[0] + ')' }, { id: 'C' + n++, f: { DL: 0.9, [w[0]]: 1.5 * sg * w[1] }, d: '0.9DL' + s2 + '1.5' + w[0] }); }); });
+    [['EX', ax], ['EY', ay]].forEach(function (e) { if (!st.eq.on) return; [1, -1].forEach(function (sg) { var s2 = sg > 0 ? '+' : '−'; combos.push({ id: 'C' + n++, f: { DL: 1.2, LL: 1.2, [e[0]]: 1.2 * sg * e[1] }, d: '1.2(DL+LL' + s2 + e[0] + ')' }, { id: 'C' + n++, f: { DL: 1.5, [e[0]]: 1.5 * sg * e[1] }, d: '1.5(DL' + s2 + e[0] + ')' }, { id: 'C' + n++, f: { DL: 0.9, [e[0]]: 1.5 * sg * e[1] }, d: '0.9DL' + s2 + '1.5' + e[0] }); }); });
+    // ---- member design (envelope per combo over the member's sub-elements) ----
+    var colAtNode0 = {}; sm.forEach(function (m) { if (m.role === 'column') m.elems.forEach(function (ei) { colAtNode0[elems[ei].i] = 1; colAtNode0[elems[ei].j] = 1; }); });
+    function elemForces(ei, x) { var o = {}; Object.keys(cases).forEach(function (c) { o[c] = A3.forcesAt(res[c].elems[ei], elems[ei], x); }); return o; }
+    sm.forEach(function (m) {
+      var s = S.get(m.sec), worst = null, st5 = [];
+      m.elems.forEach(function (ei) { var L = res.DL.elems[ei].L; [0, 0.25, 0.5, 0.75, 1].forEach(function (t) { st5.push({ ei: ei, f: elemForces(ei, L * t) }); }); });
+      var segL = Math.max.apply(null, m.elems.map(function (ei) { return res.DL.elems[ei].L; }));
+      combos.forEach(function (cb) {
+        var N = 0, Nt = 0, Mz = 0, My = 0, V = 0;
+        st5.forEach(function (sp) { var nn = 0, mz = 0, my = 0, vy = 0, vz = 0; Object.keys(cb.f).forEach(function (c) { var f = sp.f[c], k = cb.f[c]; nn += k * f.N; mz += k * f.Mz; my += k * f.My; vy += k * f.Vy; vz += k * f.Vz; }); N = Math.min(N, nn); Nt = Math.max(Nt, nn); Mz = Math.max(Mz, Math.abs(mz)); My = Math.max(My, Math.abs(my)); V = Math.max(V, Math.abs(vy), Math.abs(vz)); });
+        var r;
+        if (m.role === 'bracing' || m.role === 'web' || m.role === 'strut') r = DS.trussMember(s, 'E250', { C: -N / 1e3, T: Nt / 1e3, M: 0 }, { L: m.L, KLz: m.L, KLy: m.L, nb: 2, wind: true });
+        else {
+          var col = m.role === 'column', KL = col ? st.K * segL : segL, LLT = col ? segL : (m.role === 'floor' || m.role === 'joist' || m.role === 'stringer' ? 0 : segL);
+          r = DS.beamColumn(s, 'E250', { N: (N < -1 ? N : Nt) / 1e3, Mz: Mz / 1e6, My: My / 1e6, V: V / 1e3 }, { KLz: KL, KLy: KL, LLT: LLT, slLimit: col ? 180 : (m.role === 'tie' ? 350 : 0) });
+          r.forces = { N: (N < -1 ? N : Nt) / 1e3, Mz: Mz / 1e6, My: My / 1e6, V: V / 1e3 };
+        }
+        r.combo = cb.id + ' ' + cb.d;
+        if (!worst || r.util > worst.util) worst = r;
+      });
+      if (BEAMS[m.role] && s.Iz && elems[m.elems[0]].ll > 0) {
+        // deflection from the analysis (LL, service): node displacements relative to the member chord + local sag of each sub-element
+        var chain = [elems[m.elems[0]].i].concat(m.elems.map(function (ei) { return elems[ei].j; }));
+        var zA = res.LL.disp[chain[0]][2], zB = res.LL.disp[chain[chain.length - 1]][2], Ltot = m.L, dmax = 0, xs = 0;
+        var supp = [0]; // positions of restrained points along the member
+        chain.forEach(function (ni, k) {
+          if (k) xs += res.DL.elems[m.elems[k - 1]].L;
+          var rel = Math.abs(res.LL.disp[ni][2] - (zA + (zB - zA) * xs / Ltot));
+          var sub = k ? 5 * elems[m.elems[k - 1]].ll * Math.pow(res.DL.elems[m.elems[k - 1]].L, 4) / (384 * 2e5 * s.Iz) : 0;
+          dmax = Math.max(dmax, rel + sub);
+          if (k && k < chain.length - 1 && (fix[ni] || colAtNode0[ni])) supp.push(xs);
+        });
+        supp.push(Ltot); var span = 0; for (var q2 = 1; q2 < supp.length; q2++) span = Math.max(span, supp[q2] - supp[q2 - 1]);
+        var lim = span / 300;
+        worst.checks.push({ name: 'Deflection LL (span/300)', clause: 'Table 6', demand: dmax, capacity: lim, unit: 'mm', ratio: dmax / lim, note: 'from 3D analysis, span between supports ' + Math.round(span) });
+        worst.util = Math.max(worst.util, dmax / lim);
+      }
+      m.res = worst; m.Mu = worst.forces ? worst.forces.Mz : 0; m.Vu = worst.forces ? worst.forces.V : 0; m.udl = elems[m.elems[0]].dl + elems[m.elems[0]].ll; m.span = m.L;
+      if (m.role === 'column') m.P = worst.forces ? Math.abs(Math.min(worst.forces.N, 0)) : 0;
+    });
+    B.members.forEach(function (m) { if (!STRUCT[m.role]) m.res = null; });
+    // ---- reactions & base plates ----
+    var bases = Object.keys(fix).map(Number).map(function (ni) {
+      var env = { P: 0, T: 0, H: 0, M: 0, combo: '' };
+      combos.forEach(function (cb) { var r = [0, 0, 0, 0, 0, 0]; Object.keys(cb.f).forEach(function (c) { var rr = res[c].reac[ni]; if (rr) for (var k = 0; k < 6; k++) r[k] += cb.f[c] * rr[k]; }); if (r[2] / 1e3 > env.P) { env.P = r[2] / 1e3; env.combo = cb.id; } env.T = Math.max(env.T, -r[2] / 1e3); env.H = Math.max(env.H, Math.hypot(r[0], r[1]) / 1e3); env.M = Math.max(env.M, Math.hypot(r[3], r[4]) / 1e6); });
+      var col = sm.filter(function (m) { return m.role === 'column' && (m.ni === ni || m.nj === ni); })[0], s = col ? S.get(col.sec) : { h: 300, b: 250, tf: 12 };
+      var L = Math.ceil((s.h + 200) / 10) * 10, Bw = Math.ceil((s.b + 200) / 10) * 10, fb = 0.6 * 25, pr;
+      for (var it = 0; it < 40; it++) { pr = env.P * 1e3 / (L * Bw) + 6 * env.M * 1e6 / (Bw * L * L); if (pr <= fb) break; L += 25; Bw += 25; }
+      var a = (L - s.h) / 2, tb = Math.max(Math.sqrt(2.5 * pr * a * a * 0.7 * 1.1 / 240), s.tf, 16), lever = s.h + 2 * 40, Tb = Math.max(0, env.M * 1e6 / lever - env.P * 1e3 / 2) / 2 + env.T * 1e3 / 4;
+      var dB = [20, 24, 30, 36].filter(function (d) { return 0.9 * 400 * ({ 20: 245, 24: 353, 30: 561, 36: 817 })[d] / 1.25 >= Tb; })[0] || 36;
+      return { node: ni, at: nodes[ni], col: col ? col.sec : '', P: env.P, T: env.T, H: env.H, M: env.M, combo: env.combo, L: L, B: Bw, t: [16, 20, 25, 32, 40, 50].filter(function (x) { return x >= tb; })[0] || 50, bolts: 4, d: dB, pressure: pr, shearKey: env.H > 0.3 * Math.max(env.P, 1) };
+    });
+    // ---- joints: beam ends framing into columns ----
+    var colAtNode = {}; sm.forEach(function (m) { if (m.role === 'column') m.elems.forEach(function (ei) { colAtNode[elems[ei].i] = m; colAtNode[elems[ei].j] = m; }); });
+    var joints = [];
+    sm.forEach(function (m) {
+      if (!BEAMS[m.role]) return;
+      [[m.ni, 0], [m.nj, 1]].forEach(function (pr2) {
+        var c = colAtNode[pr2[0]]; if (!c) return;
+        var ei = m.elems[pr2[1] ? m.elems.length - 1 : 0], x = pr2[1] ? res.DL.elems[ei].L : 0, V = 0, Mj = 0, Nj = 0;
+        combos.forEach(function (cb) { var vv = 0, mm = 0, nn = 0; Object.keys(cb.f).forEach(function (cs) { var f = A3.forcesAt(res[cs].elems[ei], elems[ei], x); vv += cb.f[cs] * Math.hypot(f.Vy, f.Vz); mm += cb.f[cs] * f.Mz; nn += cb.f[cs] * f.N; }); V = Math.max(V, Math.abs(vv)); if (Math.abs(mm) > Mj) { Mj = Math.abs(mm); Nj = nn; } });
+        var sb = S.get(m.sec), sc = S.get(c.sec), j = { beam: m.sec, col: c.sec, role: m.role, V: V / 1e3, M: Mj / 1e6, at: nodes[pr2[0]] };
+        if (st.joints === 'rigid' && j.M > 5 && sb.type === 'I') {
+          var ep = DT.endPlate('Moment end plate', j.M, j.V, Nj / 1e3, sb, sb.h, sc.b, '8.8', 'E250', true);
+          var Fc = j.M * 1e6 / (sb.h - sb.tf), Fw = (sb.tf + 5 * (sc.tf + 10)) * sc.tw * S.fyOf('E250', sc.tw) / 1.1;
+          j.type = 'Extended end plate (moment)'; j.bolts = ep.nBolts + ' × M' + ep.d + ' Gr 8.8'; j.plate = (ep.bp) + ' × ' + Math.round(sb.h + 2 * ep.ext) + ' × ' + ep.tp; j.weld = ep.flangeWeld + ' / web ' + ep.webWeld; j.inter = ep.inter;
+          j.stiff = Fc > Fw ? 'Column web stiffeners PL' + Math.max(10, Math.ceil(sb.tf / 2) * 2) + ' pair at both beam flanges (Fc ' + (Fc / 1e3).toFixed(0) + ' > Fw ' + (Fw / 1e3).toFixed(0) + ' kN, cl 8.7.4)' : 'No stiffener needed (Fc ' + (Fc / 1e3).toFixed(0) + ' ≤ Fw ' + (Fw / 1e3).toFixed(0) + ' kN)';
+        } else {
+          var cap = DT.boltCap(20, '8.8', Math.min(10, sb.tw || 8), 410, 1), nb = Math.max(2, Math.ceil(j.V * 1e3 / cap.Vdb)), tp = Math.max(8, Math.ceil((sb.tw || 6) / 2) * 2), hp = Math.max(Math.round(0.6 * (sb.h || 200) / 10) * 10, (nb - 1) * 70 + 80);
+          j.type = 'Fin plate (shear)'; j.bolts = nb + ' × M20 Gr 8.8 (1 row @ 70)'; j.plate = '100 × ' + hp + ' × ' + tp; j.weld = '6 mm fillet both sides to column'; j.inter = j.V * 1e3 / (nb * cap.Vdb); j.stiff = '—';
+        }
+        joints.push(j);
+      });
+    });
+    var jg = {}; joints.forEach(function (j) { var k = j.type + '|' + j.beam + '|' + j.col + '|' + j.bolts + '|' + j.plate; if (!jg[k]) jg[k] = Object.assign({ n: 0 }, j); jg[k].n++; jg[k].V = Math.max(jg[k].V, j.V); jg[k].M = Math.max(jg[k].M, j.M); });
+    var jointTypes = Object.keys(jg).map(function (k, i) { var x = jg[k]; x.mark = 'JT' + (i + 1); return x; });
+    // ---- clash check ----
+    var clashes = [], all = B.members.filter(function (m) { return S.get(m.sec); });
+    function rad(m) { var s = S.get(m.sec); return Math.max(s.h || 30, s.b || 30) / 2; }
+    for (var i2 = 0; i2 < all.length; i2++) for (var j2 = i2 + 1; j2 < all.length; j2++) {
+      var A = all[i2], Bm = all[j2]; if (A.obj === Bm.obj) continue;
+      if (Math.max(A.a[0], A.b[0]) + 600 < Math.min(Bm.a[0], Bm.b[0]) || Math.max(Bm.a[0], Bm.b[0]) + 600 < Math.min(A.a[0], A.b[0])) continue;
+      if (Math.max(A.a[1], A.b[1]) + 600 < Math.min(Bm.a[1], Bm.b[1]) || Math.max(Bm.a[1], Bm.b[1]) + 600 < Math.min(A.a[1], A.b[1])) continue;
+      if (Math.max(A.a[2], A.b[2]) + 600 < Math.min(Bm.a[2], Bm.b[2]) || Math.max(Bm.a[2], Bm.b[2]) + 600 < Math.min(A.a[2], A.b[2])) continue;
+      var sd2 = segDist(A.a, A.b, Bm.a, Bm.b), lim2 = (rad(A) + rad(Bm)) * 0.85;
+      if (sd2.d >= lim2) continue;
+      var endA = sd2.s < 0.02 || sd2.s > 0.98, endB = sd2.t < 0.02 || sd2.t > 0.98;
+      if (endA || endB) continue; // connection at a member end
+      if ((A.role === 'handrail' || A.role === 'hrpost') && (Bm.role === 'handrail' || Bm.role === 'hrpost')) continue;
+      clashes.push({ a: A, b: Bm, d: sd2.d, at: sd2.p });
+      if (clashes.length > 200) break;
+    }
+    B.d3 = { settings: st, nodes: nodes.length, elems: elems.length, combos: combos, pdelta: pdelta, drift: drift, bases: bases, joints: joints, jointTypes: jointTypes, clashes: clashes,
+      seismic: { Ah: Ah, T: Tn, W: Wtot, VB: VB, Q: Q }, warnings: warn, bandwidth: res._bw, dof: res._n };
+    B.util = Math.max(0, Math.max.apply(null, B.members.filter(function (m) { return m.res; }).map(function (m) { return m.res.util; }).concat([0])));
+    return B;
+  }
+
+  var api = { analyse3d: analyse3d, settings: settings, segDist: segDist };
+  if (node) module.exports = api; else root.Modeller3D = api;
+})(this);
+
+</script>
+<script>
 /* 3D Structure Modeller UI – STAAD / Tekla / AutoCAD-inspired.
  * Tool palette, plan / elevation / 3D views, grid & end/mid snapping,
  * rubber-band placement, select / move / copy / offset / mirror / delete,
@@ -5783,12 +6608,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   var CLICKS = { column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
 
   var model = load(), hist = new Modeller.History(model), sel = [], tool = 'select', picks = [], B = null, BOMR = null, SH = [], curSheet = 0;
-  var hrStyle = 'pipe2';
+  var hrStyle = 'pipe2', ortho = false, lastMouse = null;
   var view = { mode: 'plan', level: 1, axis: 'y', gi: 0, from: 0, to: 1 }, vb = null, colourUtil = false, out = 'res', cmdHist = [], hidx = -1, v3 = null, inited = false;
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.objects) return s; } catch (e) { } return Modeller.sample(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(model)); } catch (e) { } }
   function commit() { hist.push(model); save(); recompute(); }
-  function recompute() { B = Modeller.analyse(model); BOMR = Modeller.bom(B); markIndex(); }
+  var anaErr = '';
+  function recompute() {
+    anaErr = '';
+    var st = Modeller3D.settings(model);
+    if (st.analysis === '3d') { try { B = Modeller3D.analyse3d(model); } catch (e) { anaErr = e.message; B = Modeller.analyse(model); } }
+    else B = Modeller.analyse(model);
+    BOMR = Modeller.bom(B); markIndex();
+  }
   var markOf = {};
   function markIndex() { markOf = {}; BOMR.marks.forEach(function (m) { markOf[m.role + '|' + m.sec + '|' + m.L] = m.mark; }); }
   function mmark(m) { return markOf[m.role + '|' + m.sec + '|' + Math.round(m.L / 5) * 5] || ''; }
@@ -5804,11 +6636,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       '<div class="mcenter"><div class="cadbar"><button class="small" data-view="plan">Plan</button><button class="small" data-view="elev">Elevation</button><button class="small" data-view="3d">3D</button><span class="sep"></span>' +
       (view.mode === 'plan' ? 'Level <select id="mLevel">' + lvOpts(view.level) + '</select>' : view.mode === 'elev' ? '<select id="mAxis"><option value="y"' + (view.axis === 'y' ? ' selected' : '') + '>Along X (grid A, B…)</option><option value="x"' + (view.axis === 'x' ? ' selected' : '') + '>Along Y (grid 1, 2…)</option></select> <select id="mGrid">' + gOpts + '</select>' : '') +
       '<span class="sep"></span>From <select id="mFrom">' + lvOpts(view.from) + '</select> To <select id="mTo">' + lvOpts(view.to) + '</select><span class="sep"></span>' +
-      '<label class="chip"><input type="checkbox" id="mUtil"' + (colourUtil ? ' checked' : '') + '>colour by utilisation</label><button class="small" id="mFit">⤢ Extents</button><span style="flex:1"></span><span id="mXY" class="mono">X 0 Y 0 Z 0</span></div>' +
+      '<label class="chip" title="F8"><input type="checkbox" id="mOrtho"' + (ortho ? ' checked' : '') + '>ortho</label><label class="chip"><input type="checkbox" id="mUtil"' + (colourUtil ? ' checked' : '') + '>colour by utilisation</label><button class="small" id="mFit">⤢ Extents</button><span style="flex:1"></span><span id="mXY" class="mono">X 0 Y 0 Z 0</span></div>' +
       '<div id="mView" class="mview"></div><div class="cadinfo" id="mPrompt"></div>' +
       '<div class="mcmd"><div id="mLog" class="mlog"></div><input id="mCmd" autocomplete="off" placeholder="Command (HELP): COL A1 GL FL2 ISHB 300 · BEAM A1 A2 FL1 ISMB 300 · STAIR 0,0,0 3000,0,2000 900 · COPY 0,6000 2 · LEVEL FL3 12000"></div></div>' +
       '<div class="mprops" id="mProps"></div></div>' +
-      '<div class="subtabs" id="mOut" style="margin-top:12px">' + [['res', 'Analysis & IS 800 checks'], ['bom', 'BOM & member schedule'], ['dwg', 'Drawings'], ['grid', 'Grids, levels & loads'], ['lib', 'Section & plate library']].map(function (t) { return '<button data-out="' + t[0] + '"' + (t[0] === out ? ' class="active"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div><div id="mOutBody"></div>';
+      '<div class="subtabs" id="mOut" style="margin-top:12px">' + [['res', 'Analysis & IS 800 checks'], ['ana', '3D analysis: loads, P-Δ, drift'], ['conn', 'Joints & base plates'], ['clash', 'Clash check (' + (B.d3 ? B.d3.clashes.length : 0) + ')'], ['bom', 'BOM & member schedule'], ['dwg', 'Drawings'], ['grid', 'Grids, levels & loads'], ['lib', 'Section & plate library']].map(function (t) { return '<button data-out="' + t[0] + '"' + (t[0] === out ? ' class="active"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div><div id="mOutBody"></div>';
     $$('#tab-modeller [data-tool]').forEach(function (b) { b.onclick = function () { setTool(b.getAttribute('data-tool')); }; });
     $$('#tab-modeller [data-act]').forEach(function (b) { b.onclick = function () { if (b.getAttribute('data-act') === 'undo') undo(); else redo(); }; });
     $$('#tab-modeller [data-view]').forEach(function (b) { b.classList.toggle('primary', b.getAttribute('data-view') === view.mode); b.onclick = function () { view.mode = b.getAttribute('data-view'); vb = null; render(); }; });
@@ -5818,6 +6650,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     $('#mFrom').onchange = function (e) { view.from = +e.target.value; };
     $('#mTo').onchange = function (e) { view.to = +e.target.value; };
     $('#mUtil').onchange = function (e) { colourUtil = e.target.checked; draw(); };
+    $('#mOrtho').onchange = function (e) { ortho = e.target.checked; };
     $('#mFit').onclick = function () { vb = null; draw(); };
     $$('#mOut button').forEach(function (b) { b.onclick = function () { out = b.getAttribute('data-out'); $$('#mOut button').forEach(function (x) { x.classList.toggle('active', x === b); }); outBody(); }; });
     var ci = $('#mCmd');
@@ -5854,6 +6687,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     if (U === 'SAMPLE') { model = Modeller.sample(); sel = []; commit(); render(); log('✔ Sample structure loaded'); return; }
     if (U === 'NEW') { model = Modeller.newModel(); sel = []; commit(); render(); return; }
     var last = picks.length ? picks[picks.length - 1] : null;
+    if (/^\d+(\.\d+)?$/.test(line.trim()) && last && lastMouse && (CLICKS[tool] !== undefined || tool === 'handrail')) {
+      var dd = +line.trim(), dir = [lastMouse[0] - last[0], lastMouse[1] - last[1], lastMouse[2] - last[2]], L = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+      if (ortho) { var ab = dir.map(Math.abs), mx = ab.indexOf(Math.max.apply(null, ab)); var sg = Math.sign(dir[mx]) || 1; dir = [0, 0, 0]; dir[mx] = sg; L = 1; }
+      var np = [last[0] + dir[0] / L * dd, last[1] + dir[1] / L * dd, last[2] + dir[2] / L * dd];
+      picks.push(np); log('✔ point at ' + dd + ' mm → ' + np.map(Math.round).join(', '));
+      if (tool !== 'handrail' && picks.length >= (CLICKS[tool] || 1)) { place(); picks = []; }
+      prompt(); return;
+    }
     var msg = Modeller.command(model, line, sel, last);
     log(msg);
     if (msg[0] === '✔') { if (/^(DEL|ERASE|E)\b/i.test(line)) sel = []; commit(); render(); }
@@ -5937,24 +6778,35 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     return pts;
   }
   function snap(pt) {
+    if (ortho && picks.length) { var lp = proj(picks[picks.length - 1]); if (Math.abs(pt[0] - lp[0]) > Math.abs(pt[1] - lp[1])) pt = [pt[0], lp[1]]; else pt = [lp[0], pt[1]]; }
     var tol = vb[2] / 55, best = null;
-    snapPts().forEach(function (p) { var d = Math.hypot(p[0] - pt[0], p[1] - pt[1]); if (d < tol && (!best || d < best.d)) best = { d: d, p: p }; });
+    snapPts().forEach(function (p) { if (ortho && picks.length) { var lp2 = proj(picks[picks.length - 1]); if (Math.abs(p[0] - lp2[0]) > 1 && Math.abs(p[1] - lp2[1]) > 1) return; } var d = Math.hypot(p[0] - pt[0], p[1] - pt[1]); if (d < tol && (!best || d < best.d)) best = { d: d, p: p }; });
     return best ? best.p : [Math.round(pt[0] / 50) * 50, Math.round(pt[1] / 50) * 50];
   }
   function bindView() {
     var svg = $('#mSvg'), drag = null, moved = false;
     svg.addEventListener('wheel', function (e) { e.preventDefault(); var p = svgPt(e), f = e.deltaY < 0 ? 1 / 1.2 : 1.2; vb = [p[0] - (p[0] - vb[0]) * f, p[1] - (p[1] - vb[1]) * f, vb[2] * f, vb[3] * f]; svg.setAttribute('viewBox', vb.join(' ')); }, { passive: false });
-    svg.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, vb: vb.slice() }; moved = false; });
+    svg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    svg.addEventListener('pointerdown', function (e) { var p0 = svgPt(e); drag = { x: e.clientX, y: e.clientY, vb: vb.slice(), box: tool === 'select' && e.button === 0 && !e.altKey, p0: p0, shift: e.shiftKey }; moved = false; });
     svg.addEventListener('pointermove', function (e) {
       var p = svgPt(e), sp = snap(p), w = unproj(sp[0], sp[1]);
       $('#mXY').textContent = 'X ' + Math.round(w[0]) + '  Y ' + Math.round(w[1]) + '  Z ' + Math.round(w[2]);
-      if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; if (moved) { var k = drag.vb[2] / svg.clientWidth; vb[0] = drag.vb[0] - dx * k; vb[1] = drag.vb[1] - dy * k; svg.setAttribute('viewBox', vb.join(' ')); } return; }
+      lastMouse = w;
+      if (drag) {
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+        if (moved && drag.box) { var x0 = Math.min(drag.p0[0], p[0]), y0 = Math.min(drag.p0[1], p[1]), cr = p[0] < drag.p0[0]; $('#mTemp').innerHTML = '<rect x="' + x0 + '" y="' + y0 + '" width="' + Math.abs(p[0] - drag.p0[0]) + '" height="' + Math.abs(p[1] - drag.p0[1]) + '" fill="' + (cr ? 'rgba(61,220,151,.12)' : 'rgba(79,163,255,.12)') + '" stroke="' + (cr ? '#3ddc97' : '#4fa3ff') + '" stroke-dasharray="' + (cr ? '8 5' : '0') + '" vector-effect="non-scaling-stroke"/>'; return; }
+        if (moved) { var k = drag.vb[2] / svg.clientWidth; vb[0] = drag.vb[0] - dx * k; vb[1] = drag.vb[1] - dy * k; svg.setAttribute('viewBox', vb.join(' ')); }
+        return;
+      }
       var t = $('#mTemp'), r = vb[2] / 160;
       t.innerHTML = '<circle cx="' + sp[0] + '" cy="' + sp[1] + '" r="' + r + '" fill="none" stroke="#00e5ff" stroke-width="2" vector-effect="non-scaling-stroke"/>' +
         (picks.length ? (function () { var a = proj(picks[0]); return tool === 'platform' ? '<rect x="' + Math.min(a[0], sp[0]) + '" y="' + Math.min(a[1], sp[1]) + '" width="' + Math.abs(sp[0] - a[0]) + '" height="' + Math.abs(sp[1] - a[1]) + '" fill="rgba(61,220,151,.15)" stroke="#3ddc97" vector-effect="non-scaling-stroke"/>' : '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + sp[0] + '" y2="' + sp[1] + '" stroke="#00e5ff" stroke-width="2" stroke-dasharray="8 6" vector-effect="non-scaling-stroke"/><text x="' + sp[0] + '" y="' + (sp[1] - r * 2) + '" font-size="' + vb[2] / 90 + '" fill="#00e5ff">' + Math.round(Math.hypot(sp[0] - a[0], sp[1] - a[1])) + ' mm</text>'; })() : '');
     });
     svg.addEventListener('pointerup', function (e) {
-      var was = moved; drag = null; if (was) return;
+      var was = moved, dg = drag; drag = null;
+      if (was && dg && dg.box) { boxSelect(dg.p0, svgPt(e), dg.shift); return; }
+      if (was) return;
+      if (e.button !== 0) return;
       var p = svgPt(e);
       if (tool === 'select') { pick(p, e.shiftKey); return; }
       var sp = snap(p), w = unproj(sp[0], sp[1]);
@@ -5967,6 +6819,17 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       if (picks.length >= (CLICKS[tool] || 1)) { place(); picks = []; }
       prompt();
     });
+  }
+  function boxSelect(p0, p1, add) {
+    var x0 = Math.min(p0[0], p1[0]), x1 = Math.max(p0[0], p1[0]), y0 = Math.min(p0[1], p1[1]), y1 = Math.max(p0[1], p1[1]), crossing = p1[0] < p0[0], ids = {};
+    function inside(q) { return q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1; }
+    var byObj = {};
+    B.members.forEach(function (m) { if (!inView(m)) return; var a = proj(m.a), b = proj(m.b), ins = inside(a) && inside(b), touch = inside(a) || inside(b) || inside([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); (byObj[m.obj] = byObj[m.obj] || []).push(crossing ? touch : ins); });
+    Object.keys(byObj).forEach(function (k) { var arr = byObj[k]; if (crossing ? arr.some(Boolean) : arr.every(Boolean)) ids[k] = 1; });
+    if (!add) sel = [];
+    Object.keys(ids).forEach(function (k) { if (sel.indexOf(+k) < 0) sel.push(+k); });
+    log('⬚ ' + (crossing ? 'Crossing' : 'Window') + ' selection: ' + Object.keys(ids).length + ' objects');
+    draw(); props(); prompt();
   }
   function pick(p, add) {
     var best = null, tol = vb[2] / 70;
@@ -6015,7 +6878,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       return;
     }
     if (sel.length > 1) {
-      p.innerHTML = '<h3>' + sel.length + ' objects selected</h3>' + secList() + '<div class="field"><label>Set section for all</label><input id="mSecAll" list="mSecs" placeholder="e.g. ISMB 350"></div><button class="small" id="mApply">Apply</button> <button class="small" id="mDel">Delete</button><div class="field" style="margin-top:8px"><label>Copy / array: dx,dy,dz and count</label><input id="mArr" value="0,6000,0 1"></div><button class="small" id="mArrGo">Copy</button>';
+      p.innerHTML = '<h3>' + sel.length + ' objects selected</h3>' + secList() + '<div class="field"><label>Set section for all</label><input id="mSecAll" list="mSecs" placeholder="e.g. ISMB 350"></div><button class="small" id="mApply">Apply</button> <button class="small" id="mDel">Delete</button> <button class="small" id="mHrAll">＋ Handrail on selected beams</button><div class="field" style="margin-top:8px"><label>Copy / array: dx,dy,dz and count</label><input id="mArr" value="0,6000,0 1"></div><button class="small" id="mArrGo">Copy</button>';
       $('#mApply').onclick = function () { runCmd('SECTION ' + $('#mSecAll').value); };
       $('#mDel').onclick = function () { runCmd('DEL'); };
       $('#mHrAll').onclick = function () { var n = Modeller.handrailOnBeams(model, sel, hrStyle); log('✔ Handrail on ' + n + ' beam(s)'); commit(); draw(); props(); };
@@ -6068,12 +6931,48 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       var cols = B.members.filter(function (m) { return m.role === 'column'; });
       b.innerHTML = '<div class="kpis"><div class="kpi"><div class="v">' + B.members.length + '</div><div class="l">members</div></div><div class="kpi"><div class="v">' + fx(BOMR.total / 1000, 2) + ' t</div><div class="l">steel (incl. grating, plates)</div></div><div class="kpi"><div class="v" style="color:' + (B.util > 1 ? 'var(--bad)' : 'var(--ok)') + '">' + fx(B.util) + '</div><div class="l">max utilisation</div></div><div class="kpi"><div class="v">' + rows.filter(function (m) { return m.res.util > 1; }).length + '</div><div class="l">failing members</div></div></div>' +
         '<div class="card"><button class="primary" id="mAuto">⚡ Auto-size failing members (lightest passing, same family)</button> <span class="muted small">Loads: floors ' + model.loads.floorLL + ' + ' + model.loads.floorDL + ' kN/m², walkways ' + model.loads.walkLL + ', stairs ' + model.loads.stairLL + ' kN/m² (IS 875-2); beam reactions taken down to columns at coincident points; IS 800 bending/shear/deflection & column axial checks.</span></div>' +
-        '<div class="card"><h3>Members (worst first)</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Role</th><th>Section</th><th class="num">L (mm)</th><th class="num">Span</th><th class="num">UDL kN/m</th><th class="num">Mu kNm</th><th class="num">Vu kN</th><th>Util</th></tr>' +
-        rows.slice(0, 200).map(function (m) { return '<tr data-sel="' + m.obj + '" style="cursor:pointer"><td>' + mmark(m) + '</td><td>' + esc(m.role) + '</td><td>' + esc(m.sec) + '</td><td class="num">' + fx(m.L, 0) + '</td><td class="num">' + fx(m.span, 0) + '</td><td class="num">' + fx(m.udl, 2) + '</td><td class="num">' + fx(m.Mu, 1) + '</td><td class="num">' + fx(m.Vu, 1) + '</td><td>' + ubar(m.res.util) + '</td></tr>'; }).join('') + '</table></div></div>' +
+        '<div class="card"><h3>Members (worst first)</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Role</th><th>Section</th><th class="num">L (mm)</th><th class="num">Span</th><th class="num">UDL kN/m</th><th class="num">Mu kNm</th><th class="num">Vu kN</th><th>Governing</th><th>Util</th></tr>' +
+        rows.slice(0, 200).map(function (m) { return '<tr data-sel="' + m.obj + '" style="cursor:pointer"><td>' + mmark(m) + '</td><td>' + esc(m.role) + '</td><td>' + esc(m.sec) + '</td><td class="num">' + fx(m.L, 0) + '</td><td class="num">' + fx(m.span, 0) + '</td><td class="num">' + fx(m.udl, 2) + '</td><td class="num">' + fx(m.Mu, 1) + '</td><td class="num">' + fx(m.Vu, 1) + '</td><td class="small">' + esc(m.res.combo || '') + '</td><td>' + ubar(m.res.util) + '</td></tr>'; }).join('') + '</table></div></div>' +
         '<div class="card"><h3>Columns – load take-down</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Section</th><th class="num">Base (x, y)</th><th class="num">Height</th><th class="num">Pu (kN)</th><th class="num">Beams framing</th><th>Util</th></tr>' +
         cols.map(function (m) { return '<tr data-sel="' + m.obj + '" style="cursor:pointer"><td>' + mmark(m) + '</td><td>' + esc(m.sec) + '</td><td class="num">' + Math.round(m.a[0]) + ', ' + Math.round(m.a[1]) + '</td><td class="num">' + fx(m.L, 0) + '</td><td class="num">' + fx(m.P, 1) + '</td><td class="num">' + m.feeds.length + '</td><td>' + ubar(m.res ? m.res.util : 0) + '</td></tr>'; }).join('') + '</table></div></div>';
       $('#mAuto').onclick = autoSize;
       $$('#mOutBody [data-sel]').forEach(function (r) { r.onclick = function () { sel = [+r.getAttribute('data-sel')]; draw(); props(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
+    } else if (out === 'ana') {
+      var st = Modeller3D.settings(model), d3 = B.d3;
+      var sel2 = function (id, v, opts) { return '<select id="' + id + '">' + opts.map(function (q) { return '<option value="' + q[0] + '"' + (String(v) === String(q[0]) ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select>'; };
+      var h = (anaErr ? '<div class="card" style="background:var(--badbg);color:var(--bad)">3D analysis failed: ' + esc(anaErr) + ' – simple take-down results shown.</div>' : '') +
+        '<div class="grid"><div class="card"><h3>Analysis settings</h3><table>' +
+        '<tr><td>Analysis</td><td>' + sel2('sA', st.analysis, [['3d', '3D space frame (all combos)'], ['simple', 'Simple take-down']]) + '</td></tr>' +
+        '<tr><td>Column bases</td><td>' + sel2('sB', st.base, [['fixed', 'Fixed'], ['pinned', 'Pinned']]) + '</td></tr>' +
+        '<tr><td>Beam–column joints</td><td>' + sel2('sJ', st.joints, [['rigid', 'Rigid (moment)'], ['pinned', 'Pinned (shear)']]) + '</td></tr>' +
+        '<tr><td>Column K (with amplified sway)</td><td><input id="sK" type="number" step="0.05" value="' + st.K + '"></td></tr></table></div>' +
+        '<div class="card"><h3>Wind – IS 875 (Part 3):2015</h3><table><tr><td>Apply</td><td>' + sel2('wOn', st.wind.on, [['true', 'Yes'], ['false', 'No']]) + '</td></tr><tr><td>Vb (m/s)</td><td><input id="wVb" type="number" value="' + st.wind.Vb + '"></td></tr><tr><td>Terrain</td><td>' + sel2('wT', st.wind.terrain, [[1, '1'], [2, '2'], [3, '3'], [4, '4']]) + '</td></tr>' +
+        '<tr><td>Structure</td><td>' + sel2('wM', st.wind.mode, [['open', 'Open frame (force coeff. on members)'], ['clad', 'Clad (pressure on perimeter columns)']]) + '</td></tr><tr><td>Cf / shielding η</td><td><input id="wCf" type="number" step="0.1" value="' + st.wind.Cf + '" style="width:45%"> <input id="wSh" type="number" step="0.05" value="' + st.wind.shield + '" style="width:45%"></td></tr></table></div>' +
+        '<div class="card"><h3>Earthquake – IS 1893 (Part 1):2016</h3><table><tr><td>Apply</td><td>' + sel2('eOn', st.eq.on, [['true', 'Yes'], ['false', 'No']]) + '</td></tr><tr><td>Zone</td><td>' + sel2('eZ', st.eq.zone, [['II', 'II'], ['III', 'III'], ['IV', 'IV'], ['V', 'V']]) + '</td></tr><tr><td>Soil</td><td>' + sel2('eS', st.eq.soil, [['I', 'I'], ['II', 'II'], ['III', 'III']]) + '</td></tr><tr><td>I / R</td><td><input id="eI" type="number" step="0.1" value="' + st.eq.I + '" style="width:45%"> <input id="eR" type="number" step="0.5" value="' + st.eq.R + '" style="width:45%"></td></tr></table></div></div>' +
+        '<div class="card"><button class="primary" id="sApply">Apply settings & re-analyse</button></div>';
+      if (d3) {
+        h += '<div class="kpis"><div class="kpi"><div class="v">' + d3.nodes + ' / ' + d3.elems + '</div><div class="l">nodes / elements</div></div><div class="kpi"><div class="v">' + d3.combos.length + '</div><div class="l">load combinations</div></div><div class="kpi"><div class="v">' + fx(d3.seismic.Ah, 4) + '</div><div class="l">Ah (T = ' + fx(d3.seismic.T, 3) + ' s)</div></div><div class="kpi"><div class="v">' + fx(d3.seismic.VB, 1) + ' kN</div><div class="l">seismic base shear (W ' + fx(d3.seismic.W, 0) + ' kN)</div></div>' +
+          ['X', 'Y'].map(function (k) { var p = d3.pdelta[k]; return '<div class="kpi"><div class="v" style="color:' + (p.lcr < 4 ? 'var(--bad)' : p.lcr < 10 ? 'var(--warn)' : 'var(--ok)') + '">λcr ' + (isFinite(p.lcr) ? fx(p.lcr, 1) : '∞') + '</div><div class="l">P-Δ ' + k + ' (amplifier ' + fx(p.amp, 2) + ')</div></div>'; }).join('') + '</div>';
+        if (d3.warnings.length) h += '<div class="card" style="background:var(--warnbg);color:var(--warn)">⚠ ' + d3.warnings.map(esc).join('<br>⚠ ') + '</div>';
+        h += '<div class="card"><h3>Storey drift</h3><table><tr><th>Case</th><th>Storey</th><th class="num">Drift (mm)</th><th class="num">Limit</th><th>Ratio</th></tr>' + Object.keys(d3.drift).map(function (c) { return d3.drift[c].map(function (x) { return '<tr><td>' + c + (c[0] === 'E' ? ' (× R, 0.004h, IS 1893 cl 7.11.1)' : ' (h/300)') + '</td><td>' + x.z0 + ' – ' + x.z1 + '</td><td class="num">' + fx(x.d, 1) + '</td><td class="num">' + fx(x.lim, 1) + '</td><td>' + ubar(x.ratio) + '</td></tr>'; }).join(''); }).join('') + '</table></div>';
+        h += '<div class="card"><h3>Load combinations (IS 800 Table 4 · IS 1893 cl 6.3)</h3><p class="small">' + d3.combos.map(function (c) { return c.id + ': ' + esc(c.d); }).join(' · ') + '</p><p class="small muted">Lateral cases include the P-Δ amplifier where λcr &lt; 10. Seismic storey forces: ' + Object.keys(d3.seismic.Q).map(function (z) { return 'z ' + z + ': ' + fx(d3.seismic.Q[z], 1) + ' kN'; }).join(', ') + '.</p></div>';
+      }
+      b.innerHTML = h;
+      $('#sApply').onclick = function () { st.analysis = $('#sA').value; st.base = $('#sB').value; st.joints = $('#sJ').value; st.K = +$('#sK').value || 1;
+        st.wind = { on: $('#wOn').value === 'true', Vb: +$('#wVb').value, terrain: +$('#wT').value, mode: $('#wM').value, Cf: +$('#wCf').value, shield: +$('#wSh').value };
+        st.eq = { on: $('#eOn').value === 'true', zone: $('#eZ').value, soil: $('#eS').value, I: +$('#eI').value, R: +$('#eR').value }; commit(); render(); out = 'ana'; outBody(); log('✔ Re-analysed (' + (B.d3 ? B.d3.combos.length + ' combinations' : 'simple') + ')'); };
+    } else if (out === 'conn') {
+      var d3c = B.d3;
+      if (!d3c) { b.innerHTML = '<div class="card">Switch analysis to 3D (3D analysis tab) to design joints and base plates.</div>'; return; }
+      b.innerHTML = '<div class="card"><h3>Beam-to-column joint types (IS 800 cl 10)</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Type</th><th>Beam → column</th><th class="num">Nos</th><th class="num">V (kN)</th><th class="num">M (kNm)</th><th>Bolts</th><th>Plate</th><th>Welds</th><th>Column stiffeners</th><th>Util</th></tr>' +
+        d3c.jointTypes.map(function (j) { return '<tr><td><b>' + j.mark + '</b></td><td>' + esc(j.type) + '</td><td>' + esc(j.beam) + ' → ' + esc(j.col) + '</td><td class="num">' + j.n + '</td><td class="num">' + fx(j.V, 1) + '</td><td class="num">' + fx(j.M, 1) + '</td><td>' + esc(j.bolts) + '</td><td>' + esc(j.plate) + '</td><td class="small">' + esc(j.weld) + '</td><td class="small">' + esc(j.stiff) + '</td><td>' + ubar(j.inter || 0) + '</td></tr>'; }).join('') + '</table></div></div>' +
+        '<div class="card"><h3>Base plates & anchor bolts (IS 800 cl 7.4)</h3><div class="tablewrap"><table><tr><th>Location (x, y)</th><th>Column</th><th class="num">P (kN)</th><th class="num">Uplift</th><th class="num">H (kN)</th><th class="num">M (kNm)</th><th>Plate L × B × t</th><th>Anchors</th><th class="num">Bearing (MPa)</th><th>Shear key</th></tr>' +
+        d3c.bases.map(function (p) { return '<tr><td>' + p.at[0] + ', ' + p.at[1] + '</td><td>' + esc(p.col) + '</td><td class="num">' + fx(p.P, 1) + '</td><td class="num">' + fx(p.T, 1) + '</td><td class="num">' + fx(p.H, 1) + '</td><td class="num">' + fx(p.M, 1) + '</td><td>' + p.L + ' × ' + p.B + ' × ' + p.t + '</td><td>4 × M' + p.d + ' Gr 4.6</td><td class="num">' + fx(p.pressure, 2) + '</td><td>' + (p.shearKey ? '<span class="pill warn">ISMB 100 key</span>' : '—') + '</td></tr>'; }).join('') + '</table></div></div>';
+    } else if (out === 'clash') {
+      var cl = B.d3 ? B.d3.clashes : [];
+      b.innerHTML = '<div class="card"><h3>Clash check – members that overlap without being connected</h3>' + (cl.length ? '<table><tr><th>#</th><th>Member A</th><th>Member B</th><th class="num">Axis distance (mm)</th><th>Location (x, y, z)</th><th></th></tr>' +
+        cl.map(function (c, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(c.a.role + ' ' + c.a.sec) + ' (#' + c.a.obj + ')</td><td>' + esc(c.b.role + ' ' + c.b.sec) + ' (#' + c.b.obj + ')</td><td class="num">' + fx(c.d, 0) + '</td><td>' + c.at.map(Math.round).join(', ') + '</td><td><button class="small" data-cl="' + i + '">select</button></td></tr>'; }).join('') + '</table>' : '<p><span class="pill ok">No clashes found</span></p>') + '</div>';
+      $$('[data-cl]').forEach(function (x) { x.onclick = function () { var c = cl[+x.getAttribute('data-cl')]; sel = [c.a.obj, c.b.obj]; draw(); props(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
     } else if (out === 'bom') {
       var M = BOMR;
       b.innerHTML = '<div class="card"><button id="mCsv">⬇ BOM (CSV)</button></div><div class="grid"><div class="card"><h3>Sections</h3><table><tr><th>Section</th><th class="num">Pieces</th><th class="num">Length (m)</th><th class="num">kg</th></tr>' + M.sections.map(function (s) { return '<tr><td>' + esc(s.sec) + '</td><td class="num">' + s.n + '</td><td class="num">' + fx(s.len, 1) + '</td><td class="num">' + fx(s.wt, 0) + '</td></tr>'; }).join('') + '</table></div>' +
@@ -6191,6 +7090,23 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       B.members.forEach(function (m) { var a = P2(m.a), b2 = P2(m.b); iso.line(vi.X(a[0]), vi.Y(a[1]), vi.X(b2[0]), vi.Y(b2[1]), m.role === 'column' || m.role === 'floor' ? 'b' : m.role === 'handrail' || m.role === 'rung' ? 't' : m.role === 'bracing' || m.role === 'web' ? 'r' : 'm'); });
     }
     out2.push(iso);
+    if (B.d3) {
+      var js = sheet('ST-J1', 'Joint & base plate details', 'TYPICAL JOINT DETAILS AND BASE PLATE SCHEDULE (FROM 3D ANALYSIS)');
+      B.d3.jointTypes.slice(0, 4).forEach(function (j, i) {
+        var cx = 40 + i * 95, cy = 70, sb = Sections.get(j.beam) || { h: 300, b: 140 }, sc2 = Sections.get(j.col) || { h: 300, b: 250 }, k = 55 / Math.max(sb.h + 200, 400), mom = j.type.indexOf('end plate') >= 0;
+        js.text(cx - 25, 30, j.mark + ' – ' + j.type, 2.3, 'start', 'tb');
+        js.rect(cx - 25, 38, Math.max(sc2.h * k, 6), 80, 'm', '#c9d6ea');
+        var bx = cx - 25 + Math.max(sc2.h * k, 6) + (mom ? 2 : 0);
+        if (mom) js.rect(bx - 2, cy - (sb.h / 2 + 60) * k, 2, (sb.h + 120) * k, 'm', '#777'); else js.rect(bx, cy - sb.h * 0.3 * k, 22, sb.h * 0.6 * k, 't', '#f3e7c9');
+        js.rect(bx + (mom ? 0 : 8), cy - sb.h / 2 * k, 40, sb.h * k, 'm', '#dde4ee');
+        if (mom && j.stiff.indexOf('stiffeners PL') >= 0) { js.line(cx - 25, cy - sb.h / 2 * k, bx - 2, cy - sb.h / 2 * k, 'b'); js.line(cx - 25, cy + sb.h / 2 * k, bx - 2, cy + sb.h / 2 * k, 'b'); }
+        js.text(cx - 25, 125, j.beam + ' → ' + j.col + ' (' + j.n + ' nos)', 2, 'start'); js.text(cx - 25, 129, j.bolts, 2, 'start'); js.text(cx - 25, 133, 'Plate ' + j.plate, 2, 'start'); js.text(cx - 25, 137, j.stiff.slice(0, 48), 1.8, 'start');
+      });
+      js.text(20, 148, 'BASE PLATE SCHEDULE', 2.5, 'start', 'tb');
+      js.table(20, 150, [{ h: 'Grid x,y', w: 28 }, { h: 'Column', w: 26 }, { h: 'P kN', w: 14 }, { h: 'M kNm', w: 14 }, { h: 'H kN', w: 14 }, { h: 'Plate', w: 30 }, { h: 'Anchors', w: 22 }], B.d3.bases.slice(0, 14).map(function (p) { return [p.at[0] + ',' + p.at[1], p.col, fx(p.P, 0), fx(p.M, 1), fx(p.H, 1), p.L + '×' + p.B + '×' + p.t, '4×M' + p.d]; }), 3.8);
+      Drawings.notes(js, 230, 150, ['Bolts Gr 8.8 (IS 1367 / IS 4000) for joints; anchors Gr 4.6.', 'End plates & stiffeners IS 2062 E250; fillet welds IS 816.', 'Joint forces: envelope of all IS 800 / IS 1893 combinations.']);
+      out2.push(js);
+    }
     // schedule
     var bs = sheet('ST-B1', 'Member schedule & BOM', 'MEMBER SCHEDULE AND BILL OF MATERIALS');
     var rows = BOMR.marks.map(function (x) { return [x.mark, x.role, x.sec, x.L, x.qty, fx(x.wt, 1), fx(x.wt * x.qty, 0)]; });
@@ -6208,6 +7124,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     if (e.key === 'Escape') { picks = []; tool = 'select'; render(); }
     else if (e.key === 'Enter' && tool === 'handrail' && picks.length >= 2) { place(); picks = []; prompt(); }
     else if (e.key === 'Delete') { if (sel.length) runCmd('DEL'); }
+    else if (e.key === 'F8') { e.preventDefault(); ortho = !ortho; if ($('#mOrtho')) $('#mOrtho').checked = ortho; log('Ortho ' + (ortho ? 'ON' : 'OFF')); }
     else if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
     else if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
   });
@@ -6718,6 +7635,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       h += '<div class="card codegrp"><h3>' + esc(grp.group) + '</h3><table><tr><th style="width:170px">Code</th><th style="width:28%">Title</th><th style="width:100px">Use</th><th>How it is used in this app</th></tr>' +
         grp.items.map(function (i) { return '<tr><td><b>' + esc(i[0]) + '</b></td><td>' + esc(i[1]) + '</td><td>' + lbl[i[2]] + '</td><td class="small">' + esc(i[3]) + '</td></tr>'; }).join('') + '</table></div>';
     });
+    if (window.Validate) {
+      var vr = Validate.run(), np = vr.filter(function (r) { return r.pass; }).length;
+      h = '<div class="card"><h3>✅ Validation pack <span class="muted small">run live on every start – solver & code formulae vs closed-form answers</span> <span class="pill ' + (np === vr.length ? 'ok' : 'bad') + '">' + np + ' / ' + vr.length + ' pass</span></h3><table><tr><th>Group</th><th>Problem</th><th>Reference</th><th class="num">Expected</th><th class="num">This app</th><th>Unit</th><th class="num">Error</th><th></th></tr>' +
+        vr.map(function (r) { return '<tr><td class="small">' + esc(r.group) + '</td><td>' + esc(r.name) + '</td><td class="small muted">' + esc(r.ref) + '</td><td class="num">' + r.expected.toFixed(3) + '</td><td class="num">' + r.got.toFixed(3) + '</td><td>' + esc(r.unit) + '</td><td class="num">' + (r.err * 100).toFixed(2) + ' %</td><td>' + (r.pass ? '<span class="pill ok">PASS</span>' : '<span class="pill bad">FAIL</span>') + '</td></tr>'; }).join('') + '</table></div>' + h;
+    }
     $('#tab-codes').innerHTML = h;
   }
 
@@ -6772,6 +7694,21 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     $$('#projModal [data-pd]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this project?')) return; var l2 = projects(); l2.splice(+b.getAttribute('data-pd'), 1); setProjects(l2); showProjects(); }; });
   }
   $('#btnProj').onclick = showProjects;
+  /* ---------------- company / report template title block ---------------- */
+  var CKEY = 'is-steel-company';
+  function loadCo() { try { Drawings.company = JSON.parse(localStorage.getItem(CKEY)) || null; } catch (e) { Drawings.company = null; } }
+  loadCo();
+  $('#btnCo').onclick = function () {
+    var c = Drawings.company || {}, m = $('#projModal');
+    var fl = [['name', 'Company / consultant name', 'e.g. ABC Structural Consultants'], ['logo', 'Logo initials (up to 4 letters)', 'ABC'], ['address', 'Address line', 'Plot 12, Industrial Area, Bokaro'], ['client', 'Default client', ''], ['designer', 'Drawn / designed by', ''], ['checker', 'Checked by', ''], ['approver', 'Approved by', ''], ['rev', 'Revision', '0'], ['note', 'Footer note (e.g. confidentiality)', 'Do not scale. All dimensions in mm.']];
+    m.innerHTML = '<div class="mbox"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🏢 Drawing title block / report template</h3><button id="coClose">✕</button></div><p class="small muted">Printed on every A3 sheet (PDF, SVG, DXF, print) of the building, member designer and 3D modeller. Stored on this PC.</p><div class="row2">' +
+      fl.map(function (f) { return '<div class="field"><label>' + f[1] + '</label><input data-co="' + f[0] + '" value="' + esc(c[f[0]] || '') + '" placeholder="' + esc(f[2]) + '"></div>'; }).join('') +
+      '</div><div style="display:flex;gap:6px;margin-top:8px"><button class="primary" id="coSave">Save & redraw</button><button id="coClear">Clear</button></div></div>';
+    m.hidden = false;
+    $('#coClose').onclick = function () { m.hidden = true; };
+    $('#coClear').onclick = function () { localStorage.removeItem(CKEY); loadCo(); m.hidden = true; run(); };
+    $('#coSave').onclick = function () { var o = {}; $$('#projModal [data-co]').forEach(function (e) { if (e.value.trim()) o[e.getAttribute('data-co')] = e.value.trim(); }); localStorage.setItem(CKEY, JSON.stringify(o)); loadCo(); m.hidden = true; run(); if (window.GirderUI && GirderUI.refresh) GirderUI.refresh(); };
+  };
   window.AppAPI = { selectTruss: function (tt) {
     state.inp.system = 'TRUSS'; state.inp.trussType = tt; state.override = {}; state.inp.slopeRatio = tt === 'PARALLEL' ? 10 : 4;
     save(); renderInput(); renderStock(); run(); var b = document.querySelector('#tabs button[data-tab=input]'); if (b) b.click(); window.scrollTo(0, 0);

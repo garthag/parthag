@@ -69,7 +69,8 @@
       return y + rh * (rows.length + 1);
     },
     frame: function () {
-      var o = this.o, inp = o.inp;
+      var o = this.o, inp = Object.assign({}, o.inp), C = api.company || {};
+      ['designer', 'checker', 'approver', 'client'].forEach(function (k) { if (!inp[k] && C[k]) inp[k] = C[k]; });
       this.rect(5, 5, W - 10, H - 10, 'b'); this.rect(15, 8, W - 23, H - 16, 'm');
       var tx = W - 8 - 150, ty = H - 8 - 42;
       this.rect(tx, ty, 150, 42, 'b');
@@ -79,7 +80,15 @@
       this.text(tx + 2, ty + 13.5, 'CLIENT: ' + (inp.client || '-') + '   LOCATION: ' + (inp.location || '-'), 2.3);
       this.text(tx + 2, ty + 21.5, this.title.toUpperCase(), 3, 'start', 'tb');
       this.text(tx + 2, ty + 29, 'DRG NO: ' + this.no, 2.6, 'start', 'tb');
-      this.text(tx + 77, ty + 29, 'REV: 0   SCALE: NTS   SIZE: A3', 2.3);
+      this.text(tx + 77, ty + 29, 'REV: ' + (C.rev || '0') + '   SCALE: NTS   SIZE: A3', 2.3);
+      if (C.name) {
+        this.rect(tx, ty - 13, 150, 13, 'b', C.color || '#eef3fa');
+        if (C.logo) { this.rect(tx + 2, ty - 11.5, 16, 10, 'm', '#dbe8f7'); this.text(tx + 10, ty - 4.8, String(C.logo).slice(0, 4).toUpperCase(), 3.6, 'middle', 'tb'); }
+        var cx = tx + (C.logo ? 21 : 2);
+        this.text(cx, ty - 7.2, String(C.name).toUpperCase(), 3.2, 'start', 'tb');
+        if (C.address) this.text(cx, ty - 2.6, C.address, 1.9);
+      }
+      if (C.note) this.text(tx - 3, H - 10, C.note, 1.8, 'end');
       this.text(tx + 2, ty + 39, 'DRAWN: ' + (inp.designer || '-') + '  CHKD: ' + (inp.checker || '-'), 2.1);
       this.text(tx + 77, ty + 39, 'APPD: ' + (inp.approver || '-'), 2.1);
       this.text(tx + 114, ty + 39, 'JOB: ' + (inp.jobNo || '-'), 2.1);
@@ -935,6 +944,6 @@
     return s.join('');
   }
 
-  var api = { all: all, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll, view: view, partTable: partTable, notes: notes };
+  var api = { company: null, all: all, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll, view: view, partTable: partTable, notes: notes };
   if (node) module.exports = api; else root.Drawings = api;
 })(this);

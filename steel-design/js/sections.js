@@ -192,11 +192,31 @@
       rmin: d / 4, rz: d / 4, ry: d / 4, perim: Math.PI * d, tf: d, tw: d };
   }
 
+  // IS 12778:2004 parallel-flange sections (NPB ≈ IPE, WPB ≈ HE A): h, b, tw, tf, r
+  var NPB = [[100,55,4.1,5.7,7],[120,64,4.4,6.3,7],[140,73,4.7,6.9,7],[160,82,5.0,7.4,9],[180,91,5.3,8.0,9],[200,100,5.6,8.5,12],[220,110,5.9,9.2,12],
+    [240,120,6.2,9.8,15],[270,135,6.6,10.2,15],[300,150,7.1,10.7,15],[330,160,7.5,11.5,18],[360,170,8.0,12.7,18],[400,180,8.6,13.5,21],[450,190,9.4,14.6,21],
+    [500,200,10.2,16.0,21],[550,210,11.1,17.2,24],[600,220,12.0,19.0,24]];
+  var WPB = [[96,100,5,8,12],[114,120,5,8,12],[133,140,5.5,8.5,12],[152,160,6,9,15],[171,180,6,9.5,15],[190,200,6.5,10,18],[210,220,7,11,18],[230,240,7.5,12,21],
+    [250,260,7.5,12.5,24],[270,280,8,13,24],[290,300,8.5,14,27],[310,300,9,15.5,27],[330,300,9.5,16.5,27],[350,300,10,17.5,27],[390,300,11,19,27],[440,300,11.5,21,27],[490,300,12,23,27],[590,300,13,25,27]];
+  function parallel(r, fam) {
+    var h = r[0], b = r[1], tw = r[2], tf = r[3], rr = r[4], hw = h - 2 * tf, fil = (4 - Math.PI) * rr * rr;
+    var A = 2 * b * tf + hw * tw + fil;
+    var Iz = (b * Math.pow(h, 3) - (b - tw) * Math.pow(hw, 3)) / 12 + fil * Math.pow(hw / 2 - 0.2234 * rr, 2);
+    var Iy = 2 * tf * Math.pow(b, 3) / 12 + hw * Math.pow(tw, 3) / 12 + fil * Math.pow(tw / 2 + 0.2234 * rr, 2);
+    var w = A * STEEL_DENSITY / 1e6;
+    var s = { name: fam + ' ' + h + 'x' + b + 'x' + (Math.round(w * 10) / 10), family: fam, type: 'I', rolled: true, h: h, b: b, tf: tf, tw: tw, A: A, w: r1(w),
+      Iz: Iz, Iy: Iy, Zez: 2 * Iz / h, Zey: 2 * Iy / b, Zpz: b * tf * (h - tf) + tw * hw * hw / 4 + fil * (hw / 2 - 0.2234 * rr), Zpy: tf * b * b / 2 + hw * tw * tw / 4,
+      It: (2 * b * Math.pow(tf, 3) + hw * Math.pow(tw, 3)) / 3 };
+    s.Iw = Iy * Math.pow(h - tf, 2) / 4; s.rz = Math.sqrt(Iz / A); s.ry = Math.sqrt(Iy / A); s.rmin = s.ry; s.perim = 2 * h + 4 * b - 2 * tw;
+    return s;
+  }
   var LIB = [];
   ISMB.forEach(function (r) { LIB.push(fromTable(r, 'ISMB', 'I')); });
   ISWB.forEach(function (r) { LIB.push(fromTable(r, 'ISWB', 'I')); });
   ISHB.forEach(function (r) { LIB.push(fromTable(r, 'ISHB', 'I')); });
   ISMC.forEach(function (r) { LIB.push(fromTable(r, 'ISMC', 'C')); });
+  NPB.forEach(function (r) { LIB.push(parallel(r, 'NPB')); });
+  WPB.forEach(function (r) { LIB.push(parallel(r, 'WPB')); });
   ISA.forEach(function (r) { LIB.push(angle(r[0], r[1])); });
   SHS.forEach(function (r) { LIB.push(rhs(r[0], r[1], r[2], 'SHS')); });
   RHS.forEach(function (r) { LIB.push(rhs(r[1], r[0], r[2], 'RHS')); });
@@ -239,6 +259,8 @@
     { id: 'ISWB', label: 'ISWB – Wide flange beams', code: 'IS 808:2021' },
     { id: 'ISHB', label: 'ISHB – Column sections', code: 'IS 808:2021' },
     { id: 'ISMC', label: 'ISMC – Channels', code: 'IS 808:2021' },
+    { id: 'NPB', label: 'NPB – Parallel-flange beams', code: 'IS 12778:2004' },
+    { id: 'WPB', label: 'WPB – Parallel-flange columns', code: 'IS 12778:2004' },
     { id: 'ISA', label: 'ISA – Equal angles', code: 'IS 808:2021' },
     { id: 'SHS', label: 'SHS – Square hollow', code: 'IS 4923:2017' },
     { id: 'RHS', label: 'RHS – Rectangular hollow', code: 'IS 4923:2017' },

@@ -499,6 +499,11 @@
       h += '<div class="card codegrp"><h3>' + esc(grp.group) + '</h3><table><tr><th style="width:170px">Code</th><th style="width:28%">Title</th><th style="width:100px">Use</th><th>How it is used in this app</th></tr>' +
         grp.items.map(function (i) { return '<tr><td><b>' + esc(i[0]) + '</b></td><td>' + esc(i[1]) + '</td><td>' + lbl[i[2]] + '</td><td class="small">' + esc(i[3]) + '</td></tr>'; }).join('') + '</table></div>';
     });
+    if (window.Validate) {
+      var vr = Validate.run(), np = vr.filter(function (r) { return r.pass; }).length;
+      h = '<div class="card"><h3>✅ Validation pack <span class="muted small">run live on every start – solver & code formulae vs closed-form answers</span> <span class="pill ' + (np === vr.length ? 'ok' : 'bad') + '">' + np + ' / ' + vr.length + ' pass</span></h3><table><tr><th>Group</th><th>Problem</th><th>Reference</th><th class="num">Expected</th><th class="num">This app</th><th>Unit</th><th class="num">Error</th><th></th></tr>' +
+        vr.map(function (r) { return '<tr><td class="small">' + esc(r.group) + '</td><td>' + esc(r.name) + '</td><td class="small muted">' + esc(r.ref) + '</td><td class="num">' + r.expected.toFixed(3) + '</td><td class="num">' + r.got.toFixed(3) + '</td><td>' + esc(r.unit) + '</td><td class="num">' + (r.err * 100).toFixed(2) + ' %</td><td>' + (r.pass ? '<span class="pill ok">PASS</span>' : '<span class="pill bad">FAIL</span>') + '</td></tr>'; }).join('') + '</table></div>' + h;
+    }
     $('#tab-codes').innerHTML = h;
   }
 
@@ -553,6 +558,21 @@
     $$('#projModal [data-pd]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this project?')) return; var l2 = projects(); l2.splice(+b.getAttribute('data-pd'), 1); setProjects(l2); showProjects(); }; });
   }
   $('#btnProj').onclick = showProjects;
+  /* ---------------- company / report template title block ---------------- */
+  var CKEY = 'is-steel-company';
+  function loadCo() { try { Drawings.company = JSON.parse(localStorage.getItem(CKEY)) || null; } catch (e) { Drawings.company = null; } }
+  loadCo();
+  $('#btnCo').onclick = function () {
+    var c = Drawings.company || {}, m = $('#projModal');
+    var fl = [['name', 'Company / consultant name', 'e.g. ABC Structural Consultants'], ['logo', 'Logo initials (up to 4 letters)', 'ABC'], ['address', 'Address line', 'Plot 12, Industrial Area, Bokaro'], ['client', 'Default client', ''], ['designer', 'Drawn / designed by', ''], ['checker', 'Checked by', ''], ['approver', 'Approved by', ''], ['rev', 'Revision', '0'], ['note', 'Footer note (e.g. confidentiality)', 'Do not scale. All dimensions in mm.']];
+    m.innerHTML = '<div class="mbox"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🏢 Drawing title block / report template</h3><button id="coClose">✕</button></div><p class="small muted">Printed on every A3 sheet (PDF, SVG, DXF, print) of the building, member designer and 3D modeller. Stored on this PC.</p><div class="row2">' +
+      fl.map(function (f) { return '<div class="field"><label>' + f[1] + '</label><input data-co="' + f[0] + '" value="' + esc(c[f[0]] || '') + '" placeholder="' + esc(f[2]) + '"></div>'; }).join('') +
+      '</div><div style="display:flex;gap:6px;margin-top:8px"><button class="primary" id="coSave">Save & redraw</button><button id="coClear">Clear</button></div></div>';
+    m.hidden = false;
+    $('#coClose').onclick = function () { m.hidden = true; };
+    $('#coClear').onclick = function () { localStorage.removeItem(CKEY); loadCo(); m.hidden = true; run(); };
+    $('#coSave').onclick = function () { var o = {}; $$('#projModal [data-co]').forEach(function (e) { if (e.value.trim()) o[e.getAttribute('data-co')] = e.value.trim(); }); localStorage.setItem(CKEY, JSON.stringify(o)); loadCo(); m.hidden = true; run(); if (window.GirderUI && GirderUI.refresh) GirderUI.refresh(); };
+  };
   window.AppAPI = { selectTruss: function (tt) {
     state.inp.system = 'TRUSS'; state.inp.trussType = tt; state.override = {}; state.inp.slopeRatio = tt === 'PARALLEL' ? 10 : 4;
     save(); renderInput(); renderStock(); run(); var b = document.querySelector('#tabs button[data-tab=input]'); if (b) b.click(); window.scrollTo(0, 0);

@@ -10,7 +10,7 @@
     d: { w: 0.15, c: '0.04 0.35 0.79' }, g: { w: 0.15, c: '0.6 0.6 0.6', d: [3, 1.5] }, r: { w: 0.35, c: '0.8 0.27 0' }, k: { w: 0.4, c: '0 0.47 0.33' }
   };
   var TXT = { tx: '0.07 0.07 0.07', dt: '0.04 0.35 0.79', tb: '0.07 0.07 0.07', th: '0.07 0.07 0.07', tr: '0.8 0.27 0', tg: '0 0.47 0.33' };
-  var WIN = { '×': 0xD7, '°': 0xB0, '²': 0xB2, '³': 0xB3, '±': 0xB1, '–': 0x96, '—': 0x97, '½': 0xBD, '¼': 0xBC, '¾': 0xBE, 'φ': 0xF8, 'ø': 0xF8, '·': 0xB7, '’': 0x92, '‘': 0x91, '“': 0x93, '”': 0x94, '•': 0x95, 'µ': 0xB5, 'é': 0xE9, '→': 0xBB, '≥': 0xB3, '≤': 0xAB };
+  var WIN = { '×': 0xD7, '°': 0xB0, '²': 0xB2, '³': 0xB3, '±': 0xB1, '–': 0x96, '—': 0x97, '½': 0xBD, '¼': 0xBC, '¾': 0xBE, 'φ': 0xF8, 'ø': 0xF8, '·': 0xB7, '’': 0x92, '‘': 0x91, '“': 0x93, '”': 0x94, '•': 0x95, 'µ': 0xB5, 'é': 0xE9, '→': 0xBB };
   function n(x) { return (Math.round(x * 100) / 100).toString(); }
   function X(x) { return x * K; }
   function Y(y) { return PH - y * K; }
@@ -27,10 +27,12 @@
       if (code >= 32 && code < 127) out += (ch === '(' || ch === ')' || ch === '\\') ? '\\' + ch : ch;
       else if (WIN[ch]) out += '\\' + ('00' + WIN[ch].toString(8)).slice(-3);
       else if (ch === '⊿' || ch === '✓' || ch === '✔' || ch === '⚠') out += '';
+      else if (GR[ch]) out += GR[ch];
       else out += '?';
     }
     return out;
   }
+  var GR = { 'λ': 'lambda', 'χ': 'chi', 'δ': 'delta', 'Δ': 'Delta', 'Σ': 'Sum', 'φ': 'phi', 'Φ': 'dia', 'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'θ': 'theta', 'σ': 'sigma', 'τ': 'tau', 'ψ': 'psi', 'π': 'pi', 'ε': 'eps', 'η': 'eta', 'ω': 'omega', '√': 'sqrt', '≤': '<=', '≥': '>=', '≈': '~', '→': '->', '←': '<-', '−': '-', '–': '-', '⁴': '^4', '⁶': '^6', '₀': '0', '₁': '1', '₂': '2', '∑': 'Sum', '∞': 'inf', '⌀': 'dia' };
   function textWidth(s, size) { return s.length * size * 0.5; } // Helvetica average
 
   function page(sheet) {

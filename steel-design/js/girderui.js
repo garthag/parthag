@@ -11,15 +11,15 @@
   function fx(x, d) { return (x === null || x === undefined || isNaN(x)) ? '–' : Number(x).toFixed(d === undefined ? 2 : d); }
   function ubar(r) { var p = Math.min(r, 1.2) / 1.2 * 100; return '<div style="display:flex;gap:6px;align-items:center"><div class="ubar ' + (r > 1 ? 'over' : r > 0.9 ? 'hi' : '') + '" style="flex:1"><i style="width:' + p + '%"></i></div><b style="min-width:36px;text-align:right;color:' + (r > 1 ? 'var(--bad)' : 'inherit') + '">' + fx(r) + '</b></div>'; }
 
-  var ST = loadAll(), mode = ST.mode || 'girder', gInp = ST.g, cInp = ST.c, inp = mode === 'column' ? cInp : gInp;
-  var R = null, SH = [], cur = 0, sub = 'cad', layers = {}, tool = 'select', view3d = null, cad = null, libCat = mode === 'column' ? 'col' : 'gir';
+  var ST = loadAll(), mode = ST.mode || 'girder', gInp = ST.g, cInp = ST.c, yInp = ST.y, inp = mode === 'column' ? cInp : mode === 'gantry' ? yInp : gInp;
+  var R = null, SH = [], cur = 0, sub = 'cad', layers = {}, tool = 'select', view3d = null, cad = null, libCat = mode === 'column' ? 'col' : mode === 'gantry' ? 'gan' : 'gir';
   function loadAll() {
-    var d = { mode: 'girder', g: Object.assign({}, Girder.DEFAULTS, Girder.SAMPLES[Object.keys(Girder.SAMPLES)[0]]), c: Object.assign({}, Column.DEFAULTS, Column.SAMPLES[Object.keys(Column.SAMPLES)[0]]) };
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.g) { d.mode = s.mode || 'girder'; d.g = Object.assign({}, Girder.DEFAULTS, s.g); d.c = Object.assign({}, Column.DEFAULTS, s.c || {}); } } catch (e) { }
+    var d = { mode: 'girder', g: Object.assign({}, Girder.DEFAULTS, Girder.SAMPLES[Object.keys(Girder.SAMPLES)[0]]), c: Object.assign({}, Column.DEFAULTS, Column.SAMPLES[Object.keys(Column.SAMPLES)[0]]), y: Object.assign({}, Gantry.DEFAULTS) };
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.g) { d.mode = s.mode || 'girder'; d.g = Object.assign({}, Girder.DEFAULTS, s.g); d.c = Object.assign({}, Column.DEFAULTS, s.c || {}); d.y = Object.assign({}, Gantry.DEFAULTS, s.y || {}); } } catch (e) { }
     return d;
   }
-  function save() { if (mode === 'column') cInp = inp; else gInp = inp; try { localStorage.setItem(KEY, JSON.stringify({ mode: mode, g: gInp, c: cInp })); } catch (e) { } }
-  function MOD() { return mode === 'column' ? { eng: Column, drw: ColumnDraw } : { eng: Girder, drw: GirderDraw }; }
+  function save() { if (mode === 'column') cInp = inp; else if (mode === 'gantry') yInp = inp; else gInp = inp; try { localStorage.setItem(KEY, JSON.stringify({ mode: mode, g: gInp, c: cInp, y: yInp })); } catch (e) { } }
+  function MOD() { return mode === 'column' ? { eng: Column, drw: ColumnDraw } : mode === 'gantry' ? { eng: Gantry, drw: GantryDraw } : { eng: Girder, drw: GirderDraw }; }
   var LIB = {
     gir: { name: 'Girders', items: [
       ['girder', { type: 'BOX', pattern: 'WARREN' }, 'Box girder – Warren lacing', 'M4 18 H76 M4 52 H76 M4 18 V52 M76 18 V52 M4 52 L12 18 L20 52 L28 18 L36 52 L44 18 L52 52 L60 18 L68 52 L76 18'],
@@ -33,6 +33,10 @@
       ['column', { type: 'CH_BB', system: 'BATTEN' }, '2 channels back-to-back – battened', 'M36 10 V60 M44 10 V60 M36 10 H24 M36 60 H24 M44 10 H56 M44 60 H56 M22 24 H58 M22 28 H58 M22 44 H58 M22 48 H58'],
       ['column', { type: 'I_TWIN', system: 'LACE_D' }, 'Twin I-sections – double laced', 'M18 10 V60 M62 10 V60 M12 10 H24 M12 60 H24 M56 10 H68 M56 60 H68 M18 18 L62 38 M18 38 L62 18 M18 40 L62 60 M18 60 L62 40'],
       ['column', { type: 'ANG4', system: 'LACE_S' }, '4 angles box – laced', 'M18 12 H62 V58 H18 Z M18 12 H28 M18 12 V22 M62 58 H52 M62 58 V48 M18 58 V48 M62 12 V22 M18 22 L62 32 L18 42 L62 52']] },
+    gan: { name: 'Crane gantry', items: [
+      ['gantry', { W: 100, Wc: 30, Wb: 160, Lc: 20000, a: 1000, c: 3500, L: 6000, rail: 30, I: 'ISWB 500', C: 'ISMC 250' }, 'EOT 10 t – I + top channel', 'M14 50 H66 M14 22 H66 M40 22 V50 M14 22 V16 H66 V22 M36 16 V10 H44 V16'],
+      ['gantry', { W: 50, Wc: 15, Wb: 90, Lc: 15000, a: 900, c: 3000, L: 6000, rail: 22, I: 'ISMB 400', C: 'ISMC 200' }, 'Light EOT 5 t', 'M6 46 H74 M6 34 H74 M6 34 V46 M74 34 V46 M26 30 a4 4 0 1 0 0.1 0 M54 30 a4 4 0 1 0 0.1 0 M40 34 V14'],
+      ['gantry', { W: 200, Wc: 60, Wb: 280, Lc: 24000, a: 1200, c: 3800, L: 7500, rail: 40, I: 'WPB 590x300x177.8', C: 'ISMC 300' }, 'Medium EOT 20 t', 'M6 48 H74 M6 32 H74 M6 32 V48 M74 32 V48 M22 28 a5 5 0 1 0 0.1 0 M58 28 a5 5 0 1 0 0.1 0 M40 32 V10 M34 10 H46']] },
     tru: { name: 'Trusses', items: [
       ['truss', 'PRATT', 'Pratt roof truss', 'M6 50 L40 22 L74 50 Z M17 50 V41 M28 50 V32 M40 50 V22 M52 50 V32 M63 50 V41 M17 41 L28 50 M28 32 L40 50 M52 32 L40 50 M63 41 L52 50'],
       ['truss', 'HOWE', 'Howe roof truss', 'M6 50 L40 22 L74 50 Z M17 50 V41 M28 50 V32 M40 50 V22 M52 50 V32 M63 50 V41 M17 50 L28 32 M28 50 L40 22 M52 50 L40 22 M63 50 L52 32'],
@@ -65,10 +69,10 @@
     var chordF = ['ISMB', 'ISWB', 'ISHB', 'ISMC', '2ISA', 'SHS', 'RHS'], lacF = ['ISA'];
     var samples = Object.keys(MOD().eng.SAMPLES);
     var h = '<div class="gwrap"><aside class="gside">' + library() +
-      '<div class="card"><h3>' + (mode === 'column' ? 'Column designer' : 'Girder designer') + ' <span class="muted small">units: mm, kN</span></h3>' +
+      '<div class="card"><h3>' + (mode === 'column' ? 'Column designer' : mode === 'gantry' ? 'Crane gantry girder designer' : 'Girder designer') + ' <span class="muted small">units: mm, kN</span></h3>' +
       '<div class="field"><label>Load a sample</label><select id="gSample"><option value="">— choose a sample —</option>' + samples.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" id="gAuto">⚡ Auto-size (lightest passing)</button><button id="gSave">Save</button><label class="btn">Open<input type="file" id="gOpen" accept=".json" hidden></label></div></div>' +
-      (mode === 'column' ? columnInputs() : girderInputs(chordF, lacF)) + '</aside>' +
+      (mode === 'column' ? columnInputs() : mode === 'gantry' ? gantryInputs() : girderInputs(chordF, lacF)) + '</aside>' +
 
       '<section class="gmain"><div id="gKpi" class="kpis"></div><div class="subtabs" id="gSub">' +
       [['cad', 'Model (CAD)'], ['3d', '3D view'], ['res', 'Design checks'], ['weld', 'Welds & gussets'], ['bom', 'BOM'], ['dwg', 'Fabrication drawings']].map(function (t) { return '<button data-s="' + t[0] + '"' + (t[0] === sub ? ' class="active"' : '') + '>' + t[1] + '</button>'; }).join('') +
@@ -79,14 +83,14 @@
     $$('#tab-girder [data-lib]').forEach(function (c) { c.onclick = function () {
       var p = c.getAttribute('data-lib').split('|'), it = LIB[p[0]].items[+p[1]];
       if (it[0] === 'truss') { if (window.AppAPI) window.AppAPI.selectTruss(it[1]); return; }
-      if (it[0] !== mode) { save(); mode = it[0]; inp = mode === 'column' ? cInp : gInp; }
+      if (it[0] !== mode) { save(); mode = it[0]; inp = mode === 'column' ? cInp : mode === 'gantry' ? yInp : gInp; }
       Object.keys(it[1]).forEach(function (k) { inp[k] = it[1][k]; });
       if (mode === 'column') { var cs = Sections.get(inp.section); var need = inp.type === 'ANG4' ? 'L' : (inp.type === 'CH_BB' || inp.type === 'CH_FF') ? 'C' : 'I'; if (!cs || (inp.type !== 'SINGLE' && cs.type !== need)) inp.section = need === 'L' ? 'ISA 100x100x10' : need === 'C' ? 'ISMC 250' : 'ISMB 300'; if (inp.type === 'SINGLE' && cs && cs.type !== 'I') inp.section = 'ISHB 300'; }
       save(); render(); run(); }; });
     $('#gSample').onchange = function (e) { if (!e.target.value) return; inp = Object.assign({}, MOD().eng.DEFAULTS, MOD().eng.SAMPLES[e.target.value]); save(); render(); run(); };
     $('#gAuto').onclick = function () { var z = MOD().eng.optimize(inp); if (z.res) { inp = Object.assign({}, inp, z.inp); save(); render(); run(); } };
     $('#gSave').onclick = function () { dl((inp.mark || mode) + '.' + mode + '.json', JSON.stringify(Object.assign({ _model: mode }, inp), null, 1), 'application/json'); };
-    $('#gOpen').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { try { var d = JSON.parse(rd.result); save(); mode = d._model === 'column' ? 'column' : 'girder'; inp = Object.assign({}, MOD().eng.DEFAULTS, d); delete inp._model; save(); render(); run(); } catch (er) { alert(er.message); } }; rd.readAsText(f); };
+    $('#gOpen').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { try { var d = JSON.parse(rd.result); save(); mode = d._model === 'column' || d._model === 'gantry' ? d._model : 'girder'; inp = Object.assign({}, MOD().eng.DEFAULTS, d); delete inp._model; save(); render(); run(); } catch (er) { alert(er.message); } }; rd.readAsText(f); };
     $$('#gSub button').forEach(function (b) { b.onclick = function () { sub = b.getAttribute('data-s'); $$('#gSub button').forEach(function (x) { x.classList.toggle('active', x === b); }); body(); }; });
   }
   function girderInputs(chordF, lacF) {
@@ -134,6 +138,7 @@
       R.ctx = { client: '', location: '', designer: '', checker: '', jobNo: inp.mark };
       SH = MOD().drw.sheets(R); if (cur >= SH.length) cur = 0;
       if (mode === 'column') { runColumnKpi(); body(); return; }
+      if (mode === 'gantry') { runGantryKpi(); body(); return; }
       var s = R.summary;
       $('#gGeoInfo').innerHTML = '→ ' + s.n + ' panels @ <b>' + fx(s.panel, 1) + ' mm</b>, lacing angle <b>' + fx(s.thetaDeg, 1) + '°</b>' + (s.thetaDeg < 40 || s.thetaDeg > 70 ? ' <span class="pill warn">outside 40–70°</span>' : ' <span class="pill ok">40–70° OK</span>');
       var umax = Math.max.apply(null, R.groups.map(function (x) { return x.util; }));
@@ -142,6 +147,20 @@
         k(R.allPass ? '<span style="color:var(--ok)">PASS</span>' : '<span style="color:var(--bad)">CHECK</span>', 'IS 800 status');
       body();
     } catch (e) { console.error(e); $('#gBody').innerHTML = '<div class="bar" style="background:var(--badbg);color:var(--bad);padding:10px;border-radius:8px">Error: ' + esc(e.message) + '</div>'; }
+  }
+  function gantryInputs() {
+    return '<div class="card"><h3>1 · Crane data <span class="muted small">IS 875-2 / IS 807</span></h3>' + F('mark', 'Girder mark', '', 'text') + F('title', 'Title', '', 'text') +
+      '<div class="row3">' + F('W', 'Crane capacity W', 'kN') + F('Wc', 'Crab / trolley', 'kN') + F('Wb', 'Crane bridge', 'kN') + '</div>' +
+      '<div class="row3">' + F('Lc', 'Crane span Lc', 'mm') + F('a', 'Hook approach a', 'mm', 'number', null, 'min. distance of hook to rail') + F('c', 'Wheel base c', 'mm') + '</div>' +
+      '<div class="row3">' + F('impactV', 'Impact vertical', '×', 'number', null, '0.25 EOT, 0.10 hand') + F('impactH', 'Lateral surge', '×') + F('impactL', 'Longitudinal', '×') + '</div></div>' +
+      '<div class="card"><h3>2 · Girder</h3>' + '<div class="row2">' + F('L', 'Girder span L (bay)', 'mm') + F('qty', 'No. of girders', '') + '</div>' +
+      F('I', 'Main I-section', '', 'sec', secOpts(['ISMB', 'ISWB', 'NPB', 'WPB', 'ISHB'], inp.I)) + F('C', 'Top cap channel', '', 'sec', secOpts(['ISMC'], inp.C)) +
+      '<div class="row2">' + F('rail', 'Rail', 'kg/m') + F('grade', 'Steel', '', 'sel', [['E250', 'E250'], ['E350', 'E350'], ['E410', 'E410']]) + '</div><div id="gGeoInfo" class="small muted"></div></div>';
+  }
+  function runGantryKpi() {
+    if ($('#gGeoInfo')) $('#gGeoInfo').innerHTML = '→ wheel load ' + fx(R.Rmax, 1) + ' kN (+impact ' + fx(R.Pv, 1) + '), N.A. ' + fx(R.comp.ybar, 0) + ' mm from bottom';
+    $('#gKpi').innerHTML = k(fx(R.summary.steel, 0) + ' kg', 'per girder incl. rail (' + fx(R.summary.perM, 1) + ' kg/m)') + k(fx(R.util), 'max utilisation') + k(fx(R.Mz, 0) + ' kNm', 'factored Mz (vertical)') + k(fx(R.My, 1) + ' kNm', 'factored My (surge)') + k(fx(R.Vz, 0) + ' kN', 'factored shear') +
+      k(R.allPass ? '<span style="color:var(--ok)">PASS</span>' : '<span style="color:var(--bad)">CHECK</span>', 'IS 800 status');
   }
   function runColumnKpi() {
     var P = R.props;
@@ -156,7 +175,7 @@
     var warn = R.warnings.length ? '<div class="card" style="background:var(--warnbg);color:var(--warn)">⚠ ' + R.warnings.map(esc).join('<br>⚠ ') + '</div>' : '';
     if (sub === 'cad') {
       b.innerHTML = warn + '<div class="cadbar"><button data-t="select" class="small">⬚ Select</button><button data-t="measure" class="small">📏 Measure</button><button id="cadFit" class="small">⤢ Zoom extents</button><button id="cadIn" class="small">＋</button><button id="cadOut" class="small">－</button><span class="sep"></span>' +
-        (mode === 'column' ? ['member', 'plate', 'lacing', 'weld', 'workline', 'hidden', 'text', 'dim'] : ['chord', 'lacing', 'gusset', 'weld', 'workline', 'node', 'text', 'dim', 'hidden', 'grid']).map(function (l) { return '<label class="chip"><input type="checkbox" data-l="' + l + '"' + (layers[l] === false ? '' : ' checked') + '>' + l + '</label>'; }).join('') +
+        (mode === 'column' ? ['member', 'plate', 'lacing', 'weld', 'workline', 'hidden', 'text', 'dim'] : mode === 'gantry' ? ['member', 'plate', 'rail', 'stiff', 'weld', 'workline', 'hidden', 'text', 'dim'] : ['chord', 'lacing', 'gusset', 'weld', 'workline', 'node', 'text', 'dim', 'hidden', 'grid']).map(function (l) { return '<label class="chip"><input type="checkbox" data-l="' + l + '"' + (layers[l] === false ? '' : ' checked') + '>' + l + '</label>'; }).join('') +
         '<span style="flex:1"></span><span id="cadXY" class="mono">X 0  Y 0</span></div><div class="cadwrap" id="cadWrap"></div><div class="cadinfo" id="cadInfo">Click a member to see its properties · wheel = zoom · drag = pan · Measure snaps to nodes & corners</div>';
       var c = MOD().drw.cadSVG(R, layers); $('#cadWrap').innerHTML = c.svg; cad = { svg: $('#cadWrap svg'), vb: c.viewBox.slice(), base: c.viewBox.slice(), model: c.model, pts: [] };
       bindCad();
@@ -167,16 +186,16 @@
       $('#cadOut').onclick = function () { zoomAt(cad.vb[0] + cad.vb[2] / 2, cad.vb[1] + cad.vb[3] / 2, 1.4); };
     } else if (sub === '3d') {
       b.innerHTML = warn + '<div class="cadbar"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Top</button><button class="small" data-p="side">End</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom</span></div><canvas id="g3d" class="c3d"></canvas>';
-      view3d = new View3D($('#g3d'), MOD().drw.segments3d(R), { label: inp.mark + ' – ' + (mode === 'column' ? Column.TYPES[inp.type] + ', L ' + inp.L + ' mm' : (inp.type === 'BOX' ? 'box' : 'lattice') + ' girder ' + inp.L + ' mm') });
+      view3d = new View3D($('#g3d'), MOD().drw.segments3d(R), { label: inp.mark + ' – ' + (mode === 'column' ? Column.TYPES[inp.type] + ', L ' + inp.L + ' mm' : mode === 'gantry' ? 'gantry girder ' + inp.I + ' + ' + inp.C + ', span ' + inp.L + ' mm' : (inp.type === 'BOX' ? 'box' : 'lattice') + ' girder ' + inp.L + ' mm') });
       $$('[data-p]').forEach(function (x) { x.onclick = function () { view3d.preset(x.getAttribute('data-p')); }; });
-    } else if (sub === 'res' && mode === 'column') {
+    } else if (sub === 'res' && mode !== 'girder') {
       b.innerHTML = warn + R.stages.map(function (st) {
         return '<div class="card"><h3>Stage ' + st.n + ' – ' + esc(st.title) + ' <span class="muted small">' + esc(st.clause) + '</span> ' + (st.checks ? (st.util <= 1 ? '<span class="pill ok">OK ' + fx(st.util) + '</span>' : '<span class="pill bad">FAIL ' + fx(st.util) + '</span>') : '') + '</h3><table>' +
           st.rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + esc(r[1]) + '</td></tr>'; }).join('') +
           (st.checks || []).map(function (c) { return '<tr><td>✓ ' + esc(c.name) + ' <span class="muted small">' + esc(c.clause) + '</span></td><td>' + ubar(c.ratio) + '</td></tr>'; }).join('') + '</table></div>';
       }).join('');
-    } else if (sub === 'weld' && mode === 'column') {
-      var st7 = R.stages.filter(function (s2) { return s2.n === 7 || s2.n === 8 || s2.n === 6; });
+    } else if (sub === 'weld' && mode !== 'girder') {
+      var st7 = R.stages.filter(function (s2) { return mode === 'gantry' ? s2.n === 8 || s2.n === 6 : s2.n === 7 || s2.n === 8 || s2.n === 6; });
       b.innerHTML = warn + (st7.length ? st7.map(function (st) { return '<div class="card"><h3>' + esc(st.title) + ' <span class="muted small">' + esc(st.clause) + '</span></h3><table>' + st.rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + esc(r[1]) + '</td></tr>'; }).join('') + '</table></div>'; }).join('') : '<div class="card">Single rolled section – no lacing / batten welds. Column-to-base-plate weld: 6 mm fillet all round (ends milled for bearing).</div>');
     } else if (sub === 'res') {
       var h = warn + '<div class="card"><h3>Member groups (IS 800:2007)</h3><table><tr><th>Group</th><th>Section</th><th>Governing member</th><th>Forces</th><th style="min-width:150px">Utilisation</th><th></th></tr>';
@@ -279,5 +298,5 @@
   }
   function dl(name, text, type) { var bl = new Blob([text], { type: type }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
 
-  window.GirderUI = { init: function () { render(); run(); } };
+  window.GirderUI = { init: function () { render(); run(); }, refresh: function () { if ($('#tab-girder') && $('#tab-girder').innerHTML) run(); } };
 })();

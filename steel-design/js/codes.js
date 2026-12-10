@@ -9,7 +9,7 @@
     { group: 'Main design and loading codes', items: [
       ['IS 800:2007', 'General construction in steel – Code of practice', 'applied', 'Limit-state design: section classification (Table 2, rolled & welded), tension (cl 6), compression & buckling curves (cl 7.1, Table 7–10), single/double angle struts (cl 7.5), laced columns (cl 7.6: +5 % λ, Vt = 2.5 % P, 40°–70°, L0/r ≤ 50 & 0.7λ, lacing KL/r ≤ 145, tie plates), battened columns (cl 7.7: +10 % λ, batten spacing, Vb = Vt·C/(N·a), Mb = Vt·C/(2N), batten depth ≥ ¾a / a), bending & LTB (cl 8.2, Annex E), shear incl. web buckling (cl 8.4, 8.4.2.2), combined forces (cl 9.3), bolts & welds incl. balanced angle welds (cl 10), base plates (cl 7.4), PSF (Table 4, 5), deflection (Table 6), slenderness (Table 3).'],
       ['IS 875 (Part 1):1987', 'Dead loads – unit weights', 'applied', 'Sheeting, purlin, collateral and wall-cladding dead loads (kN/m²) + member self-weight from IS 808 unit weights.'],
-      ['IS 875 (Part 2):1987', 'Imposed loads', 'applied', 'Roof imposed load from Table 2: 0.75 kN/m² up to 10°, reduced 0.02 kN/m² per degree, min 0.40 kN/m².'],
+      ['IS 875 (Part 2):1987', 'Imposed loads', 'applied', 'Roof imposed load from Table 2: 0.75 kN/m² up to 10°, reduced 0.02 kN/m² per degree, min 0.40 kN/m². Crane loads (cl 6.3): impact +25 % vertical, 10 % lateral surge, 5 % longitudinal for EOT cranes in the gantry girder designer.'],
       ['IS 875 (Part 3):2015', 'Wind loads', 'applied', 'Vz = Vb·k1·k2·k3·k4, pz = 0.6 Vz², pd = Kd·Ka·Kc·pz (≥ 0.7 pz); k2 Table 2; Cpe walls Table 5 & pitched roofs Table 6; Cpi ±0.2/±0.5/±0.7; 4 wind load cases.'],
       ['IS 875 (Part 4):2021', 'Snow loads', 'applied', 'Roof snow s = μ1·s0 with shape coefficient μ1 for pitched roofs; governs over imposed load when larger.'],
       ['IS 875 (Part 5):1987', 'Special loads and load combinations', 'applied', 'Load combinations (aligned with IS 800 Table 4).'],
@@ -19,7 +19,7 @@
     ] },
     { group: 'Steel sections and materials', items: [
       ['IS 808:2021', 'Dimensions & properties of hot-rolled beams, columns, channels and angles', 'applied', 'Section library: ISMB, ISWB, ISHB, ISMC, ISA (unit weight, A, Iz, Iy, Ze; Zp & It computed).'],
-      ['IS 12778:2004', 'Hot-rolled parallel-flange beam & column sections', 'reference', 'NPB/WPB sections not yet in the library – add to stock manually in a future version.'],
+      ['IS 12778:2004', 'Hot-rolled parallel-flange beam & column sections', 'applied', 'NPB (beams) and WPB (columns) series in the library, properties computed from nominal h, b, tw, tf and root radius r.'],
       ['IS 4923:2017', 'Hollow steel sections for structural use', 'applied', 'SHS / RHS for eave struts (properties computed from nominal dimensions).'],
       ['IS 801:1975', 'Cold-formed light-gauge steel members', 'applied', 'Z / C purlins and girts designed on elastic section modulus (no plastic reserve). Effective-width check per IS 801 is advised for thin sections.'],
       ['IS 2062 (Part 1):2025', 'Hot-rolled structural steel', 'applied', 'Grades E250–E450: fy by thickness band and fu used in all checks.'],
@@ -42,7 +42,7 @@
     ] },
     { group: 'Crane girders and special structures', items: [
       ['IS 3177:2020', 'EOT and gantry cranes', 'reference', 'Crane loads are not included in this version (building without crane).'],
-      ['IS 807:2006', 'Structural portion of cranes and hoists', 'reference', 'Not included in this version.'],
+      ['IS 807:2006', 'Structural portion of cranes and hoists', 'applied', 'Crane wheel loads for the gantry girder designer: max wheel reaction from crab at hook approach, two-wheel end carriage at wheel base c. Fatigue to IS 800 Section 13 noted for crane class M5+.'],
       ['IS 802 (series)', 'Transmission-line towers', 'reference', 'Out of scope.'],
       ['IS 806:1968', 'Steel tubes in general building construction', 'applied', 'CHS (pipe) sections available for eave struts.'],
       ['IS 6533 (series)', 'Steel chimneys', 'reference', 'Out of scope.'],

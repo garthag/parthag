@@ -42,10 +42,14 @@ There are three ways to run it:
   - `WG A1 A4 FL2 1500`
 
   Points can be grid names (`A1`), coordinates (`x,y,z`) or relative offsets (`@dx,dy,dz`).
-- **Analysis:**
-  - IS 875-2 imposed loads, with beam reactions taken down to the columns
-  - IS 800 checks: bending, shear and L/300 deflection for beams; axial and slenderness for columns
+- **Selection:** box select (drag left→right = window, right→left = crossing), ortho (F8), typed distances in the command line.
+- **3D analysis** (6 DOF per node, space frame):
+  - load cases DL, LL, wind X/Y (IS 875-3, open-frame or clad) and seismic X/Y (IS 1893 equivalent static, weights lumped per level)
+  - 25 IS 800 Table 4 / IS 1893 combinations; P-Δ by storey stability index λcr with amplification (cl 4.4); drift limits h/300 and 0.004 h × R
+  - member design envelopes (IS 800 cl 7, 8, 9.3), deflection from 3D displacements
+  - joint design (fin plate or extended end plate, column web stiffener check), base plates (cl 7.4), clash check
   - utilisation colour mode, and auto-size of failing members
+  - falls back to a simple load take-down if the 3D model is unstable
 - **Outputs:**
   - piece-mark member schedule
   - BOM: sections, plates, grating m², toe plate, treads, hoops
@@ -74,13 +78,14 @@ There are three ways to run it:
   - 3D model view
   - design report
 
-### 2. Member designer (girders · columns)
+### 2. Member designer (girders · columns · crane gantry)
 Pick a model from the **model library**, then give its dimensions.
 
 | Library | Models |
 |---|---|
 | Girders | Box girder (lacing on both faces), lattice girder, N-girder (Pratt), double-lacing (X) girder. You choose top and bottom chords (e.g. ISMB 200), length, depth, lacing spacing or angle, and single or double lacing angles. |
 | Columns | Single rolled section; 2 channels **back-to-back** (laced or battened); 2 channels **face-to-face**; twin I-sections; 4-angle box. All built-up columns follow IS 800 cl 7.6 (lacing) and cl 7.7 (battens). |
+| Crane gantry | EOT crane gantry girder: rolled I (ISMB/ISWB/NPB/WPB) + top channel. Stage-wise: wheel loads (IS 875-2 impact 25 / 10 / 5 %), absolute max BM for two moving wheels, compound section, biaxial bending with LTB, shear, web under wheel (cl 8.7.4), deflection L/750 & L/400 (Table 6), channel weld. GA, calc and BOM sheets. |
 | Trusses | Opens the truss in the Building designer (it is designed with its columns, wind and seismic loads). |
 
 **Design checks:**
@@ -112,6 +117,12 @@ Pick a model from the **model library**, then give its dimensions.
 - **CSV:** BOM, procurement list, bolt list and cutting plan.
 - **Print:** the design report and drawings.
 
+## Title block / company template
+The **🏢 Title block** button stores your company name, logo initials, address, default client, drawn/checked/approved by, revision and a footer note. They are printed on every A3 sheet (building, member designer and modeller) in PDF, SVG, DXF and print.
+
+## Validation pack
+The **Codes** tab runs a validation pack every time the app starts: 15 textbook problems (cantilever, simply supported and fixed beams, propped cantilever, two-bar truss, 2D vs 3D portal sway, IS 800 buckling stress, moving-load moment) solved by the app and compared with closed-form answers.
+
 ## Project database
 The **🗄 Projects** button saves named projects in a small local database inside the browser on this PC. You can save, open and delete projects, and back up or restore them as a single JSON file. Nothing is uploaded.
 
@@ -127,14 +138,17 @@ js/detailing.js            connections, marks, BOM, cutting plan
 js/drawings.js             sheets, SVG/DXF writer       js/pdf.js   vector PDF writer
 js/girder.js, girderdraw.js        box / lattice girders
 js/column.js, columndraw.js        built-up columns (cl 7.6 / 7.7)
+js/gantry.js, gantrydraw.js        crane gantry girder
+js/analysis3d.js, modeller3d.js    3D space-frame solver and modeller analysis/design
+js/validate.js             validation pack
 js/girderui.js             member designer workspace    js/modeller.js, modellerui.js  3D structure modeller    js/view3d.js   3D viewer
 js/app.js, js/codes.js     building UI, codes reference
 ```
 The engines also run in Node, for example `require('./js/girder.js').run({...})`.
 
 ## Limitations
-- First-order linear analysis. Sway effects are covered through effective lengths.
-- No crane loads and no foundation design.
+- Building designer: first-order linear analysis, sway covered through effective lengths. The 3D modeller adds P-Δ amplification.
+- Crane loads only in the gantry girder designer (not in the building frame). No fatigue check (noted on drawings) and no foundation design.
 - Section properties come from IS 808 tables where available. All others are computed from nominal dimensions.
 - Cold-formed members are checked on their gross elastic properties.
 - Wind speed and seismic zone presets are indicative.
