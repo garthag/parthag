@@ -107,6 +107,7 @@
     return o;
   }
 
+  var CKEY0 = 'is-steel-company';
   var R = null, DET = null, SHEETS = [], curSheet = 0, curCombo = 0, curKind = 'BMD', openGroup = null;
 
   function status(msg, kind) {
@@ -522,6 +523,7 @@
       var tb = b.getAttribute('data-tab');
       if (tb === 'girder' && !girderInit) { girderInit = true; GirderUI.init(); }
       if (tb === 'modeller') ModellerUI.init();
+      if (tb === 'db') renderDB();
       if (tb === 'model3d') { if (m3dDirty || !v3) render3D(); else v3.draw(); }
       $('#status').style.display = tb === 'girder' || tb === 'modeller' ? 'none' : '';
     });
@@ -535,31 +537,69 @@
   };
   $('#btnReset').onclick = function () { if (confirm('Reset all inputs and stock to defaults?')) { state = defaults(); save(); renderInput(); renderStock(); run(); } };
 
-  /* ---------------- local project database (stored on this computer) ---------------- */
-  var PKEY = 'is-steel-projects';
-  function projects() { try { return JSON.parse(localStorage.getItem(PKEY)) || []; } catch (e) { return []; } }
-  function setProjects(l) { localStorage.setItem(PKEY, JSON.stringify(l)); }
-  function snapshot() { return { building: { inp: state.inp, stock: state.stock, override: state.override }, member: JSON.parse(localStorage.getItem('is-girder-v1') || 'null') }; }
-  function showProjects() {
-    var l = projects(), m = $('#projModal');
-    var kb = Math.round(JSON.stringify(l).length / 1024);
-    m.innerHTML = '<div class="mbox"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🗄 Project database <span class="muted small">(' + l.length + ' projects · ' + kb + ' KB, stored in this browser on this PC)</span></h3><button id="pmClose">✕</button></div>' +
-      '<div style="display:flex;gap:6px;margin:10px 0;flex-wrap:wrap"><input id="pmName" placeholder="Project name" value="' + esc(state.inp.projectName || '') + '" style="flex:1;min-width:200px"><button class="primary" id="pmSave">Save current project</button><button id="pmExport">⬇ Backup all (JSON)</button><label class="btn">⬆ Restore backup<input type="file" id="pmImport" accept=".json" hidden></label></div>' +
-      '<table><tr><th>Name</th><th>Saved</th><th>Building</th><th>Member</th><th></th></tr>' + (l.length ? l.map(function (p, i) {
-        var b = p.data.building && p.data.building.inp || {}, mm = p.data.member || {};
-        return '<tr><td><b>' + esc(p.name) + '</b></td><td class="small">' + esc(p.date) + '</td><td class="small">' + esc((b.system || 'PORTAL') + ' ' + b.length + '×' + b.width + ' m ' + (b.location || '')) + '</td><td class="small">' + esc(mm.mode ? mm.mode + ' ' + ((mm.mode === 'column' ? mm.c : mm.g) || {}).mark : '–') + '</td><td><button class="small" data-po="' + i + '">Open</button> <button class="small" data-pd="' + i + '">Delete</button></td></tr>';
-      }).join('') : '<tr><td colspan="5" class="muted">No saved projects yet.</td></tr>') + '</table></div>';
-    m.hidden = false;
-    $('#pmClose').onclick = function () { m.hidden = true; };
-    $('#pmSave').onclick = function () { var l2 = projects(), nm = $('#pmName').value || 'Project'; l2 = l2.filter(function (p) { return p.name !== nm; }); l2.unshift({ name: nm, date: new Date().toLocaleString('en-IN'), data: snapshot() }); setProjects(l2); showProjects(); };
-    $('#pmExport').onclick = function () { download('steel_projects_backup.json', JSON.stringify(projects(), null, 1), 'application/json'); };
-    $('#pmImport').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { try { var d = JSON.parse(rd.result); if (!Array.isArray(d)) throw new Error('not a backup file'); setProjects(d.concat(projects())); showProjects(); } catch (er) { alert(er.message); } }; rd.readAsText(f); };
-    $$('#projModal [data-po]').forEach(function (b) { b.onclick = function () { var p = projects()[+b.getAttribute('data-po')]; localStorage.setItem(KEY, JSON.stringify(p.data.building)); if (p.data.member) localStorage.setItem('is-girder-v1', JSON.stringify(p.data.member)); location.reload(); }; });
-    $$('#projModal [data-pd]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this project?')) return; var l2 = projects(); l2.splice(+b.getAttribute('data-pd'), 1); setProjects(l2); showProjects(); }; });
+  /* ---------------- SQL project database (SQLite, stored on this PC) ---------------- */
+  function snapshot(name) {
+    var mem = window.GirderUI && GirderUI.snapshot ? GirderUI.snapshot() : null, mod = window.ModellerUI && ModellerUI.snapshot ? ModellerUI.snapshot() : null;
+    return { name: name, client: state.inp.client, location: state.inp.location, jobNo: state.inp.jobNo, system: state.inp.system,
+      building: { inp: state.inp, stock: state.stock, override: state.override },
+      member: mem ? mem.state : JSON.parse(localStorage.getItem('is-girder-v1') || 'null'), modeller: mod ? mod.model : JSON.parse(localStorage.getItem('is-modeller-v1') || 'null'),
+      results: { building: { R: R, DET: DET, SHEETS: SHEETS }, member: mem, modeller: mod } };
   }
+  function dbErr(e) { status('Database: ' + esc(e.message || e), 'bad'); console.error(e); }
+  var lastQ = null;
+  function renderDB() {
+    var el = $('#tab-db');
+    if (!window.SteelDB) { el.innerHTML = '<div class="card">SQLite engine not loaded.</div>'; return; }
+    if (!SteelDB.isReady()) { el.innerHTML = '<div class="card">Opening SQL database…</div>'; SteelDB.init().then(renderDB).catch(dbErr); return; }
+    var pl = SteelDB.listProjects(), tb = SteelDB.tables();
+    var h = '<div class="card"><h3>🗄 Project database <span class="muted small">SQLite 3 · ' + SteelDB.sizeKB() + ' KB · stored on this PC (nothing uploaded) · ' + pl.length + ' projects</span></h3>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input id="dbName" placeholder="Project name" value="' + esc(state.inp.projectName || '') + '" style="flex:1;min-width:220px"><button class="primary" id="dbSave">💾 Save current project to database</button>' +
+      '<button id="dbExport" title="Download the whole database as a .sqlite file – opens in DB Browser for SQLite, DBeaver, sqlite3, Excel/Access via ODBC">⬇ Export .sqlite</button><label class="btn" title="Open a .sqlite database file (replaces the current database)">⬆ Open .sqlite<input type="file" id="dbImport" accept=".sqlite,.db,.sqlite3" hidden></label></div>' +
+      '<p class="small muted">Saving stores the inputs of all three modules plus the results: member list with utilisation, BOM lines, drawing register and stock. Use the SQL console below to query across projects.</p>' +
+      '<table><tr><th>ID</th><th>Name</th><th>Client</th><th>Location</th><th>System</th><th class="num">Steel (t)</th><th class="num">Members</th><th class="num">Max util</th><th class="num">Sheets</th><th>Modified</th><th></th></tr>' +
+      (pl.length ? pl.map(function (p) { return '<tr><td>' + p.id + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.client || '') + '</td><td>' + esc(p.location || '') + '</td><td>' + esc(p.system || '') + '</td><td class="num">' + (p.steel_t === null ? '–' : fmt(p.steel_t, 2)) + '</td><td class="num">' + p.members + '</td><td class="num">' + (p.max_util === null ? '–' : fmt(p.max_util, 2)) + '</td><td class="num">' + p.sheets + '</td><td class="small">' + esc(p.modified) + '</td><td><button class="small" data-dbo="' + p.id + '">Open</button> <button class="small" data-dbq="' + p.id + '">BOM</button> <button class="small" data-dbd="' + p.id + '">Delete</button></td></tr>'; }).join('') : '<tr><td colspan="11" class="muted">No projects yet – click “Save current project”.</td></tr>') + '</table></div>' +
+      '<div class="card"><h3>SQL console <span class="muted small">any SQLite statement · Ctrl+Enter runs</span></h3><div style="display:flex;gap:10px;flex-wrap:wrap"><div style="min-width:220px"><b class="small">Tables & views</b><div class="small">' +
+      tb.map(function (t) { return '<div><a href="#" data-dbt="' + esc(t.name) + '">' + (t.type === 'view' ? '👁 ' : '▦ ') + esc(t.name) + '</a> <span class="muted">' + t.rows + '</span></div>'; }).join('') + '</div></div>' +
+      '<div style="flex:1;min-width:320px"><select id="dbSample"><option value="">— example queries —</option>' + SteelDB.SAMPLES.map(function (q, i) { return '<option value="' + i + '">' + esc(q[0]) + '</option>'; }).join('') + '</select>' +
+      '<textarea id="dbSql" class="mono" style="width:100%;height:110px;margin-top:6px">' + esc(lastQ || SteelDB.SAMPLES[0][1]) + '</textarea><div style="display:flex;gap:6px;margin:6px 0"><button class="primary" id="dbRun">▶ Run SQL</button><button id="dbCsv">⬇ Result as CSV</button><span id="dbMsg" class="small muted"></span></div><div id="dbRes" class="tablewrap" style="max-height:420px;overflow:auto"></div></div></div></div>';
+    el.innerHTML = h;
+    var last = null;
+    function runQ() {
+      var q = $('#dbSql').value; lastQ = q; var t0 = performance.now();
+      try {
+        var res = SteelDB.exec(q), r0 = res[res.length - 1]; last = r0;
+        $('#dbMsg').textContent = (r0 ? r0.values.length + ' rows' : 'OK – statement executed') + ' · ' + Math.round(performance.now() - t0) + ' ms';
+        $('#dbRes').innerHTML = r0 ? '<table><tr>' + r0.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' + r0.values.slice(0, 2000).map(function (v) { return '<tr>' + v.map(function (x) { return '<td' + (typeof x === 'number' ? ' class="num"' : '') + '>' + esc(x === null ? 'NULL' : typeof x === 'number' && x % 1 ? Math.round(x * 1000) / 1000 : x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' : '';
+      } catch (e) { $('#dbMsg').innerHTML = '<span style="color:var(--bad)">' + esc(e.message) + '</span>'; $('#dbRes').innerHTML = ''; }
+    }
+    $('#dbRun').onclick = runQ;
+    $('#dbSql').onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runQ(); } };
+    $('#dbSample').onchange = function (e) { if (e.target.value === '') return; $('#dbSql').value = SteelDB.SAMPLES[+e.target.value][1]; runQ(); };
+    $('#dbCsv').onclick = function () { if (!last) return; var rows = [last.columns].concat(last.values); download('query.csv', rows.map(function (r) { return r.map(function (c) { c = c === null ? '' : String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'), 'text/csv'); };
+    $$('[data-dbt]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); $('#dbSql').value = 'SELECT * FROM "' + a.getAttribute('data-dbt') + '" LIMIT 200;'; runQ(); }; });
+    $$('[data-dbq]').forEach(function (b) { b.onclick = function () { $('#dbSql').value = 'SELECT module, mark, description, profile, qty, length_mm, width_mm, ROUND(unit_kg,2) AS kg_each, ROUND(total_kg,1) AS kg FROM bom WHERE project_id = ' + (+b.getAttribute('data-dbq')) + ' ORDER BY module, mark;'; runQ(); }; });
+    $('#dbSave').onclick = function () {
+      var nm = $('#dbName').value.trim() || state.inp.projectName || 'Project';
+      try { var id = SteelDB.saveProject(snapshot(nm)); status('✔ Saved “' + esc(nm) + '” to the SQL database (project id ' + id + ').', 'ok'); renderDB(); } catch (e) { dbErr(e); }
+    };
+    $$('[data-dbo]').forEach(function (b) { b.onclick = function () {
+      var p = SteelDB.loadProject(+b.getAttribute('data-dbo'));
+      if (!confirm('Open “' + (p.project && p.project.name) + '”? Current unsaved inputs will be replaced.')) return;
+      if (p.building) localStorage.setItem(KEY, JSON.stringify(p.building));
+      if (p.member) localStorage.setItem('is-girder-v1', JSON.stringify(p.member));
+      if (p.modeller) localStorage.setItem('is-modeller-v1', JSON.stringify(p.modeller));
+      setTimeout(function () { location.reload(); }, 300);
+    }; });
+    $$('[data-dbd]').forEach(function (b) { b.onclick = function () { if (!confirm('Delete this project from the database?')) return; SteelDB.deleteProject(+b.getAttribute('data-dbd')); renderDB(); }; });
+    $('#dbExport').onclick = function () { var bl = new Blob([SteelDB.exportBytes()], { type: 'application/x-sqlite3' }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'steel_projects_' + new Date().toISOString().slice(0, 10) + '.sqlite'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); };
+    $('#dbImport').onchange = function (e) { var f = e.target.files[0]; if (!f) return; if (!confirm('Replace the current database with ' + f.name + '? Export a backup first if needed.')) return; var rd = new FileReader(); rd.onload = function () { try { SteelDB.importBytes(rd.result); status('✔ Database ' + esc(f.name) + ' opened.', 'ok'); renderDB(); } catch (er) { dbErr(er); } }; rd.readAsArrayBuffer(f); };
+  }
+  function fmt(x, d) { return Number(x).toFixed(d); }
+  function showProjects() { var b = document.querySelector('#tabs button[data-tab=db]'); if (b) b.click(); }
   $('#btnProj').onclick = showProjects;
+  if (window.SteelDB) SteelDB.init().then(function () { var c = SteelDB.setting('company'); if (c && !localStorage.getItem(CKEY0)) { localStorage.setItem(CKEY0, c); Drawings.company = JSON.parse(c); } }).catch(function (e) { console.warn(e); });
   /* ---------------- company / report template title block ---------------- */
-  var CKEY = 'is-steel-company';
+  var CKEY = CKEY0;
   function loadCo() { try { Drawings.company = JSON.parse(localStorage.getItem(CKEY)) || null; } catch (e) { Drawings.company = null; } }
   loadCo();
   $('#btnCo').onclick = function () {
@@ -570,8 +610,8 @@
       '</div><div style="display:flex;gap:6px;margin-top:8px"><button class="primary" id="coSave">Save & redraw</button><button id="coClear">Clear</button></div></div>';
     m.hidden = false;
     $('#coClose').onclick = function () { m.hidden = true; };
-    $('#coClear').onclick = function () { localStorage.removeItem(CKEY); loadCo(); m.hidden = true; run(); };
-    $('#coSave').onclick = function () { var o = {}; $$('#projModal [data-co]').forEach(function (e) { if (e.value.trim()) o[e.getAttribute('data-co')] = e.value.trim(); }); localStorage.setItem(CKEY, JSON.stringify(o)); loadCo(); m.hidden = true; run(); if (window.GirderUI && GirderUI.refresh) GirderUI.refresh(); };
+    $('#coClear').onclick = function () { localStorage.removeItem(CKEY); if (window.SteelDB && SteelDB.isReady()) SteelDB.setting('company', null); loadCo(); m.hidden = true; run(); };
+    $('#coSave').onclick = function () { var o = {}; $$('#projModal [data-co]').forEach(function (e) { if (e.value.trim()) o[e.getAttribute('data-co')] = e.value.trim(); }); localStorage.setItem(CKEY, JSON.stringify(o)); if (window.SteelDB && SteelDB.isReady()) SteelDB.setting('company', JSON.stringify(o)); loadCo(); m.hidden = true; run(); if (window.GirderUI && GirderUI.refresh) GirderUI.refresh(); };
   };
   window.AppAPI = { selectTruss: function (tt) {
     state.inp.system = 'TRUSS'; state.inp.trussType = tt; state.override = {}; state.inp.slopeRatio = tt === 'PARALLEL' ? 10 : 4;

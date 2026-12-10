@@ -540,5 +540,6 @@
     else if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
   });
 
-  window.ModellerUI = { init: function () { if (!inited) { inited = true; recompute(); } render(); } };
+  window.ModellerUI = { init: function () { if (!inited) { inited = true; recompute(); } render(); },
+    snapshot: function () { if (!B) recompute(); var sh = SH; try { if (!sh || !sh.length) sh = sheets(); } catch (e) { sh = []; } return { model: model, B: B, BOMR: BOMR, SH: sh || [] }; } };
 })();

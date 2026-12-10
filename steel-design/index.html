@@ -17,7 +17,7 @@
   </div>
   <div class="actions">
     <button id="btnRun" class="primary">▶ Design</button>
-    <button id="btnProj" title="Project database (saved on this PC)">🗄 Projects</button>
+    <button id="btnProj" title="SQL project database (SQLite, saved on this PC)">🗄 Projects</button>
     <button id="btnCo" title="Company name, logo and signatories printed in every drawing title block">🏢 Title block</button>
     <button id="btnSave" title="Save project file">Save</button>
     <label class="btn" title="Open project file">Open<input type="file" id="fileOpen" accept=".json" hidden></label>
@@ -36,6 +36,7 @@
   <button data-tab="drawings">7 · Drawings</button>
   <button data-tab="model3d">3D model</button>
   <button data-tab="report">8 · Report</button>
+  <button data-tab="db">🗄 Database (SQL)</button>
   <button data-tab="codes">Codes</button>
 </nav>
 <div id="status" class="status"></div>
@@ -51,6 +52,7 @@
   <section id="tab-bom" class="tab"></section>
   <section id="tab-drawings" class="tab"></section>
   <section id="tab-report" class="tab"></section>
+  <section id="tab-db" class="tab"></section>
   <section id="tab-codes" class="tab"></section>
 </main>
 <div id="printArea"></div>
@@ -75,6 +77,9 @@
 <script src="js/gantry.js"></script>
 <script src="js/gantrydraw.js"></script>
 <script src="js/validate.js"></script>
+<script src="vendor/sql-wasm.js"></script>
+<script src="vendor/sql-wasm-b64.js"></script>
+<script src="js/db.js"></script>
 <script src="js/girderui.js"></script>
 <script src="js/analysis3d.js"></script>
 <script src="js/modeller.js"></script>

@@ -6,7 +6,7 @@ This is an offline steel design and detailing app in the style of STAAD Pro, Tek
 
 There are three ways to run it:
 
-- **Single file.** Download `SteelDesigner.html` from the [Releases page](https://github.com/garthag/parthag/releases/latest) and double-click it. It is one file of about 460 KB and needs no install, internet, .NET, SQL server or licence.
+- **Single file.** Download `SteelDesigner.html` from the [Releases page](https://github.com/garthag/parthag/releases/latest) and double-click it. It is one file of about 1.6 MB (including the SQLite database engine) and needs no install, internet, .NET, SQL server or licence.
 - **Build the single file yourself:**
 
   ```bash
@@ -123,8 +123,26 @@ The **🏢 Title block** button stores your company name, logo initials, address
 ## Validation pack
 The **Codes** tab runs a validation pack every time the app starts: 15 textbook problems (cantilever, simply supported and fixed beams, propped cantilever, two-bar truss, 2D vs 3D portal sway, IS 800 buckling stress, moving-load moment) solved by the app and compared with closed-form answers.
 
-## Project database
-The **🗄 Projects** button saves named projects in a small local database inside the browser on this PC. You can save, open and delete projects, and back up or restore them as a single JSON file. Nothing is uploaded.
+## Project database (SQL)
+The app has a built-in **SQLite 3** database (the SQLite engine compiled to WebAssembly, sql.js, MIT licence), so it works offline with nothing to install. The **🗄 Database (SQL)** tab (also the **🗄 Projects** button):
+- **Save current project** stores the inputs of the building, member designer and 3D modeller, plus the results: members with utilisation, BOM lines, drawing register and stock.
+- **Open / Delete** projects; every action is written to `audit_log`.
+- **SQL console:** run any SQLite statement (Ctrl+Enter), with example queries: project summary, steel by profile, purchase list by section and length, plates by thickness, members over 90 % utilisation, drawing register, section library. Results export to CSV.
+- **Export .sqlite / Open .sqlite:** the whole database is one standard file that opens in DB Browser for SQLite, DBeaver, the `sqlite3` command line, or Excel / Access through an SQLite ODBC driver.
+- The database lives in the browser's IndexedDB on this PC. Nothing is uploaded. Projects from the older JSON list are imported automatically.
+
+| Table / view | Contents |
+|---|---|
+| `project` | id, name, client, location, job no, system, created, modified, notes |
+| `project_data` | full inputs per module (JSON), used to reopen a project exactly |
+| `member` | project, module, mark, role, section, qty, length, utilisation, PASS/FAIL |
+| `bom` | project, module, mark, description, profile, qty, length, width, kg each, kg total |
+| `drawing` | drawing register (sheet no, title) |
+| `stock` | steel stock available for the project |
+| `section` | IS 808 / IS 12778 / IS 4923 / IS 811 section library (173 sections) |
+| `setting` | company title block |
+| `audit_log` | save / open / delete history |
+| `v_project_summary`, `v_steel_by_profile` | ready-made views |
 
 ## Files
 ```
@@ -141,6 +159,7 @@ js/column.js, columndraw.js        built-up columns (cl 7.6 / 7.7)
 js/gantry.js, gantrydraw.js        crane gantry girder
 js/analysis3d.js, modeller3d.js    3D space-frame solver and modeller analysis/design
 js/validate.js             validation pack
+js/db.js                   SQLite project database      vendor/sql-wasm*.js   SQLite engine (sql.js, MIT)
 js/girderui.js             member designer workspace    js/modeller.js, modellerui.js  3D structure modeller    js/view3d.js   3D viewer
 js/app.js, js/codes.js     building UI, codes reference
 ```
