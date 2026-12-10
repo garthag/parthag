@@ -121,3 +121,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:1100px){.mod{grid-template-columns:70px 1fr}.mprops{grid-column:1/-1;position:static}}
 .cadbar select{width:auto;padding:3px 6px;font-size:12px;background:#243149;color:#dbe7ff;border-color:#33425e}
 .cadbar{font-size:12px}
+
+/* section handbook */
+.hbfam{padding:5px 8px;border-radius:6px;cursor:pointer;margin:2px 0;font-size:13px}
+.hbfam:hover{background:#eef3fa}.hbfam.on{background:#0b5cad;color:#fff}.hbfam.on .muted{color:#dbe8f7}
+.hbt tr.sel td{background:#fff4d6}.hbt tr:hover td{background:#f3f7fc}

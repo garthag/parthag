@@ -524,8 +524,9 @@
       if (tb === 'girder' && !girderInit) { girderInit = true; GirderUI.init(); }
       if (tb === 'modeller') ModellerUI.init();
       if (tb === 'db') renderDB();
+      if (tb === 'handbook') HandbookUI.init();
       if (tb === 'model3d') { if (m3dDirty || !v3) render3D(); else v3.draw(); }
-      $('#status').style.display = tb === 'girder' || tb === 'modeller' ? 'none' : '';
+      $('#status').style.display = tb === 'girder' || tb === 'modeller' || tb === 'handbook' ? 'none' : '';
     });
   });
   $('#btnRun').onclick = run;

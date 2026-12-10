@@ -130,6 +130,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .cadbar select{width:auto;padding:3px 6px;font-size:12px;background:#243149;color:#dbe7ff;border-color:#33425e}
 .cadbar{font-size:12px}
 
+/* section handbook */
+.hbfam{padding:5px 8px;border-radius:6px;cursor:pointer;margin:2px 0;font-size:13px}
+.hbfam:hover{background:#eef3fa}.hbfam.on{background:#0b5cad;color:#fff}.hbfam.on .muted{color:#dbe8f7}
+.hbt tr.sel td{background:#fff4d6}.hbt tr:hover td{background:#f3f7fc}
+
 </style>
 </head>
 <body>
@@ -162,6 +167,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   <button data-tab="drawings">7 · Drawings</button>
   <button data-tab="model3d">3D model</button>
   <button data-tab="report">8 · Report</button>
+  <button data-tab="handbook">📘 Sections (SP 6 / IS 808)</button>
   <button data-tab="db">🗄 Database (SQL)</button>
   <button data-tab="codes">Codes</button>
 </nav>
@@ -178,6 +184,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   <section id="tab-bom" class="tab"></section>
   <section id="tab-drawings" class="tab"></section>
   <section id="tab-report" class="tab"></section>
+  <section id="tab-handbook" class="tab"></section>
   <section id="tab-db" class="tab"></section>
   <section id="tab-codes" class="tab"></section>
 </main>
@@ -237,6 +244,36 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     ['ISHB 400', 77.4, 98.7, 400, 250, 12.7, 9.1, 28083.5, 2728.3, 1404.2, 218.3],
     ['ISHB 450', 87.2, 111.1, 450, 250, 13.7, 9.8, 39210.8, 2985.2, 1742.7, 238.8]
   ];
+  // IS 808 light (ISLB) and junior (ISJB) beams – name, w, A, h, b, tf, tw, Iz, Iy (Ze computed)
+  var ISLB = [
+    ['ISLB 75', 6.1, 7.71, 75, 50, 5.0, 3.7, 72.7, 10.0], ['ISLB 100', 8.0, 10.21, 100, 50, 6.4, 4.0, 168.0, 12.7],
+    ['ISLB 125', 11.9, 15.12, 125, 75, 6.5, 4.4, 406.8, 43.4], ['ISLB 150', 14.2, 18.08, 150, 80, 6.8, 4.8, 688.2, 55.2],
+    ['ISLB 175', 16.7, 21.30, 175, 90, 6.9, 5.1, 1096.2, 79.6], ['ISLB 200', 19.8, 25.27, 200, 100, 7.3, 5.4, 1696.6, 115.4],
+    ['ISLB 225', 23.5, 29.92, 225, 100, 8.6, 5.8, 2501.9, 112.7], ['ISLB 250', 27.9, 35.53, 250, 125, 8.2, 6.1, 3717.8, 193.4],
+    ['ISLB 275', 33.0, 42.02, 275, 140, 8.8, 6.4, 5375.3, 287.0], ['ISLB 300', 37.7, 48.08, 300, 150, 9.4, 6.7, 7332.9, 376.2],
+    ['ISLB 325', 43.1, 54.90, 325, 165, 9.8, 7.0, 9874.6, 510.8], ['ISLB 350', 49.5, 63.01, 350, 165, 11.4, 7.4, 13158.3, 631.9],
+    ['ISLB 400', 56.9, 72.43, 400, 165, 12.5, 8.0, 19306.3, 716.4], ['ISLB 450', 65.3, 83.14, 450, 170, 13.4, 8.6, 27536.1, 853.0],
+    ['ISLB 500', 75.0, 95.50, 500, 180, 14.1, 9.2, 38579.0, 1063.9], ['ISLB 550', 86.3, 109.97, 550, 190, 15.0, 9.9, 53161.6, 1335.1],
+    ['ISLB 600', 99.5, 126.69, 600, 210, 15.5, 10.5, 72867.6, 1821.9]
+  ];
+  var ISJB = [
+    ['ISJB 150', 7.1, 9.01, 150, 50, 4.6, 3.0, 322.1, 9.2], ['ISJB 175', 8.1, 10.28, 175, 50, 4.8, 3.2, 479.3, 9.7],
+    ['ISJB 200', 9.9, 12.64, 200, 60, 5.0, 3.4, 780.7, 17.3], ['ISJB 225', 12.8, 16.28, 225, 80, 5.0, 3.7, 1308.5, 40.5]
+  ];
+  // IS 808 light (ISLC) and junior (ISJC) channels – name, w, A, h, b, tf, tw, Iz, Iy, cy(cm)
+  var ISLC = [
+    ['ISLC 75', 5.7, 7.26, 75, 40, 6.0, 3.7, 66.1, 11.5, 1.35], ['ISLC 100', 7.9, 10.02, 100, 50, 6.4, 4.0, 164.7, 24.8, 1.62],
+    ['ISLC 125', 10.7, 13.67, 125, 65, 6.6, 4.4, 356.8, 57.2, 2.04], ['ISLC 150', 14.4, 18.36, 150, 75, 7.8, 4.8, 697.2, 103.2, 2.38],
+    ['ISLC 175', 17.6, 22.40, 175, 75, 9.5, 5.1, 1148.4, 126.5, 2.40], ['ISLC 200', 20.6, 26.22, 200, 75, 10.8, 5.5, 1725.5, 146.9, 2.35],
+    ['ISLC 225', 24.0, 30.53, 225, 90, 10.2, 5.8, 2547.9, 209.5, 2.46], ['ISLC 250', 28.0, 35.65, 250, 100, 10.7, 6.1, 3687.9, 298.4, 2.70],
+    ['ISLC 300', 33.1, 42.11, 300, 100, 11.6, 6.7, 6047.9, 346.0, 2.55], ['ISLC 350', 38.8, 49.47, 350, 100, 12.5, 7.4, 9312.6, 394.6, 2.41],
+    ['ISLC 400', 45.7, 58.25, 400, 100, 14.0, 8.0, 13989.5, 460.4, 2.36]
+  ];
+  var ISJC = [
+    ['ISJC 100', 5.8, 7.41, 100, 45, 5.1, 3.0, 123.8, 14.9, 1.40], ['ISJC 125', 7.9, 10.07, 125, 50, 6.6, 3.0, 270.0, 25.7, 1.64],
+    ['ISJC 150', 9.9, 12.67, 150, 55, 6.9, 3.6, 472.3, 37.9, 1.75], ['ISJC 175', 11.2, 14.27, 175, 60, 6.9, 3.6, 720.3, 51.6, 1.88],
+    ['ISJC 200', 13.9, 17.71, 200, 70, 7.1, 4.1, 1161.2, 84.2, 2.20]
+  ];
   // name, w, A, h, b, tf, tw, Iz, Iy, Zez, Zey, cy(cm)
   var ISMC = [
     ['ISMC 75', 6.8, 8.7, 75, 40, 7.3, 4.4, 76.0, 12.6, 20.3, 4.7, 1.31],
@@ -252,8 +289,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     ['ISMC 400', 49.4, 62.9, 400, 100, 15.3, 8.6, 15082.8, 504.8, 754.1, 66.9, 2.42]
   ];
   // Equal angles: leg a, thickness t (mm)
-  var ISA = [[25,3],[30,3],[35,5],[40,5],[45,5],[50,5],[50,6],[55,6],[60,6],[65,6],[70,6],
-    [75,6],[75,8],[80,8],[90,8],[100,8],[100,10],[110,10],[130,10],[150,12]];
+  // IS 808 equal angles (full range) – leg a, thickness t
+  var ISA = [];
+  [[20, [3, 4]], [25, [3, 4, 5]], [30, [3, 4, 5]], [35, [3, 4, 5, 6]], [40, [3, 4, 5, 6]], [45, [3, 4, 5, 6]], [50, [3, 4, 5, 6]], [55, [5, 6, 8]], [60, [5, 6, 8]],
+    [65, [5, 6, 8]], [70, [5, 6, 8]], [75, [5, 6, 8, 10]], [80, [6, 8, 10]], [90, [6, 8, 10, 12]], [100, [6, 8, 10, 12]], [110, [8, 10, 12, 15]], [130, [8, 10, 12, 15]],
+    [150, [10, 12, 15, 18]], [200, [12, 15, 18, 25]]].forEach(function (r) { r[1].forEach(function (t) { ISA.push([r[0], t]); }); });
+  // IS 808 unequal angles – long leg a, short leg b, thickness t
+  var ISUA = [];
+  [[30, 20, [3, 4, 5]], [40, 25, [3, 4, 5, 6]], [45, 30, [3, 4, 5, 6]], [50, 30, [3, 4, 5, 6]], [60, 40, [5, 6, 8]], [65, 45, [5, 6, 8]], [70, 45, [5, 6, 8]],
+    [75, 50, [5, 6, 8, 10]], [80, 50, [5, 6, 8, 10]], [90, 60, [6, 8, 10, 12]], [100, 65, [6, 8, 10]], [100, 75, [6, 8, 10, 12]], [125, 75, [6, 8, 10]],
+    [125, 95, [6, 8, 10, 12]], [150, 75, [8, 10, 12]], [150, 115, [8, 10, 12, 16]], [200, 100, [10, 12, 16]], [200, 150, [10, 12, 16, 18]]].forEach(function (r) { r[2].forEach(function (t) { ISUA.push([r[0], r[1], t]); }); });
   // IS 4923 square & rectangular hollow sections: B, H, t
   var SHS = [[25,25,2.6],[32,32,3.2],[38,38,3.2],[49.5,49.5,3.6],[60,60,4.0],[72,72,4.8],
     [91.5,91.5,4.8],[113.5,113.5,4.8],[132,132,4.8],[150,150,6.0],[180,180,6.0],[220,220,8.0],[250,250,10.0]];
@@ -313,6 +358,28 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     s.Zpz = 1.5 * s.Zez; s.Zpy = s.Zpz;
     s.rz = Math.sqrt(Ixx / A); s.ry = s.rz; s.rmin = Math.sqrt(Ivv / A);
     s.perim = 4 * a;
+    return s;
+  }
+
+  /* tables that give I but not Z: compute Ze, cy-based Zey */
+  function fromTableI(row, family, type) {
+    var cy = type === 'C' ? row[9] : 0;
+    var r2 = [row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[7] / (row[3] / 20), type === 'C' ? row[8] / (row[4] / 10 - cy) : row[8] / (row[4] / 20), cy];
+    return fromTable(r2, family, type);
+  }
+  function unequalAngle(a, b, t) {
+    var A1 = a * t, A2 = (b - t) * t, A = A1 + A2;
+    var cx = (A1 * t / 2 + A2 * (t + (b - t) / 2)) / A;     // from back of long leg (along short leg)
+    var cyv = (A1 * a / 2 + A2 * t / 2) / A;               // from back of short leg (along long leg)
+    var Ixx = t * a * a * a / 12 + A1 * Math.pow(a / 2 - cyv, 2) + (b - t) * t * t * t / 12 + A2 * Math.pow(t / 2 - cyv, 2);
+    var Iyy = a * t * t * t / 12 + A1 * Math.pow(t / 2 - cx, 2) + t * Math.pow(b - t, 3) / 12 + A2 * Math.pow(t + (b - t) / 2 - cx, 2);
+    var Ixy = A1 * (t / 2 - cx) * (a / 2 - cyv) + A2 * (t + (b - t) / 2 - cx) * (t / 2 - cyv);
+    var m = (Ixx + Iyy) / 2, d = Math.sqrt(Math.pow((Ixx - Iyy) / 2, 2) + Ixy * Ixy);
+    var s = { name: 'ISA ' + a + 'x' + b + 'x' + t, family: 'ISUA', type: 'L', unequal: true, h: a, b: b, tf: t, tw: t, t: t, A: A, w: r1(wOf(A)),
+      Iz: Ixx, Iy: Iyy, Iu: m + d, Iv: m - d, cy: cyv, cx: cx, Zez: Ixx / (a - cyv), Zey: Iyy / (b - cx), It: (a + b - t) * Math.pow(t, 3) / 3,
+      tanAlpha: Math.tan(0.5 * Math.atan2(2 * Ixy, Iyy - Ixx)) };
+    s.Zpz = 1.5 * s.Zez; s.Zpy = 1.5 * s.Zey; s.rz = Math.sqrt(Ixx / A); s.ry = Math.sqrt(Iyy / A); s.rmin = Math.sqrt(s.Iv / A); s.ru = Math.sqrt(s.Iu / A);
+    s.perim = 2 * (a + b);
     return s;
   }
 
@@ -401,9 +468,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   ISWB.forEach(function (r) { LIB.push(fromTable(r, 'ISWB', 'I')); });
   ISHB.forEach(function (r) { LIB.push(fromTable(r, 'ISHB', 'I')); });
   ISMC.forEach(function (r) { LIB.push(fromTable(r, 'ISMC', 'C')); });
+  ISLB.forEach(function (r) { LIB.push(fromTableI(r, 'ISLB', 'I')); });
+  ISJB.forEach(function (r) { LIB.push(fromTableI(r, 'ISJB', 'I')); });
+  ISLC.forEach(function (r) { LIB.push(fromTableI(r, 'ISLC', 'C')); });
+  ISJC.forEach(function (r) { LIB.push(fromTableI(r, 'ISJC', 'C')); });
   NPB.forEach(function (r) { LIB.push(parallel(r, 'NPB')); });
   WPB.forEach(function (r) { LIB.push(parallel(r, 'WPB')); });
   ISA.forEach(function (r) { LIB.push(angle(r[0], r[1])); });
+  ISUA.forEach(function (r) { LIB.push(unequalAngle(r[0], r[1], r[2])); });
   SHS.forEach(function (r) { LIB.push(rhs(r[0], r[1], r[2], 'SHS')); });
   RHS.forEach(function (r) { LIB.push(rhs(r[1], r[0], r[2], 'RHS')); });
   CHS.forEach(function (r) { LIB.push(chs(r[0], r[1])); });
@@ -447,7 +519,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     { id: 'ISMC', label: 'ISMC – Channels', code: 'IS 808:2021' },
     { id: 'NPB', label: 'NPB – Parallel-flange beams', code: 'IS 12778:2004' },
     { id: 'WPB', label: 'WPB – Parallel-flange columns', code: 'IS 12778:2004' },
+    { id: 'ISLB', label: 'ISLB – Light beams', code: 'IS 808:2021' },
+    { id: 'ISJB', label: 'ISJB – Junior beams', code: 'IS 808:2021' },
+    { id: 'ISLC', label: 'ISLC – Light channels', code: 'IS 808:2021' },
+    { id: 'ISJC', label: 'ISJC – Junior channels', code: 'IS 808:2021' },
     { id: 'ISA', label: 'ISA – Equal angles', code: 'IS 808:2021' },
+    { id: 'ISUA', label: 'ISA – Unequal angles', code: 'IS 808:2021' },
     { id: 'SHS', label: 'SHS – Square hollow', code: 'IS 4923:2017' },
     { id: 'RHS', label: 'RHS – Rectangular hollow', code: 'IS 4923:2017' },
     { id: 'CHS', label: 'CHS – Pipes', code: 'IS 1161 / IS 806' },
@@ -3797,7 +3874,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       ['SP 7:2016', 'National Building Code of India – Part 6, Structural Design', 'reference', 'Umbrella reference for structural design; loads and steel design are taken through IS 875, IS 1893 and IS 800 as adopted by NBC.']
     ] },
     { group: 'Steel sections and materials', items: [
-      ['IS 808:2021', 'Dimensions & properties of hot-rolled beams, columns, channels and angles', 'applied', 'Section library: ISMB, ISWB, ISHB, ISMC, ISA (unit weight, A, Iz, Iy, Ze; Zp & It computed).'],
+      ['IS 808:2021', 'Dimensions & properties of hot-rolled beams, columns, channels and angles', 'applied', 'Section library: ISJB, ISLB, ISMB, ISWB, ISHB, ISJC, ISLC, ISMC, equal & unequal ISA (unit weight, A, Iz, Iy, Ze; Zp, It, Iw computed) – browse in the Section handbook tab.'],
       ['IS 12778:2004', 'Hot-rolled parallel-flange beam & column sections', 'applied', 'NPB (beams) and WPB (columns) series in the library, properties computed from nominal h, b, tw, tf and root radius r.'],
       ['IS 4923:2017', 'Hollow steel sections for structural use', 'applied', 'SHS / RHS for eave struts (properties computed from nominal dimensions).'],
       ['IS 801:1975', 'Cold-formed light-gauge steel members', 'applied', 'Z / C purlins and girts designed on elastic section modulus (no plastic reserve). Effective-width check per IS 801 is advised for thin sections.'],
@@ -3805,11 +3882,13 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       ['IS 2062 (Part 2):2026', 'Hot-rolled quenched & tempered plates, sheets, strips and wide flats', 'reference', 'For high-strength Q&T plates – not used in default design.']
     ] },
     { group: 'SP 6 handbooks', items: [
-      ['SP 6 (1):1964', 'Structural steel sections', 'reference', 'Handbook only – current section properties are taken from IS 808.'],
-      ['SP 6 (2):1962', 'Steel beam sections', 'reference', 'Handbook only – members designed to IS 800.'],
-      ['SP 6 (3):1962', 'Steel column sections', 'reference', 'Handbook only – members designed to IS 800.'],
-      ['SP 6 (4):1962', 'Steel truss sections', 'reference', 'Handbook only.'],
-      ['SP 6 (5):1962', 'Steel crane-girder sections', 'reference', 'Handbook only.']
+      ['SP 6 (1):1964', 'Handbook for structural engineers – Structural steel sections', 'applied', 'Section handbook tab: all IS 808 series (ISJB, ISLB, ISMB, ISWB, ISHB, ISJC, ISLC, ISMC, equal & unequal ISA) plus NPB/WPB, SHS/RHS/CHS, cold-formed Z/C – dimensions, Iz, Iy, r, Ze, Zp, It, Iw, painting area.'],
+      ['SP 6 (2):1962', 'Steel beams and plate girders', 'applied', 'Beam tables recomputed to IS 800:2007: Md restrained, Md vs unbraced length (LTB), shear, safe UDL vs span (strength & span/300) – LSM and Section 11 permissible stress.'],
+      ['SP 6 (3):1962', 'Steel columns and struts', 'applied', 'Axial capacity vs effective length (0.5–12 m) about each axis with IS 800:2007 buckling curves; KL/r > 180 flagged (Table 3).'],
+      ['SP 6 (4):1969', 'Use of high-strength friction-grip bolts', 'reference', 'HSFG notes on drawings; bolts designed to IS 800:2007 cl 10.4 / IS 4000.'],
+      ['SP 6 (5):1980', 'Cold-formed light-gauge steel structures', 'reference', 'Z/C purlins checked on elastic properties (IS 801 / IS 811).'],
+      ['SP 6 (6):1972', 'Application of plastic theory in design of steel structures', 'reference', 'Plastic moduli Zp and Table 2 classification used in IS 800 bending capacity.'],
+      ['SP 6 (7):1972', 'Simple welded girders', 'reference', 'Welded built-up (BU) sections for PEB and girders; welds to IS 800 cl 10.5.']
     ] },
     { group: 'Welding, bolts, fabrication and erection', items: [
       ['IS 9595:1996', 'Metal-arc welding of carbon & C-Mn steels – recommendations', 'drawings', 'Welding procedure notes on every shop drawing.'],
@@ -4359,6 +4438,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     // 3. deflection: grow both chords
     r = tryRun(o);
     for (i = ti; r && r.serv.ratio > 1 && i < chords.length - 1; i++) { o.topChord = chords[i + 1].name; o.botChord = chords[Math.min(i + 1, chords.length - 1)].name; r = tryRun(o); }
+    // 4. final re-check: chord changes alter lacing forces / gusset sizes – grow lacing until everything passes
+    var li = Math.max(0, lacs.map(function (x) { return x.name; }).indexOf(o.lacing));
+    while (r && !r.allPass && li < lacs.length - 1) { li++; o.lacing = lacs[li].name; o.vertical = lacs[li].name; r = tryRun(o); }
     return { inp: o, res: r };
   }
 
@@ -5487,6 +5569,252 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   var api = { run: run };
   if (node) module.exports = api; else root.Validate = api;
 })(this);
+
+</script>
+<script>
+/* Section handbook – SP 6 (1/2/3) style tables computed to IS 800:2007.
+ *   SP 6(1) → section dimensions & properties (IS 808 / IS 12778 / IS 4923 / IS 1161 / IS 811)
+ *   SP 6(2) → beams: moment & shear capacity, safe uniformly distributed loads vs span
+ *   SP 6(3) → columns & struts: axial capacity vs effective length
+ * Two methods:
+ *   LSM – limit state (IS 800 Sections 6–9; γm0 = 1.10), factored capacities
+ *   WSM – working stress / permissible stress (IS 800:2007 Section 11):
+ *         σat = 0.6 fy, σac = 0.6 fcd (γm0 = 1), σbc = 0.66 fy (plastic/compact, restrained)
+ *         or 0.6 fy, LTB 0.6 fbd (γm0 = 1), τva = 0.4 fy – service-load capacities
+ * Units: N, mm internally; results in kN, kNm, kN/m.
+ */
+(function (root) {
+  'use strict';
+  var node = typeof module !== 'undefined' && module.exports;
+  var S = node ? require('./sections.js') : root.Sections;
+  var DS = node ? require('./design.js') : root.Design;
+  var E = 2e5, GM0 = 1.10;
+  var KLS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 12];
+  var SPANS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12];
+
+  function alpha(s, axis) {
+    if (s.type === 'I' && s.welded) return axis === 'z' ? 0.34 : 0.49;
+    if (s.type === 'I') return s.h / s.b > 1.2 ? (axis === 'z' ? 0.21 : 0.34) : (axis === 'z' ? 0.34 : 0.49);
+    if (s.type === 'HOLLOW') return s.family === 'CHS' ? 0.21 : 0.34;
+    return 0.49;
+  }
+  function chi(fy, lam, a) { if (lam <= 0) return 1; var fcc = Math.PI * Math.PI * E / (lam * lam), lb = Math.sqrt(fy / fcc), ph = 0.5 * (1 + a * (lb - 0.2) + lb * lb); return Math.min(1, 1 / (ph + Math.sqrt(ph * ph - lb * lb))); }
+  function radii(s) {
+    if (s.type === 'L') return { z: s.rz, y: s.ry, v: s.rmin };
+    if (s.type === '2L') return { z: s.rz, y: s.ry };
+    return { z: s.rz, y: s.ry };
+  }
+  function isBeam(s) { return s.type === 'I' || s.type === 'C' || s.type === 'CF' || (s.type === 'HOLLOW'); }
+
+  /**
+   * capacity(section, grade, method) → full SP-6-style table set
+   */
+  function capacity(s, grade, method) {
+    var wsm = method === 'WSM', fy = S.fyOf(grade || 'E250', Math.max(s.tf || s.t || 0, s.tw || 0)), fu = S.fuOf(grade || 'E250');
+    var cls = DS.classify(s, fy), rr = radii(s), Av = DS.shearArea(s), out = { s: s, fy: fy, fu: fu, cls: cls, method: wsm ? 'WSM' : 'LSM', grade: grade };
+    var plasticOK = cls === 'Plastic' || cls === 'Compact';
+    // tension (gross yielding; rupture/block shear depend on the connection)
+    out.T = wsm ? 0.6 * fy * s.A / 1e3 : s.A * fy / GM0 / 1e3;
+    // shear
+    out.V = isBeam(s) || s.type === 'L' ? (wsm ? 0.4 * fy * Av / 1e3 : DS.shearCap(s, fy).Vd / 1e3) : null;
+    // bending, laterally restrained
+    if (s.type !== 'ROD') {
+      var Zz = plasticOK && !wsm ? s.Zpz : s.Zez, Zy = plasticOK && !wsm ? (s.Zpy || s.Zey) : s.Zey;
+      if (wsm) { var fb = plasticOK ? 0.66 * fy : 0.6 * fy; out.Mz = fb * s.Zez / 1e6; out.My = fb * s.Zey / 1e6; }
+      else { out.Mz = Math.min(Zz * fy / GM0, 1.2 * s.Zez * fy / GM0) / 1e6; out.My = Math.min(Zy * fy / GM0, 1.2 * s.Zey * fy / GM0) / 1e6; if (s.coldFormed) { out.Mz = s.Zez * fy / GM0 / 1e6; out.My = s.Zey * fy / GM0 / 1e6; } }
+    }
+    // axial compression vs effective length (minor axis governs; both shown)
+    var axes = s.type === 'L' ? [['v', rr.v, 0.49], ['z', rr.z, 0.49]] : [['z', rr.z, alpha(s, 'z')], ['y', rr.y, alpha(s, 'y')]];
+    out.P = KLS.map(function (KL) {
+      var row = { KL: KL };
+      axes.forEach(function (ax) { var lam = KL * 1000 / ax[1], c = chi(fy, lam, ax[2]); row[ax[0]] = lam > 250 ? null : (wsm ? 0.6 * c * fy * s.A : c * fy / GM0 * s.A) / 1e3; row['lam' + ax[0]] = lam; });
+      return row;
+    });
+    out.axes = axes.map(function (a) { return a[0]; });
+    // bending with LTB vs unbraced length (I and channel sections)
+    if (s.type === 'I' || s.type === 'C') {
+      out.MLT = KLS.map(function (L) {
+        var b = DS.bending(s, fy, L * 1000, cls, false), c = b.chi === undefined ? 1 : b.chi;
+        var M = wsm ? 0.6 * c * fy * s.Zez / 1e6 : b.Md / 1e6;
+        if (wsm && c >= 1) M = out.Mz;
+        return { L: L, M: Math.min(M, out.Mz), chi: c, lamLT: b.lamLT };
+      });
+    }
+    // safe service UDL (kN/m) on simply supported span: restrained / unrestrained, deflection span/300
+    if (s.type === 'I' || s.type === 'C' || s.type === 'HOLLOW' || s.type === 'CF') {
+      out.UDL = SPANS.map(function (L) {
+        var Lm = L * 1000, sw = s.w * 9.81e-3; // kN/m self weight
+        var fac = wsm ? 1 : 1.5; // LSM capacities are factored → divide by γf 1.5 for service load
+        var wM = 8 * out.Mz / (L * L) / fac, wV = out.V ? 2 * out.V / L / fac : Infinity;
+        var Mlt = s.type === 'I' || s.type === 'C' ? (wsm ? 0.6 * chi_lt(s, fy, cls, Lm) * fy * s.Zez / 1e6 : DS.bending(s, fy, Lm, cls, false).Md / 1e6) : out.Mz;
+        var wLT = 8 * Math.min(Mlt, out.Mz) / (L * L) / fac;
+        var wD = 384 * E * s.Iz * (Lm / 300) / (5 * Math.pow(Lm, 4)); // N/mm = kN/m
+        var r = { L: L, restrained: Math.max(0, Math.min(wM, wV) - sw), unrestrained: Math.max(0, Math.min(wLT, wV) - sw), defl: wD, gov: '' };
+        r.safe = Math.min(r.restrained, wD); r.gov = r.safe === wD ? 'δ' : (wV < wM ? 'V' : 'M');
+        return r;
+      });
+    }
+    return out;
+  }
+  function chi_lt(s, fy, cls, L) { var b = DS.bending(s, fy, L, cls, false); return b.chi === undefined ? 1 : b.chi; }
+
+  /** property rows (SP 6(1) layout) */
+  function props(s) {
+    var R = [];
+    function p(l, v, u, d) { if (v === undefined || v === null || isNaN(v)) return; R.push([l, (+v).toFixed(d === undefined ? 1 : d), u]); }
+    p('Mass per metre', s.w, 'kg/m', 1); p('Sectional area A', s.A / 100, 'cm²', 2);
+    p('Depth h', s.h, 'mm'); p('Flange width b', s.b, 'mm'); if (s.type !== 'L' && s.type !== 'HOLLOW' && s.type !== 'ROD') { p('Flange thickness tf', s.tf, 'mm'); p('Web thickness tw', s.tw, 'mm'); } else if (s.t) p('Thickness t', s.t, 'mm');
+    if (s.lip) p('Lip', s.lip, 'mm');
+    p('Moment of inertia Iz (major)', s.Iz / 1e4, 'cm⁴'); p('Moment of inertia Iy (minor)', s.Iy / 1e4, 'cm⁴');
+    if (s.Iu) { p('Iu (principal max)', s.Iu / 1e4, 'cm⁴'); p('Iv (principal min)', s.Iv / 1e4, 'cm⁴'); }
+    p('Radius of gyration rz', s.rz / 10, 'cm', 2); p('Radius of gyration ry', s.ry / 10, 'cm', 2);
+    if (s.type === 'L') p('Radius of gyration rv (min)', s.rmin / 10, 'cm', 2);
+    p('Elastic modulus Zez', s.Zez / 1e3, 'cm³'); p('Elastic modulus Zey', s.Zey / 1e3, 'cm³');
+    p('Plastic modulus Zpz', s.Zpz / 1e3, 'cm³'); p('Plastic modulus Zpy', s.Zpy / 1e3, 'cm³');
+    if (s.cy !== undefined && s.type !== '2L') p(s.type === 'C' ? 'Centroid cy (from web back)' : 'Centroid c (from heel)', s.cy / 10, 'cm', 2);
+    if (s.cx !== undefined) p('Centroid cx (short leg)', s.cx / 10, 'cm', 2);
+    if (s.tanAlpha !== undefined) p('tan α (principal axis)', Math.abs(s.tanAlpha), '', 3);
+    p('Torsion constant It', s.It / 1e4, 'cm⁴', 2); if (s.Iw) p('Warping constant Iw', s.Iw / 1e12, 'dm⁶', 3);
+    p('Surface area (painting)', s.perim / 1000, 'm²/m', 3);
+    return R;
+  }
+
+  var SP6 = [
+    ['SP 6 (1):1964', 'Handbook for structural engineers – Structural steel sections', 'Section dimensions and properties (built into this tab from IS 808:2021, IS 12778, IS 4923, IS 1161, IS 811). Old SP 6(1) designations (e.g. ISMB, ISLB, ISJB, ISMC, ISLC, ISJC, ISA) are retained by IS 808.'],
+    ['SP 6 (2):1962', 'Steel beams and plate girders', 'Beam capacity and safe-load tables in this tab, recomputed to IS 800:2007 (LSM and Section 11 permissible stresses) instead of the old IS 800:1962 stresses.'],
+    ['SP 6 (3):1962', 'Steel columns and struts', 'Axial capacity vs effective length tables in this tab, recomputed with IS 800:2007 buckling curves (cl 7.1.2, Tables 7–10).'],
+    ['SP 6 (4):1969', 'Use of high-strength friction-grip bolts', 'HSFG bolt notes; bolt design to IS 800:2007 cl 10.4 with IS 4000 / IS 3757.'],
+    ['SP 6 (5):1980', 'Cold-formed light-gauge steel structures', 'Z / C purlins checked on elastic properties (IS 801 / IS 811).'],
+    ['SP 6 (6):1972', 'Application of plastic theory in design of steel structures', 'Plastic moduli Zp tabulated; plastic / compact classification per IS 800:2007 Table 2.'],
+    ['SP 6 (7):1972', 'Simple welded girders', 'Built-up (BU) welded sections for PEB and girders; welds to IS 800:2007 cl 10.5.']
+  ];
+  var CHANGES = [
+    'Design method: SP 6 tables used working stresses of IS 800:1962/1984. IS 800:2007 is limit-state design (Section 11 keeps a working-stress option). Both are shown here, LSM governs for new design.',
+    'Column buckling: one Merchant–Rankine curve (IS 800:1984) replaced by four buckling curves a, b, c, d with imperfection factors 0.21 / 0.34 / 0.49 / 0.76 (IS 800:2007 Tables 7, 10).',
+    'Bending: lateral-torsional buckling by Mcr and χLT (Annex E) instead of the old σbc tables; section classification (plastic / compact / semi-compact / slender, Table 2) added.',
+    'Shear: τ = 0.4 fy (WSM) → Vd = Av fy / (√3 γm0) with web-buckling check when d/tw > 67ε (cl 8.4).',
+    'Steel: IS 226 / IS 2062:1984 grades replaced by IS 2062:2011 E250 … E450 (fy reduces with thickness: ≤20 mm, 20–40, > 40).',
+    'Sections: IS 808:2021 retains ISJB/ISLB/ISMB/ISWB/ISHB, ISJC/ISLC/ISMC, ISA series; parallel-flange NPB/WPB (IS 12778) and hollow sections (IS 4923) are additional.',
+    'Slenderness limits (IS 800:2007 Table 3): 180 for members carrying DL + LL, 250 for wind/seismic-only compression, 350 for compression-flange or tension members subject to reversal, 400 for tension-only.',
+    'Deflection limits (Table 6) – e.g. span/300 (floor, elastic cladding), span/240, span/180 (purlins, brittle cladding differs), crane girders span/750–1000.'
+  ];
+  var api = { capacity: capacity, props: props, KLS: KLS, SPANS: SPANS, SP6: SP6, CHANGES: CHANGES, alpha: alpha };
+  if (node) module.exports = api; else root.Handbook = api;
+})(this);
+
+</script>
+<script>
+/* Section handbook tab – SP 6 / IS 808 tables, capacity & safe-load tables (LSM + WSM). */
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fx(x, d) { return x === null || x === undefined || isNaN(x) ? '–' : Number(x).toFixed(d === undefined ? 1 : d); }
+  var st = { fam: 'ISMB', sel: 'ISMB 300', grade: 'E250', method: 'LSM', q: '', sort: null, view: 'props' };
+  try { Object.assign(st, JSON.parse(localStorage.getItem('is-handbook-v1')) || {}); } catch (e) { }
+  function save() { try { localStorage.setItem('is-handbook-v1', JSON.stringify(st)); } catch (e) { } }
+
+  function famSecs() {
+    var q = st.q.trim().toUpperCase();
+    var l = Sections.LIB.filter(function (s) { return q ? s.name.toUpperCase().indexOf(q) >= 0 : s.family === st.fam; });
+    if (st.sort) { var k = st.sort; l = l.slice().sort(function (a, b) { return (a[k] || 0) - (b[k] || 0); }); }
+    return l;
+  }
+  /* small dimensioned sketch */
+  function sketch(s) {
+    var W = 200, H = 200, sc = 150 / Math.max(s.h || 1, s.b || 1), cx = W / 2, cy = H / 2, P = [];
+    function poly(pts) { P.push('<polygon points="' + pts.map(function (p) { return (cx + p[0] * sc).toFixed(1) + ',' + (cy - p[1] * sc).toFixed(1); }).join(' ') + '" fill="#c9d6ea" stroke="#0b3d78" stroke-width="1.4"/>'); }
+    var h = s.h, b = s.b, tf = s.tf, tw = s.tw, t = s.t;
+    if (s.type === 'I') poly([[-b / 2, -h / 2], [b / 2, -h / 2], [b / 2, -h / 2 + tf], [tw / 2, -h / 2 + tf], [tw / 2, h / 2 - tf], [b / 2, h / 2 - tf], [b / 2, h / 2], [-b / 2, h / 2], [-b / 2, h / 2 - tf], [-tw / 2, h / 2 - tf], [-tw / 2, -h / 2 + tf], [-b / 2, -h / 2 + tf]]);
+    else if (s.type === 'C') poly([[-b / 2, -h / 2], [b / 2, -h / 2], [b / 2, -h / 2 + tf], [-b / 2 + tw, -h / 2 + tf], [-b / 2 + tw, h / 2 - tf], [b / 2, h / 2 - tf], [b / 2, h / 2], [-b / 2, h / 2]]);
+    else if (s.type === 'L') poly([[-b / 2, -h / 2], [b / 2, -h / 2], [b / 2, -h / 2 + t], [-b / 2 + t, -h / 2 + t], [-b / 2 + t, h / 2], [-b / 2, h / 2]]);
+    else if (s.type === '2L') { var a = s.leg, g = s.gap; sc = 150 / Math.max(a, 2 * a + g); poly([[-g / 2, -a / 2], [-g / 2 - a, -a / 2], [-g / 2 - a, -a / 2 + t], [-g / 2 - t, -a / 2 + t], [-g / 2 - t, a / 2], [-g / 2, a / 2]]); poly([[g / 2, -a / 2], [g / 2 + a, -a / 2], [g / 2 + a, -a / 2 + t], [g / 2 + t, -a / 2 + t], [g / 2 + t, a / 2], [g / 2, a / 2]]); }
+    else if (s.family === 'CHS' || s.type === 'ROD') { P.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + (h / 2 * sc) + '" fill="#c9d6ea" stroke="#0b3d78" stroke-width="1.4"/>'); if (s.family === 'CHS') P.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + ((h / 2 - t) * sc) + '" fill="#fff" stroke="#0b3d78" stroke-width="1.4"/>'); }
+    else if (s.type === 'HOLLOW') { poly([[-b / 2, -h / 2], [b / 2, -h / 2], [b / 2, h / 2], [-b / 2, h / 2]]); P.push('<rect x="' + (cx - (b / 2 - t) * sc) + '" y="' + (cy - (h / 2 - t) * sc) + '" width="' + ((b - 2 * t) * sc) + '" height="' + ((h - 2 * t) * sc) + '" fill="#fff" stroke="#0b3d78" stroke-width="1.4"/>'); }
+    else if (s.type === 'CF') { var c = s.lip, pts = s.family === 'CF-Z' ? [[-b, -h / 2 + c], [-b, -h / 2], [0, -h / 2], [0, h / 2], [b, h / 2], [b, h / 2 - c]] : [[b / 2, -h / 2 + c], [b / 2, -h / 2], [-b / 2, -h / 2], [-b / 2, h / 2], [b / 2, h / 2], [b / 2, h / 2 - c]]; sc = 150 / Math.max(h, 2 * b); P.push('<polyline points="' + pts.map(function (p) { return (cx + p[0] * sc).toFixed(1) + ',' + (cy - p[1] * sc).toFixed(1); }).join(' ') + '" fill="none" stroke="#0b3d78" stroke-width="2.5"/>'); }
+    P.push('<line x1="10" y1="' + cy + '" x2="' + (W - 10) + '" y2="' + cy + '" stroke="#d65db1" stroke-dasharray="6 3 1 3"/><line x1="' + cx + '" y1="10" x2="' + cx + '" y2="' + (H - 10) + '" stroke="#d65db1" stroke-dasharray="6 3 1 3"/>');
+    P.push('<text x="' + (W - 12) + '" y="' + (cy - 4) + '" font-size="11" text-anchor="end">z</text><text x="' + (cx + 4) + '" y="20" font-size="11">y</text>');
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="200" height="200" style="background:#fff;border:1px solid var(--line);border-radius:8px">' + P.join('') + '</svg>';
+  }
+
+  function render() {
+    var el = $('#tab-handbook'); if (!el) return;
+    var famCounts = {}; Sections.LIB.forEach(function (s) { famCounts[s.family] = (famCounts[s.family] || 0) + 1; });
+    var h = '<div class="gwrap"><aside class="gside"><div class="card"><h3>📘 Section handbook <span class="muted small">SP 6 · IS 808 · IS 800:2007</span></h3>' +
+      '<div class="field"><label>Search any section</label><input id="hbQ" placeholder="e.g. ISMB 3, 75x50, SHS" value="' + esc(st.q) + '"></div>' +
+      '<div class="row2"><div class="field"><label>Steel grade (IS 2062)</label><select id="hbGrade">' + Object.keys(Sections.GRADES).map(function (g) { return '<option' + (g === st.grade ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>Design method</label><select id="hbMeth"><option value="LSM"' + (st.method === 'LSM' ? ' selected' : '') + '>Limit state (factored)</option><option value="WSM"' + (st.method === 'WSM' ? ' selected' : '') + '>Permissible stress (Sec 11)</option></select></div></div>' +
+      '<div class="small muted">' + Sections.LIB.length + ' sections in ' + Sections.FAMILIES.length + ' series</div></div>' +
+      '<div class="card"><h3>Series</h3>' + Sections.FAMILIES.map(function (f) { return '<div class="hbfam' + (f.id === st.fam && !st.q ? ' on' : '') + '" data-fam="' + f.id + '"><b>' + esc(f.label) + '</b><span class="muted small"> ' + esc(f.code) + ' · ' + (famCounts[f.id] || 0) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="card"><h3>SP 6 handbooks & what changed</h3><div class="subtabs"><button data-hv="props"' + (st.view === 'props' ? ' class="active"' : '') + '>Tables</button><button data-hv="sp6"' + (st.view === 'sp6' ? ' class="active"' : '') + '>SP 6 parts</button><button data-hv="chg"' + (st.view === 'chg' ? ' class="active"' : '') + '>IS 800 changes</button></div></div></aside>' +
+      '<section class="gmain" id="hbMain"></section></div>';
+    el.innerHTML = h;
+    $('#hbQ').oninput = function (e) { st.q = e.target.value; save(); main(); $$('.hbfam').forEach(function (x) { x.classList.toggle('on', !st.q && x.getAttribute('data-fam') === st.fam); }); };
+    $('#hbGrade').onchange = function (e) { st.grade = e.target.value; save(); main(); };
+    $('#hbMeth').onchange = function (e) { st.method = e.target.value; save(); main(); };
+    $$('.hbfam').forEach(function (x) { x.onclick = function () { st.fam = x.getAttribute('data-fam'); st.q = ''; $('#hbQ').value = ''; var f = famSecs(); if (f.length && f.every(function (s) { return s.name !== st.sel; })) st.sel = f[Math.min(f.length - 1, Math.floor(f.length / 2))].name; save(); render(); }; });
+    $$('[data-hv]').forEach(function (b) { b.onclick = function () { st.view = b.getAttribute('data-hv'); save(); render(); }; });
+    main();
+  }
+  function main() {
+    var m = $('#hbMain'); if (!m) return;
+    if (st.view === 'sp6') { m.innerHTML = '<div class="card"><h3>SP 6 – Handbook for structural engineers (BIS)</h3><table><tr><th>Part</th><th>Title</th><th>How this app uses it</th></tr>' + Handbook.SP6.map(function (r) { return '<tr><td><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td><td class="small">' + esc(r[2]) + '</td></tr>'; }).join('') + '</table><p class="small muted">SP 6 handbooks were prepared for the working-stress IS 800 of their time. Their section designations continue in IS 808:2021; capacities here are recomputed to IS 800:2007. Verify the edition and amendments in force before use.</p></div>'; return; }
+    if (st.view === 'chg') { m.innerHTML = '<div class="card"><h3>Changes from SP 6 / IS 800:1984 to IS 800:2007 that affect these tables</h3><ol>' + Handbook.CHANGES.map(function (c) { return '<li style="margin-bottom:6px">' + esc(c) + '</li>'; }).join('') + '</ol></div>'; return; }
+    var L = famSecs(), s = Sections.get(st.sel) || L[0];
+    if (L.length && L.indexOf(s) < 0 && !st.q) s = L[0];
+    var cols = [['name', 'Designation'], ['w', 'kg/m', 1], ['A', 'A cm²', 2, 100], ['h', 'h', 0], ['b', 'b', 0], ['tf', 'tf', 1], ['tw', 'tw', 1], ['Iz', 'Iz cm⁴', 1, 1e4], ['Iy', 'Iy cm⁴', 1, 1e4], ['rz', 'rz cm', 2, 10], ['ry', 'ry cm', 2, 10], ['rmin', 'rmin cm', 2, 10], ['Zez', 'Zez cm³', 1, 1e3], ['Zey', 'Zey cm³', 1, 1e3], ['Zpz', 'Zpz cm³', 1, 1e3]];
+    var fy = function (x) { return Sections.fyOf(st.grade, Math.max(x.tf || x.t || 0, x.tw || 0)); };
+    var h = '<div class="card"><h3>' + esc(st.q ? 'Search: ' + st.q : (Sections.FAMILIES.filter(function (f) { return f.id === st.fam; })[0] || {}).label) + ' <span class="muted small">' + L.length + ' sections · click a row for design tables · click a heading to sort</span> <button class="small" id="hbCsv">⬇ CSV</button></h3><div class="tablewrap" style="max-height:330px;overflow:auto"><table class="hbt"><tr>' +
+      cols.map(function (c) { return '<th' + (c[0] === 'name' ? '' : ' class="num" data-sort="' + c[0] + '"') + ' style="cursor:pointer">' + c[1] + '</th>'; }).join('') + '<th>Class (' + st.grade + ')</th></tr>' +
+      L.map(function (x) { return '<tr data-sec="' + esc(x.name) + '"' + (s && x.name === s.name ? ' class="sel"' : '') + ' style="cursor:pointer">' + cols.map(function (c) { var v = x[c[0]]; return c[0] === 'name' ? '<td><b>' + esc(v) + '</b></td>' : '<td class="num">' + fx(v === undefined ? null : v / (c[3] || 1), c[2]) + '</td>'; }).join('') + '<td class="small">' + esc(Design.classify(x, fy(x))) + '</td></tr>'; }).join('') + '</table></div></div>';
+    if (s) h += detail(s);
+    m.innerHTML = h;
+    $$('#hbMain [data-sec]').forEach(function (r) { r.onclick = function () { st.sel = r.getAttribute('data-sec'); save(); main(); }; });
+    $$('#hbMain [data-sort]').forEach(function (th) { th.onclick = function () { st.sort = st.sort === th.getAttribute('data-sort') ? null : th.getAttribute('data-sort'); save(); main(); }; });
+    $('#hbCsv').onclick = function () { var rows = [cols.map(function (c) { return c[1]; }).concat(['Class'])].concat(L.map(function (x) { return cols.map(function (c) { var v = x[c[0]]; return c[0] === 'name' ? v : fx(v === undefined ? null : v / (c[3] || 1), c[2]); }).concat([Design.classify(x, fy(x))]); })); dl((st.q || st.fam) + '_sections.csv', rows.map(function (r) { return r.join(','); }).join('\n'), 'text/csv'); };
+    var pb = $('#hbPdf'); if (pb) pb.onclick = function () { PDFExport.download([sheet(s)], s.name.replace(/\s+/g, '_') + '_' + st.method + '.pdf', s.name); };
+    var cp = $('#hbCopy'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(s.name); cp.textContent = '✔ copied'; } catch (e) { } };
+  }
+  function detail(s) {
+    var c = Handbook.capacity(s, st.grade, st.method), wsm = c.method === 'WSM', u = wsm ? 'permissible (service)' : 'design (factored)';
+    var fam = Sections.FAMILIES.filter(function (f) { return f.id === s.family; })[0] || {};
+    var h = '<div class="card"><h3>' + esc(s.name) + ' <span class="muted small">' + esc(fam.code || '') + ' · ' + st.grade + ' fy ' + c.fy + ' / fu ' + c.fu + ' MPa · ' + esc(c.cls) + ' · ' + (wsm ? 'IS 800:2007 Section 11 – permissible stresses' : 'IS 800:2007 limit state, γm0 = 1.10') + '</span> <button class="small" id="hbPdf">⬇ PDF sheet</button> <button class="small" id="hbCopy">Copy name</button></h3>' +
+      '<div style="display:flex;gap:16px;flex-wrap:wrap"><div>' + sketch(s) + '</div><div style="flex:1;min-width:260px"><table>' + Handbook.props(s).map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + r[1] + '</td><td class="small muted">' + esc(r[2]) + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div style="flex:1;min-width:260px"><table><tr><th colspan="2">Member capacities – ' + u + '</th></tr>' +
+      '<tr><td>Tension (gross yield, cl 6.2' + (wsm ? ' / 11.2' : '') + ')</td><td class="num"><b>' + fx(c.T, 0) + '</b> kN</td></tr>' +
+      (c.V !== null ? '<tr><td>Shear (cl 8.4' + (wsm ? ' / 11.4.2' : '') + ')</td><td class="num"><b>' + fx(c.V, 0) + '</b> kN</td></tr>' : '') +
+      (c.Mz !== undefined ? '<tr><td>Moment Mz, laterally restrained (cl 8.2.1' + (wsm ? ' / 11.4.1' : '') + ')</td><td class="num"><b>' + fx(c.Mz, 1) + '</b> kNm</td></tr><tr><td>Moment My (minor axis)</td><td class="num"><b>' + fx(c.My, 1) + '</b> kNm</td></tr>' : '') +
+      '</table><p class="small muted">' + (wsm ? 'σat = 0.6fy, σac = 0.6fcd (γm0 = 1), σbc = ' + (c.cls === 'Plastic' || c.cls === 'Compact' ? '0.66' : '0.60') + 'fy, τ = 0.4fy. Compare with service loads.' : 'Compare with factored loads (γf per IS 800 Table 4). Tension rupture and block shear depend on the end connection (cl 6.3, 6.4).') + '</p></div></div></div>';
+    // axial
+    var ax = c.axes, lbl = { z: 'z-z (major)', y: 'y-y (minor)', v: 'v-v (min. principal)' };
+    h += '<div class="card"><h3>Axial compression capacity vs effective length KL <span class="muted small">SP 6(3) style · IS 800 cl 7.1.2 · ' + u + ' · buckling class ' + ax.map(function (a) { return a + ': α ' + (s.type === 'L' ? 0.49 : Handbook.alpha(s, a)); }).join(', ') + ' · grey = KL/r > 180 (Table 3), – = KL/r > 250</span></h3><div class="tablewrap"><table><tr><th>KL (m)</th>' + c.P.map(function (r) { return '<th class="num">' + r.KL + '</th>'; }).join('') + '</tr>' +
+      ax.map(function (a) { return '<tr><td>' + lbl[a] + ' (kN)</td>' + c.P.map(function (r) { var v = r[a]; return '<td class="num"' + (r['lam' + a] > 180 ? ' style="color:#9aa5b4"' : '') + '>' + (v === null ? '–' : fx(v, 0)) + '</td>'; }).join('') + '</tr><tr><td class="small muted">KL/r ' + a + '</td>' + c.P.map(function (r) { return '<td class="num small muted">' + fx(r['lam' + a], 0) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div></div>';
+    if (c.MLT) h += '<div class="card"><h3>Bending capacity Mz vs unbraced length LLT <span class="muted small">IS 800 cl 8.2.2, Annex E · simply supported, no destabilising load · ' + u + '</span></h3><div class="tablewrap"><table><tr><th>LLT (m)</th>' + c.MLT.map(function (r) { return '<th class="num">' + r.L + '</th>'; }).join('') + '</tr><tr><td>Mz (kNm)</td>' + c.MLT.map(function (r) { return '<td class="num">' + fx(r.M, 1) + '</td>'; }).join('') + '</tr><tr><td class="small muted">χLT</td>' + c.MLT.map(function (r) { return '<td class="num small muted">' + fx(r.chi, 2) + '</td>'; }).join('') + '</tr></table></div></div>';
+    if (c.UDL) h += '<div class="card"><h3>Safe uniformly distributed service load (kN/m) on a simply supported span <span class="muted small">SP 6(2) style · self-weight deducted · ' + (wsm ? 'permissible stresses' : 'LSM capacity ÷ γf 1.5') + ' · deflection span/300 (Table 6)</span></h3><div class="tablewrap"><table><tr><th>Span (m)</th>' + c.UDL.map(function (r) { return '<th class="num">' + r.L + '</th>'; }).join('') + '</tr>' +
+      '<tr><td>Compression flange restrained – strength</td>' + c.UDL.map(function (r) { return '<td class="num">' + fx(r.restrained, 1) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td>Compression flange unrestrained – strength (LTB)</td>' + c.UDL.map(function (r) { return '<td class="num">' + fx(r.unrestrained, 1) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td>Deflection limit span/300</td>' + c.UDL.map(function (r) { return '<td class="num">' + fx(r.defl, 1) + '</td>'; }).join('') + '</tr>' +
+      '<tr><th>Safe load, restrained (governing)</th>' + c.UDL.map(function (r) { return '<th class="num">' + fx(r.safe, 1) + ' <span class="small muted">' + r.gov + '</span></th>'; }).join('') + '</tr></table></div><p class="small muted">M = moment, V = shear, δ = deflection governs. For unrestrained beams use the smaller of the LTB row and the deflection row.</p></div>';
+    return h;
+  }
+  function sheet(s) {
+    var c = Handbook.capacity(s, st.grade, st.method), sh = new Drawings.Sheet({ inp: { projectName: 'Section handbook – ' + s.name, jobNo: 'SP6' } }, 'HB-' + s.name.replace(/\s+/g, ''), 'Section data & capacity tables', s.name + ' – ' + st.grade + ' – ' + (c.method === 'WSM' ? 'IS 800:2007 SECTION 11 PERMISSIBLE STRESS' : 'IS 800:2007 LIMIT STATE'));
+    sh.frame();
+    sh.table(20, 24, [{ h: 'Property', w: 60 }, { h: 'Value', w: 22 }, { h: 'Unit', w: 16 }], Handbook.props(s), 4);
+    var rows = [['Section class', c.cls], ['Tension (kN)', fx(c.T, 0)], ['Shear (kN)', fx(c.V, 0)], ['Mz restrained (kNm)', fx(c.Mz, 1)], ['My (kNm)', fx(c.My, 1)]];
+    sh.table(130, 24, [{ h: 'Capacity', w: 50 }, { h: 'Value', w: 25 }], rows, 4);
+    var kc = [{ h: 'KL m', w: 14 }].concat(c.axes.map(function (a) { return { h: 'P ' + a + ' kN', w: 20 }; }));
+    sh.text(220, 22, 'AXIAL CAPACITY vs KL', 2.4, 'start', 'tb');
+    sh.table(220, 24, kc, c.P.map(function (r) { return [r.KL].concat(c.axes.map(function (a) { return r[a] === null ? '-' : fx(r[a], 0); })); }), 4);
+    if (c.MLT) { sh.text(290, 22, 'Mz vs LLT', 2.4, 'start', 'tb'); sh.table(290, 24, [{ h: 'LLT m', w: 14 }, { h: 'Mz kNm', w: 20 }], c.MLT.map(function (r) { return [r.L, fx(r.M, 1)]; }), 4); }
+    if (c.UDL) { sh.text(340, 22, 'SAFE UDL kN/m', 2.4, 'start', 'tb'); sh.table(340, 24, [{ h: 'Span', w: 12 }, { h: 'Restr.', w: 16 }, { h: 'Unrestr.', w: 16 }, { h: 'Safe', w: 14 }], c.UDL.map(function (r) { return [r.L, fx(r.restrained, 1), fx(r.unrestrained, 1), fx(r.safe, 1) + ' ' + r.gov]; }), 4); }
+    Drawings.notes(sh, 20, 120, ['Section properties to IS 808:2021 / IS 12778 / IS 4923 (SP 6(1) designations). Angles and hollow sections computed from nominal dimensions without root radius.', 'Capacities to IS 800:2007 – ' + (c.method === 'WSM' ? 'Section 11 permissible stresses (compare with service loads).' : 'limit state, γm0 = 1.10 (compare with factored loads).'), 'Safe UDL: simply supported, self-weight deducted, deflection span/300.', 'Verify the edition and amendments of the codes in force before use.']);
+    return sh;
+  }
+  function dl(name, text, type) { var bl = new Blob([text], { type: type }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
+  window.HandbookUI = { init: render };
+})();
 
 </script>
 <script>
@@ -8030,8 +8358,9 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       if (tb === 'girder' && !girderInit) { girderInit = true; GirderUI.init(); }
       if (tb === 'modeller') ModellerUI.init();
       if (tb === 'db') renderDB();
+      if (tb === 'handbook') HandbookUI.init();
       if (tb === 'model3d') { if (m3dDirty || !v3) render3D(); else v3.draw(); }
-      $('#status').style.display = tb === 'girder' || tb === 'modeller' ? 'none' : '';
+      $('#status').style.display = tb === 'girder' || tb === 'modeller' || tb === 'handbook' ? 'none' : '';
     });
   });
   $('#btnRun').onclick = run;

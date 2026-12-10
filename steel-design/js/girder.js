@@ -329,6 +329,9 @@
     // 3. deflection: grow both chords
     r = tryRun(o);
     for (i = ti; r && r.serv.ratio > 1 && i < chords.length - 1; i++) { o.topChord = chords[i + 1].name; o.botChord = chords[Math.min(i + 1, chords.length - 1)].name; r = tryRun(o); }
+    // 4. final re-check: chord changes alter lacing forces / gusset sizes – grow lacing until everything passes
+    var li = Math.max(0, lacs.map(function (x) { return x.name; }).indexOf(o.lacing));
+    while (r && !r.allPass && li < lacs.length - 1) { li++; o.lacing = lacs[li].name; o.vertical = lacs[li].name; r = tryRun(o); }
     return { inp: o, res: r };
   }
 

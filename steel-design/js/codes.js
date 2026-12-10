@@ -18,7 +18,7 @@
       ['SP 7:2016', 'National Building Code of India – Part 6, Structural Design', 'reference', 'Umbrella reference for structural design; loads and steel design are taken through IS 875, IS 1893 and IS 800 as adopted by NBC.']
     ] },
     { group: 'Steel sections and materials', items: [
-      ['IS 808:2021', 'Dimensions & properties of hot-rolled beams, columns, channels and angles', 'applied', 'Section library: ISMB, ISWB, ISHB, ISMC, ISA (unit weight, A, Iz, Iy, Ze; Zp & It computed).'],
+      ['IS 808:2021', 'Dimensions & properties of hot-rolled beams, columns, channels and angles', 'applied', 'Section library: ISJB, ISLB, ISMB, ISWB, ISHB, ISJC, ISLC, ISMC, equal & unequal ISA (unit weight, A, Iz, Iy, Ze; Zp, It, Iw computed) – browse in the Section handbook tab.'],
       ['IS 12778:2004', 'Hot-rolled parallel-flange beam & column sections', 'applied', 'NPB (beams) and WPB (columns) series in the library, properties computed from nominal h, b, tw, tf and root radius r.'],
       ['IS 4923:2017', 'Hollow steel sections for structural use', 'applied', 'SHS / RHS for eave struts (properties computed from nominal dimensions).'],
       ['IS 801:1975', 'Cold-formed light-gauge steel members', 'applied', 'Z / C purlins and girts designed on elastic section modulus (no plastic reserve). Effective-width check per IS 801 is advised for thin sections.'],
@@ -26,11 +26,13 @@
       ['IS 2062 (Part 2):2026', 'Hot-rolled quenched & tempered plates, sheets, strips and wide flats', 'reference', 'For high-strength Q&T plates – not used in default design.']
     ] },
     { group: 'SP 6 handbooks', items: [
-      ['SP 6 (1):1964', 'Structural steel sections', 'reference', 'Handbook only – current section properties are taken from IS 808.'],
-      ['SP 6 (2):1962', 'Steel beam sections', 'reference', 'Handbook only – members designed to IS 800.'],
-      ['SP 6 (3):1962', 'Steel column sections', 'reference', 'Handbook only – members designed to IS 800.'],
-      ['SP 6 (4):1962', 'Steel truss sections', 'reference', 'Handbook only.'],
-      ['SP 6 (5):1962', 'Steel crane-girder sections', 'reference', 'Handbook only.']
+      ['SP 6 (1):1964', 'Handbook for structural engineers – Structural steel sections', 'applied', 'Section handbook tab: all IS 808 series (ISJB, ISLB, ISMB, ISWB, ISHB, ISJC, ISLC, ISMC, equal & unequal ISA) plus NPB/WPB, SHS/RHS/CHS, cold-formed Z/C – dimensions, Iz, Iy, r, Ze, Zp, It, Iw, painting area.'],
+      ['SP 6 (2):1962', 'Steel beams and plate girders', 'applied', 'Beam tables recomputed to IS 800:2007: Md restrained, Md vs unbraced length (LTB), shear, safe UDL vs span (strength & span/300) – LSM and Section 11 permissible stress.'],
+      ['SP 6 (3):1962', 'Steel columns and struts', 'applied', 'Axial capacity vs effective length (0.5–12 m) about each axis with IS 800:2007 buckling curves; KL/r > 180 flagged (Table 3).'],
+      ['SP 6 (4):1969', 'Use of high-strength friction-grip bolts', 'reference', 'HSFG notes on drawings; bolts designed to IS 800:2007 cl 10.4 / IS 4000.'],
+      ['SP 6 (5):1980', 'Cold-formed light-gauge steel structures', 'reference', 'Z/C purlins checked on elastic properties (IS 801 / IS 811).'],
+      ['SP 6 (6):1972', 'Application of plastic theory in design of steel structures', 'reference', 'Plastic moduli Zp and Table 2 classification used in IS 800 bending capacity.'],
+      ['SP 6 (7):1972', 'Simple welded girders', 'reference', 'Welded built-up (BU) sections for PEB and girders; welds to IS 800 cl 10.5.']
     ] },
     { group: 'Welding, bolts, fabrication and erection', items: [
       ['IS 9595:1996', 'Metal-arc welding of carbon & C-Mn steels – recommendations', 'drawings', 'Welding procedure notes on every shop drawing.'],

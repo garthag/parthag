@@ -117,6 +117,16 @@ Pick a model from the **model library**, then give its dimensions.
 - **CSV:** BOM, procurement list, bolt list and cutting plan.
 - **Print:** the design report and drawings.
 
+## Section handbook (SP 6 / IS 808)
+The **📘 Sections** tab is a built-in steel table book:
+- **362 sections in 19 series:** ISJB, ISLB, ISMB, ISWB, ISHB, ISJC, ISLC, ISMC, all IS 808 equal angles (20×20×3 … 200×200×25) and unequal angles (30×20×3 … 200×150×18), NPB / WPB (IS 12778), SHS / RHS (IS 4923), CHS (IS 1161), cold-formed Z / C (IS 811), double angles and round bars.
+- **Properties (SP 6(1)):** mass, area, dimensions, Iz, Iy, Iu, Iv, r, Ze, Zp, centroid, tan α, It, Iw, painting area, and class for the chosen IS 2062 grade. Search, sort, CSV.
+- **Capacity tables to IS 800:2007, in two methods:**
+  - *Limit state* (factored): tension, shear, Mz and My, axial capacity vs KL 0.5–12 m about each axis (SP 6(3)), Mz vs unbraced length (LTB, Annex E), safe UDL vs span (SP 6(2)).
+  - *Permissible stress* (IS 800:2007 Section 11): σat 0.6 fy, σac 0.6 fcd, σbc 0.66 / 0.6 fy, τ 0.4 fy.
+- **PDF sheet** per section, plus the list of SP 6 parts and the changes from SP 6 / IS 800:1984 to IS 800:2007.
+- All these sections are also in the member, modeller and SQL `section` libraries.
+
 ## Title block / company template
 The **🏢 Title block** button stores your company name, logo initials, address, default client, drawn/checked/approved by, revision and a footer note. They are printed on every A3 sheet (building, member designer and modeller) in PDF, SVG, DXF and print.
 
@@ -139,7 +149,7 @@ The app has a built-in **SQLite 3** database (the SQLite engine compiled to WebA
 | `bom` | project, module, mark, description, profile, qty, length, width, kg each, kg total |
 | `drawing` | drawing register (sheet no, title) |
 | `stock` | steel stock available for the project |
-| `section` | IS 808 / IS 12778 / IS 4923 / IS 811 section library (173 sections) |
+| `section` | IS 808 / IS 12778 / IS 4923 / IS 811 section library (362 sections) |
 | `setting` | company title block |
 | `audit_log` | save / open / delete history |
 | `v_project_summary`, `v_steel_by_profile` | ready-made views |
@@ -159,6 +169,7 @@ js/column.js, columndraw.js        built-up columns (cl 7.6 / 7.7)
 js/gantry.js, gantrydraw.js        crane gantry girder
 js/analysis3d.js, modeller3d.js    3D space-frame solver and modeller analysis/design
 js/validate.js             validation pack
+js/handbook.js, handbookui.js      SP 6 / IS 808 section handbook
 js/db.js                   SQLite project database      vendor/sql-wasm*.js   SQLite engine (sql.js, MIT)
 js/girderui.js             member designer workspace    js/modeller.js, modellerui.js  3D structure modeller    js/view3d.js   3D viewer
 js/app.js, js/codes.js     building UI, codes reference

@@ -51,6 +51,36 @@
     ['ISHB 400', 77.4, 98.7, 400, 250, 12.7, 9.1, 28083.5, 2728.3, 1404.2, 218.3],
     ['ISHB 450', 87.2, 111.1, 450, 250, 13.7, 9.8, 39210.8, 2985.2, 1742.7, 238.8]
   ];
+  // IS 808 light (ISLB) and junior (ISJB) beams – name, w, A, h, b, tf, tw, Iz, Iy (Ze computed)
+  var ISLB = [
+    ['ISLB 75', 6.1, 7.71, 75, 50, 5.0, 3.7, 72.7, 10.0], ['ISLB 100', 8.0, 10.21, 100, 50, 6.4, 4.0, 168.0, 12.7],
+    ['ISLB 125', 11.9, 15.12, 125, 75, 6.5, 4.4, 406.8, 43.4], ['ISLB 150', 14.2, 18.08, 150, 80, 6.8, 4.8, 688.2, 55.2],
+    ['ISLB 175', 16.7, 21.30, 175, 90, 6.9, 5.1, 1096.2, 79.6], ['ISLB 200', 19.8, 25.27, 200, 100, 7.3, 5.4, 1696.6, 115.4],
+    ['ISLB 225', 23.5, 29.92, 225, 100, 8.6, 5.8, 2501.9, 112.7], ['ISLB 250', 27.9, 35.53, 250, 125, 8.2, 6.1, 3717.8, 193.4],
+    ['ISLB 275', 33.0, 42.02, 275, 140, 8.8, 6.4, 5375.3, 287.0], ['ISLB 300', 37.7, 48.08, 300, 150, 9.4, 6.7, 7332.9, 376.2],
+    ['ISLB 325', 43.1, 54.90, 325, 165, 9.8, 7.0, 9874.6, 510.8], ['ISLB 350', 49.5, 63.01, 350, 165, 11.4, 7.4, 13158.3, 631.9],
+    ['ISLB 400', 56.9, 72.43, 400, 165, 12.5, 8.0, 19306.3, 716.4], ['ISLB 450', 65.3, 83.14, 450, 170, 13.4, 8.6, 27536.1, 853.0],
+    ['ISLB 500', 75.0, 95.50, 500, 180, 14.1, 9.2, 38579.0, 1063.9], ['ISLB 550', 86.3, 109.97, 550, 190, 15.0, 9.9, 53161.6, 1335.1],
+    ['ISLB 600', 99.5, 126.69, 600, 210, 15.5, 10.5, 72867.6, 1821.9]
+  ];
+  var ISJB = [
+    ['ISJB 150', 7.1, 9.01, 150, 50, 4.6, 3.0, 322.1, 9.2], ['ISJB 175', 8.1, 10.28, 175, 50, 4.8, 3.2, 479.3, 9.7],
+    ['ISJB 200', 9.9, 12.64, 200, 60, 5.0, 3.4, 780.7, 17.3], ['ISJB 225', 12.8, 16.28, 225, 80, 5.0, 3.7, 1308.5, 40.5]
+  ];
+  // IS 808 light (ISLC) and junior (ISJC) channels – name, w, A, h, b, tf, tw, Iz, Iy, cy(cm)
+  var ISLC = [
+    ['ISLC 75', 5.7, 7.26, 75, 40, 6.0, 3.7, 66.1, 11.5, 1.35], ['ISLC 100', 7.9, 10.02, 100, 50, 6.4, 4.0, 164.7, 24.8, 1.62],
+    ['ISLC 125', 10.7, 13.67, 125, 65, 6.6, 4.4, 356.8, 57.2, 2.04], ['ISLC 150', 14.4, 18.36, 150, 75, 7.8, 4.8, 697.2, 103.2, 2.38],
+    ['ISLC 175', 17.6, 22.40, 175, 75, 9.5, 5.1, 1148.4, 126.5, 2.40], ['ISLC 200', 20.6, 26.22, 200, 75, 10.8, 5.5, 1725.5, 146.9, 2.35],
+    ['ISLC 225', 24.0, 30.53, 225, 90, 10.2, 5.8, 2547.9, 209.5, 2.46], ['ISLC 250', 28.0, 35.65, 250, 100, 10.7, 6.1, 3687.9, 298.4, 2.70],
+    ['ISLC 300', 33.1, 42.11, 300, 100, 11.6, 6.7, 6047.9, 346.0, 2.55], ['ISLC 350', 38.8, 49.47, 350, 100, 12.5, 7.4, 9312.6, 394.6, 2.41],
+    ['ISLC 400', 45.7, 58.25, 400, 100, 14.0, 8.0, 13989.5, 460.4, 2.36]
+  ];
+  var ISJC = [
+    ['ISJC 100', 5.8, 7.41, 100, 45, 5.1, 3.0, 123.8, 14.9, 1.40], ['ISJC 125', 7.9, 10.07, 125, 50, 6.6, 3.0, 270.0, 25.7, 1.64],
+    ['ISJC 150', 9.9, 12.67, 150, 55, 6.9, 3.6, 472.3, 37.9, 1.75], ['ISJC 175', 11.2, 14.27, 175, 60, 6.9, 3.6, 720.3, 51.6, 1.88],
+    ['ISJC 200', 13.9, 17.71, 200, 70, 7.1, 4.1, 1161.2, 84.2, 2.20]
+  ];
   // name, w, A, h, b, tf, tw, Iz, Iy, Zez, Zey, cy(cm)
   var ISMC = [
     ['ISMC 75', 6.8, 8.7, 75, 40, 7.3, 4.4, 76.0, 12.6, 20.3, 4.7, 1.31],
@@ -66,8 +96,16 @@
     ['ISMC 400', 49.4, 62.9, 400, 100, 15.3, 8.6, 15082.8, 504.8, 754.1, 66.9, 2.42]
   ];
   // Equal angles: leg a, thickness t (mm)
-  var ISA = [[25,3],[30,3],[35,5],[40,5],[45,5],[50,5],[50,6],[55,6],[60,6],[65,6],[70,6],
-    [75,6],[75,8],[80,8],[90,8],[100,8],[100,10],[110,10],[130,10],[150,12]];
+  // IS 808 equal angles (full range) – leg a, thickness t
+  var ISA = [];
+  [[20, [3, 4]], [25, [3, 4, 5]], [30, [3, 4, 5]], [35, [3, 4, 5, 6]], [40, [3, 4, 5, 6]], [45, [3, 4, 5, 6]], [50, [3, 4, 5, 6]], [55, [5, 6, 8]], [60, [5, 6, 8]],
+    [65, [5, 6, 8]], [70, [5, 6, 8]], [75, [5, 6, 8, 10]], [80, [6, 8, 10]], [90, [6, 8, 10, 12]], [100, [6, 8, 10, 12]], [110, [8, 10, 12, 15]], [130, [8, 10, 12, 15]],
+    [150, [10, 12, 15, 18]], [200, [12, 15, 18, 25]]].forEach(function (r) { r[1].forEach(function (t) { ISA.push([r[0], t]); }); });
+  // IS 808 unequal angles – long leg a, short leg b, thickness t
+  var ISUA = [];
+  [[30, 20, [3, 4, 5]], [40, 25, [3, 4, 5, 6]], [45, 30, [3, 4, 5, 6]], [50, 30, [3, 4, 5, 6]], [60, 40, [5, 6, 8]], [65, 45, [5, 6, 8]], [70, 45, [5, 6, 8]],
+    [75, 50, [5, 6, 8, 10]], [80, 50, [5, 6, 8, 10]], [90, 60, [6, 8, 10, 12]], [100, 65, [6, 8, 10]], [100, 75, [6, 8, 10, 12]], [125, 75, [6, 8, 10]],
+    [125, 95, [6, 8, 10, 12]], [150, 75, [8, 10, 12]], [150, 115, [8, 10, 12, 16]], [200, 100, [10, 12, 16]], [200, 150, [10, 12, 16, 18]]].forEach(function (r) { r[2].forEach(function (t) { ISUA.push([r[0], r[1], t]); }); });
   // IS 4923 square & rectangular hollow sections: B, H, t
   var SHS = [[25,25,2.6],[32,32,3.2],[38,38,3.2],[49.5,49.5,3.6],[60,60,4.0],[72,72,4.8],
     [91.5,91.5,4.8],[113.5,113.5,4.8],[132,132,4.8],[150,150,6.0],[180,180,6.0],[220,220,8.0],[250,250,10.0]];
@@ -127,6 +165,28 @@
     s.Zpz = 1.5 * s.Zez; s.Zpy = s.Zpz;
     s.rz = Math.sqrt(Ixx / A); s.ry = s.rz; s.rmin = Math.sqrt(Ivv / A);
     s.perim = 4 * a;
+    return s;
+  }
+
+  /* tables that give I but not Z: compute Ze, cy-based Zey */
+  function fromTableI(row, family, type) {
+    var cy = type === 'C' ? row[9] : 0;
+    var r2 = [row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[7] / (row[3] / 20), type === 'C' ? row[8] / (row[4] / 10 - cy) : row[8] / (row[4] / 20), cy];
+    return fromTable(r2, family, type);
+  }
+  function unequalAngle(a, b, t) {
+    var A1 = a * t, A2 = (b - t) * t, A = A1 + A2;
+    var cx = (A1 * t / 2 + A2 * (t + (b - t) / 2)) / A;     // from back of long leg (along short leg)
+    var cyv = (A1 * a / 2 + A2 * t / 2) / A;               // from back of short leg (along long leg)
+    var Ixx = t * a * a * a / 12 + A1 * Math.pow(a / 2 - cyv, 2) + (b - t) * t * t * t / 12 + A2 * Math.pow(t / 2 - cyv, 2);
+    var Iyy = a * t * t * t / 12 + A1 * Math.pow(t / 2 - cx, 2) + t * Math.pow(b - t, 3) / 12 + A2 * Math.pow(t + (b - t) / 2 - cx, 2);
+    var Ixy = A1 * (t / 2 - cx) * (a / 2 - cyv) + A2 * (t + (b - t) / 2 - cx) * (t / 2 - cyv);
+    var m = (Ixx + Iyy) / 2, d = Math.sqrt(Math.pow((Ixx - Iyy) / 2, 2) + Ixy * Ixy);
+    var s = { name: 'ISA ' + a + 'x' + b + 'x' + t, family: 'ISUA', type: 'L', unequal: true, h: a, b: b, tf: t, tw: t, t: t, A: A, w: r1(wOf(A)),
+      Iz: Ixx, Iy: Iyy, Iu: m + d, Iv: m - d, cy: cyv, cx: cx, Zez: Ixx / (a - cyv), Zey: Iyy / (b - cx), It: (a + b - t) * Math.pow(t, 3) / 3,
+      tanAlpha: Math.tan(0.5 * Math.atan2(2 * Ixy, Iyy - Ixx)) };
+    s.Zpz = 1.5 * s.Zez; s.Zpy = 1.5 * s.Zey; s.rz = Math.sqrt(Ixx / A); s.ry = Math.sqrt(Iyy / A); s.rmin = Math.sqrt(s.Iv / A); s.ru = Math.sqrt(s.Iu / A);
+    s.perim = 2 * (a + b);
     return s;
   }
 
@@ -215,9 +275,14 @@
   ISWB.forEach(function (r) { LIB.push(fromTable(r, 'ISWB', 'I')); });
   ISHB.forEach(function (r) { LIB.push(fromTable(r, 'ISHB', 'I')); });
   ISMC.forEach(function (r) { LIB.push(fromTable(r, 'ISMC', 'C')); });
+  ISLB.forEach(function (r) { LIB.push(fromTableI(r, 'ISLB', 'I')); });
+  ISJB.forEach(function (r) { LIB.push(fromTableI(r, 'ISJB', 'I')); });
+  ISLC.forEach(function (r) { LIB.push(fromTableI(r, 'ISLC', 'C')); });
+  ISJC.forEach(function (r) { LIB.push(fromTableI(r, 'ISJC', 'C')); });
   NPB.forEach(function (r) { LIB.push(parallel(r, 'NPB')); });
   WPB.forEach(function (r) { LIB.push(parallel(r, 'WPB')); });
   ISA.forEach(function (r) { LIB.push(angle(r[0], r[1])); });
+  ISUA.forEach(function (r) { LIB.push(unequalAngle(r[0], r[1], r[2])); });
   SHS.forEach(function (r) { LIB.push(rhs(r[0], r[1], r[2], 'SHS')); });
   RHS.forEach(function (r) { LIB.push(rhs(r[1], r[0], r[2], 'RHS')); });
   CHS.forEach(function (r) { LIB.push(chs(r[0], r[1])); });
@@ -261,7 +326,12 @@
     { id: 'ISMC', label: 'ISMC – Channels', code: 'IS 808:2021' },
     { id: 'NPB', label: 'NPB – Parallel-flange beams', code: 'IS 12778:2004' },
     { id: 'WPB', label: 'WPB – Parallel-flange columns', code: 'IS 12778:2004' },
+    { id: 'ISLB', label: 'ISLB – Light beams', code: 'IS 808:2021' },
+    { id: 'ISJB', label: 'ISJB – Junior beams', code: 'IS 808:2021' },
+    { id: 'ISLC', label: 'ISLC – Light channels', code: 'IS 808:2021' },
+    { id: 'ISJC', label: 'ISJC – Junior channels', code: 'IS 808:2021' },
     { id: 'ISA', label: 'ISA – Equal angles', code: 'IS 808:2021' },
+    { id: 'ISUA', label: 'ISA – Unequal angles', code: 'IS 808:2021' },
     { id: 'SHS', label: 'SHS – Square hollow', code: 'IS 4923:2017' },
     { id: 'RHS', label: 'RHS – Rectangular hollow', code: 'IS 4923:2017' },
     { id: 'CHS', label: 'CHS – Pipes', code: 'IS 1161 / IS 806' },
