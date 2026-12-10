@@ -6,7 +6,7 @@ This is an offline steel design and detailing app in the style of STAAD Pro, Tek
 
 There are three ways to run it:
 
-- **Single file.** Download `SteelDesigner.html` from the [Releases page](https://github.com/garthag/parthag/releases/latest) and double-click it. It is one file of about 1.6 MB (including the SQLite database engine) and needs no install, internet, .NET, SQL server or licence.
+- **Single file.** Download `SteelDesigner.html` from the [Releases page](https://github.com/garthag/parthag/releases/latest) and double-click it. It is one file of about 1.7 MB (including the SQLite database engine) and needs no install, internet, .NET, SQL server or licence.
 - **Build the single file yourself:**
 
   ```bash
@@ -67,14 +67,18 @@ There are three ways to run it:
 
 **What it does:**
 - **Loads:** IS 875 Parts 1–5 (dead, imposed, wind including Cpe/Cpi, snow) and IS 1893:2016 seismic.
+- **EOT crane (optional):** enter the capacity and rail level. The app adds the bracket reactions Rmax / Rmin (25 % impact, two wheels on the gantry span), the bracket eccentricity moment and ±10 % surge at rail level to the frame (cases CRL, CRR, SU, SUn), with the IS 800 Table 4 crane combinations. It works for portal, PEB and truss buildings. Crane weights are typical values, so replace them with the crane maker's data.
 - **Analysis:** 2D frame and truss stiffness analysis, run for every IS 800 Table 4 load combination.
 - **Design:** checks every member to IS 800 using only the steel you tick in **Steel stock**, including plate thicknesses for PEB. It offers alternative section combinations to choose from.
+- **Foundations (IS 456:2000):** isolated pad footings sized from the support reactions, the soil bearing capacity and the founding depth. The app checks bearing, one-way shear, punching shear and flexure (Annex G, 0.12 % minimum steel), uplift and the pedestal, and draws a foundation layout, anchor-bolt plan, footing section and schedule (drawing xx-FD-01).
 - **Connections:** base plates and anchor bolts, knee, apex and splice end plates, truss node gussets, bracing gussets, and purlin and girt cleats.
 - **Fabrication output:**
   - assembly marks and cut lengths
   - BOM, bolt list and stock cutting plan
   - GA drawings and shop drawings for each assembly mark
   - single-part plate drawings and a drawing register
+  - **CNC files:** one DSTV NC1 file per single part (plates with contour and holes, profiles with saw length), zipped with a part list. Peddinghaus, Voortman, Ficep, Kaltenbach and plasma-table software read them.
+  - **plate nesting:** plates grouped by thickness and nested on stock sheets (default 2500 × 6300, with kerf and edge trim). Nesting drawings xx-NS-xx and the buy weight per thickness.
   - 3D model view
   - design report
 
@@ -85,7 +89,7 @@ Pick a model from the **model library**, then give its dimensions.
 |---|---|
 | Girders | Box girder (lacing on both faces), lattice girder, N-girder (Pratt), double-lacing (X) girder. You choose top and bottom chords (e.g. ISMB 200), length, depth, lacing spacing or angle, and single or double lacing angles. |
 | Columns | Single rolled section; 2 channels **back-to-back** (laced or battened); 2 channels **face-to-face**; twin I-sections; 4-angle box. All built-up columns follow IS 800 cl 7.6 (lacing) and cl 7.7 (battens). |
-| Crane gantry | EOT crane gantry girder: rolled I (ISMB/ISWB/NPB/WPB) + top channel. Stage-wise: wheel loads (IS 875-2 impact 25 / 10 / 5 %), absolute max BM for two moving wheels, compound section, biaxial bending with LTB, shear, web under wheel (cl 8.7.4), deflection L/750 & L/400 (Table 6), channel weld. GA, calc and BOM sheets. |
+| Crane gantry | EOT crane gantry girder: rolled I (ISMB/ISWB/NPB/WPB) + top channel. Stage-wise: wheel loads (IS 875-2 impact 25 / 10 / 5 %), absolute max BM for two moving wheels, compound section, biaxial bending with LTB, shear, web under wheel (cl 8.7.4), deflection L/750 & L/400 (Table 6), channel weld, **fatigue to IS 800 Section 13** (stress range from the wheel loads, detail categories for the welded top flange, rolled bottom flange and shear, cycles by crane class, γmft from Table 26). GA, calc and BOM sheets. |
 | Trusses | Opens the truss in the Building designer (it is designed with its columns, wind and seismic loads). |
 
 **Design checks:**
@@ -154,6 +158,33 @@ The app has a built-in **SQLite 3** database (the SQLite engine compiled to WebA
 | `audit_log` | save / open / delete history |
 | `v_project_summary`, `v_steel_by_profile` | ready-made views |
 
+## Stock register (SQL)
+Database → **📦 Stock register** keeps the yard stock in the SQL database (`stock_item`, `stock_txn`):
+- Receive material with section, grade, length, width (plates), quantity, location, heat / test-certificate number, supplier and rate. CSV import and export.
+- Stock on hand by section, with total metres, weight and value.
+- **Cutting plan from stock** for a saved project: required pieces are cut first from the shortest stock bar that fits (best fit), and the rest is listed as material to buy. **Issue** writes the transactions, reduces stock and returns usable offcuts to stock.
+- **Use this stock in Building design** ticks those sections, with their running metres, in the Building designer's steel-stock list.
+
+## Cost estimate
+Database → **💰 Cost estimate** prices a saved project from its BOM:
+- Rate table (stored in SQL, editable): rolled / plate / hollow / cold-formed steel, HSFG and black bolts, wastage, fabrication, painting per m², erection, transport, roof and wall sheeting, foundation concrete / rebar / excavation, design, overhead, profit, contingency and GST.
+- Choose which modules to include (building, member designer, modeller) and whether to include foundations.
+- Shows basic value, total with GST, ₹ per kg and ₹ per m² floor. **Store** the estimate in SQL (`estimate`, `estimate_line`), or export a quotation PDF or a CSV.
+- Default rates are indicative 2026 Indian market figures. Enter your own rates before quoting.
+
+## Office server (multi-user)
+To share one SQL database across the office:
+
+```bash
+node server/steel-server.js --token YourSecret
+```
+
+- It needs only Node.js, with no packages to install. It listens on port 8790 and keeps the data in `steel-data/`.
+- Other PCs open `http://SERVER-IP:8790/`, or use their own copy of the HTML file. They enter the server address, a name and the token under Database → **🌐 Office server**.
+- **Pull** fetches the shared database and **Push** sends your copy back. If a colleague pushed in between, the push is refused (version check) and you pull first; you can still choose to overwrite. **Check out** sets an advisory lock that the others can see.
+- The server keeps the last 30 versions in `steel-data/history/`, and you can download any of them.
+- It uses plain HTTP and is meant for a closed office LAN. Always set a token, and do not expose the port to the internet.
+
 ## Files
 ```
 index.html                 UI shell            build.js        single-file builder
@@ -171,6 +202,11 @@ js/analysis3d.js, modeller3d.js    3D space-frame solver and modeller analysis/d
 js/validate.js             validation pack
 js/handbook.js, handbookui.js      SP 6 / IS 808 section handbook
 js/db.js                   SQLite project database      vendor/sql-wasm*.js   SQLite engine (sql.js, MIT)
+js/dbui.js                 stock register, cost estimate, office-server screens
+js/estimate.js             cost estimate rates & calculation
+js/foundation.js           IS 456 pad footings + foundation / anchor-bolt drawing
+js/nc.js                   DSTV NC1 writer, ZIP writer, plate nesting
+server/steel-server.js     office server (Node.js, no dependencies)
 js/girderui.js             member designer workspace    js/modeller.js, modellerui.js  3D structure modeller    js/view3d.js   3D viewer
 js/app.js, js/codes.js     building UI, codes reference
 ```
@@ -178,7 +214,11 @@ The engines also run in Node, for example `require('./js/girder.js').run({...})`
 
 ## Limitations
 - Building designer: first-order linear analysis, sway covered through effective lengths. The 3D modeller adds P-Δ amplification.
-- Crane loads only in the gantry girder designer (not in the building frame). No fatigue check (noted on drawings) and no foundation design.
+- Crane loads in the frame use typical crane weights and one crane per bay; longitudinal surge goes to the bracing and is not checked. The column bracket itself is not detailed.
+- Foundations are isolated pad footings only (no combined footings, piles or rafts). They assume uniform soil and a bearing capacity from your soil report.
+- DSTV files for rolled profiles carry the saw length only. Bolt holes in profiles are not modelled.
+- The office server shares the whole database file (pull / push). It does not merge two people's edits row by row.
+- Cost-estimate rates are indicative.
 - Section properties come from IS 808 tables where available. All others are computed from nominal dimensions.
 - Cold-formed members are checked on their gross elastic properties.
 - Wind speed and seismic zone presets are indicative.

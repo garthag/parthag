@@ -127,7 +127,7 @@
   }
 
   /** Load combinations, IS 800:2007 Table 4 and IS 1893 (Part 1):2016 cl 6.3 */
-  function combinations(windIds) {
+  function combinations(windIds, crane) {
     var c = [];
     c.push({ id: 'LC1', f: { DL: 1.5, LL: 1.5 }, desc: '1.5 DL + 1.5 LL' });
     var n = 2;
@@ -143,6 +143,20 @@
       c.push({ id: 'LC' + n++, f: { DL: 1.5, [e]: 1.5 }, desc: '1.5 DL ' + s.replace('EL', ' 1.5 EL') });
       c.push({ id: 'LC' + n++, f: { DL: 0.9, [e]: 1.5 }, desc: '0.9 DL ' + s.replace('EL', ' 1.5 EL') });
     });
+    if (crane) {
+      // IS 800 Table 4 with crane load (CL = vertical CRL/CRR + surge SU/SUn)
+      [['CRL', 'SU'], ['CRL', 'SUn'], ['CRR', 'SU'], ['CRR', 'SUn']].forEach(function (p) {
+        var t = p[0] + '+' + p[1];
+        var f1 = { DL: 1.5 }; f1[p[0]] = 1.5; f1[p[1]] = 1.5;
+        c.push({ id: 'LC' + n++, f: f1, desc: '1.5 DL + 1.5 CL (' + t + ')' });
+        var f2 = { DL: 1.2, LL: 1.05 }; f2[p[0]] = 1.2; f2[p[1]] = 1.2;
+        c.push({ id: 'LC' + n++, f: f2, desc: '1.2 DL + 1.05 LL + 1.2 CL (' + t + ')' });
+        windIds.forEach(function (w) {
+          var f3 = { DL: 1.2 }; f3[p[0]] = 1.05; f3[p[1]] = 1.05; f3[w] = 1.2;
+          c.push({ id: 'LC' + n++, f: f3, desc: '1.2 DL + 1.05 CL (' + t + ') + 1.2 ' + w });
+        });
+      });
+    }
     return c;
   }
 

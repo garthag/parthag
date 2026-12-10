@@ -13,7 +13,7 @@
   var S = node ? require('./sections.js') : root.Sections;
   var DS = node ? require('./design.js') : root.Design;
   var GM0 = 1.10;
-  var DEFAULTS = { mark: 'GG1', title: 'Gantry girder', W: 100, Wc: 30, Wb: 160, Lc: 20000, a: 1000, c: 3500, L: 6000, I: 'ISWB 500', C: 'ISMC 250', rail: 30, grade: 'E250', qty: 2, impactV: 0.25, impactH: 0.10, impactL: 0.05 };
+  var DEFAULTS = { mark: 'GG1', title: 'Gantry girder', W: 100, Wc: 30, Wb: 160, Lc: 20000, a: 1000, c: 3500, L: 6000, I: 'ISWB 500', C: 'ISMC 250', rail: 30, grade: 'E250', qty: 2, impactV: 0.25, impactH: 0.10, impactL: 0.05, Nsc: 500000, fatCat: 92, fatCatB: 118, fatShear: 67, gmft: 1.15 };
   function merge(r) { var o = {}; Object.keys(DEFAULTS).forEach(function (k) { var v = r && r[k]; o[k] = (v === undefined || v === '' || v === null || (typeof DEFAULTS[k] === 'number' && isNaN(+v))) ? DEFAULTS[k] : (typeof DEFAULTS[k] === 'number' ? +v : v); }); return o; }
 
   /** compound I + top channel (web flat on flange) – properties about horizontal (z) & vertical (y) axes */
@@ -34,6 +34,30 @@
     var M2 = c < 0.586 * L ? P * Math.pow(L - c / 2, 2) / (2 * L) : 0, M1 = P * L / 4;
     var V = P * (1 + Math.max(0, (L - c)) / L);
     return { M: Math.max(M1, M2), V: V, case: M2 > M1 ? 'both wheels, CL midway between resultant & wheel' : 'single wheel at mid-span' };
+  }
+  /** IS 800 cl 13.4: fatigue strength for N cycles from detail category ffn (normal) or τfn (shear) */
+  function fatStrength(cat, N, shear) {
+    if (shear) return cat * Math.pow(2e6 / Math.min(N, 1e8), 1 / 5);
+    if (N <= 5e6) return cat * Math.pow(2e6 / N, 1 / 3);
+    return 0.7368 * cat * Math.pow(5e6 / Math.min(N, 1e8), 1 / 5);
+  }
+  function fatigue(g, mvS, Rmax, cp, I, Ls, Q, sw) {
+    var mi = moving(Rmax * (1 + g.impactV), g.c / 1000, Ls); // stress range from crane only (dead load is constant)
+    var dfT = mi.M * 1e6 / cp.Zb, dfC = mi.M * 1e6 / cp.Zt;
+    var dtau = mi.V * 1e3 / (I.h * I.tw), qr = mi.V * 1e3 * Q / cp.Iz, dtw = qr / (2 * 0.7 * sw);
+    var tp = Math.max(I.tf, 1), mur = tp > 25 ? Math.pow(25 / tp, 0.25) : 1;
+    var ff = fatStrength(g.fatCat, g.Nsc), ffB = fatStrength(g.fatCatB, g.Nsc), tf = fatStrength(g.fatShear, g.Nsc, true);
+    var ffd = mur * ff / g.gmft, ffdB = mur * ffB / g.gmft, tfd = tf / g.gmft, exempt = Math.max(dfT, dfC) <= 27 / g.gmft;
+    return { df: Math.max(dfT / ffdB, dfC / ffd), stage: { n: 9, title: 'Fatigue', clause: 'IS 800 Section 13 (cl 13.1–13.4, Tables 26/27)', rows: [
+      ['Equivalent full-load stress cycles Nsc (IS 807 crane class)', (+g.Nsc).toExponential(1)], ['Detail category: top (channel fillet weld) / bottom (rolled) / shear', g.fatCat + ' / ' + g.fatCatB + ' / ' + g.fatShear + ' MPa'],
+      ['γmft (Table 26) · μr (t > 25 mm)', g.gmft + ' · ' + mur.toFixed(3)],
+      ['Δf flange = M(wheels+impact)/Ze  (bottom / top)', dfT.toFixed(1) + ' / ' + dfC.toFixed(1) + ' MPa'],
+      ['ff = ffn (2×10⁶/N)^⅓  (N ≤ 5×10⁶) else 0.737 ffn (5×10⁶/N)^⅕  top / bottom', ff.toFixed(1) + ' / ' + ffB.toFixed(1) + ' MPa'],
+      ['Δτ web = V/(h tw) · Δτ weld throat', dtau.toFixed(1) + ' · ' + dtw.toFixed(1) + ' MPa'], ['τf = τfn (2×10⁶/N)^⅕', tf.toFixed(1) + ' MPa'],
+      ['cl 13.1.1 exemption Δf ≤ 27/γmft', exempt ? 'yes – assessment not mandatory' : 'no – check required']],
+      checks: [{ name: 'Δf top flange (welded) ≤ μr ff / γmft', clause: 'cl 13.5.1', demand: dfC, capacity: ffd, ratio: dfC / ffd },
+        { name: 'Δf bottom flange (rolled) ≤ μr ff / γmft', clause: 'cl 13.5.1', demand: dfT, capacity: ffdB, ratio: dfT / ffdB },
+        { name: 'Δτ (web, weld) ≤ τf / γmft', clause: 'cl 13.5.1', demand: Math.max(dtau, dtw), capacity: tfd, ratio: Math.max(dtau, dtw) / tfd }] } };
   }
   function run(raw) {
     var g = merge(raw), I = S.get(g.I), C = S.get(g.C), st = [], warn = [];
@@ -74,6 +98,9 @@
     // 8 weld I–channel (shear flow at interface)
     var Q = C.A * (cp.yC - cp.ybar), q = Vz * 1e3 * Q / cp.Iz, fwd = 410 / (Math.sqrt(3) * 1.25), s = Math.max(6, Math.ceil(q / (2 * 0.7 * fwd)));
     st.push({ n: 8, title: 'Channel-to-I weld', clause: 'cl 10.5.7', rows: [['Shear flow q = V Q / I', q.toFixed(0) + ' N/mm'], ['Fillet (both toes)', s + ' mm continuous (or 150 @ 250 intermittent if q < 50 % capacity)']], checks: [{ name: 'q ≤ 2 × 0.7 s fwd', clause: 'cl 10.5.7', demand: q, capacity: 2 * 0.7 * s * fwd, ratio: q / (2 * 0.7 * s * fwd) }] });
+    // 9 fatigue (IS 800 Section 13) – service wheel loads with impact, γf = 1.0
+    var fat = fatigue(g, mvS, Rmax, cp, I, Ls, Q, s);
+    st.push(fat.stage);
     st.forEach(function (x) { x.util = (x.checks || []).reduce(function (m, k) { return Math.max(m, k.ratio); }, 0); });
     var util = st.reduce(function (m, x) { return Math.max(m, x.util); }, 0);
     var stiff = { t: Math.max(10, Math.ceil(I.tf)), b: Math.floor((I.b - I.tw) / 2 - 5), h: I.h - 2 * I.tf };
@@ -100,6 +127,6 @@
     'EOT 20 t, 24 m crane span, 7.5 m bay': { W: 200, Wc: 60, Wb: 280, Lc: 24000, a: 1200, c: 3800, L: 7500, I: 'WPB 590x300x177.8', C: 'ISMC 300', rail: 40 },
     'EOT 5 t, 15 m crane span, 6 m bay': { W: 50, Wc: 15, Wb: 90, Lc: 15000, a: 900, c: 3000, L: 6000, I: 'ISMB 400', C: 'ISMC 200', rail: 22 }
   };
-  var api = { run: run, optimize: optimize, compound: compound, moving: moving, DEFAULTS: DEFAULTS, SAMPLES: SAMPLES, merge: merge };
+  var api = { run: run, fatStrength: fatStrength, optimize: optimize, compound: compound, moving: moving, DEFAULTS: DEFAULTS, SAMPLES: SAMPLES, merge: merge };
   if (node) module.exports = api; else root.Gantry = api;
 })(this);

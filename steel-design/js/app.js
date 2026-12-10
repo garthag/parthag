@@ -33,11 +33,17 @@
       ['grade', 'Structural steel grade', 'sel', '', '', [['E250', 'E250 (fy 250)'], ['E300', 'E300'], ['E350', 'E350 (fy 350)'], ['E410', 'E410'], ['E450', 'E450']]],
       ['boltGrade', 'Moment-connection bolts', 'sel', '', '', [['8.8', 'Gr 8.8'], ['10.9', 'Gr 10.9'], ['4.6', 'Gr 4.6']]],
       ['anchorGrade', 'Anchor bolts', 'sel', '', '', [['4.6', 'Gr 4.6'], ['8.8', 'Gr 8.8']]],
-      ['fck', 'Pedestal concrete', 'sel', '', '', [['20', 'M20'], ['25', 'M25'], ['30', 'M30'], ['35', 'M35']]]] },
+      ['fck', 'Pedestal / footing concrete', 'sel', '', '', [['20', 'M20'], ['25', 'M25'], ['30', 'M30'], ['35', 'M35']]],
+      ['sbc', 'Safe bearing capacity of soil', 'num', 'kN/m²', 'From soil report (IS 1904 / IS 6403)'], ['foundDepth', 'Founding depth below GL', 'num', 'm']] },
     { sec: 'Dead, imposed & snow (IS 875 Parts 1, 2, 4)', items: [
       ['roofSheetDL', 'Roof sheeting', 'num', 'kN/m²'], ['purlinDL', 'Purlins + sag rods (frame load)', 'num', 'kN/m²'],
       ['collateralDL', 'Collateral (services, lights)', 'num', 'kN/m²'], ['wallCladDL', 'Wall cladding + girts', 'num', 'kN/m²'],
       ['roofLL', 'Roof imposed load', 'num', 'kN/m²', '0 = auto per IS 875-2 Table 2'], ['snowS0', 'Ground snow load s0', 'num', 'kN/m²', '0 if no snow']] },
+    { sec: 'EOT crane (IS 875-2 cl 6.3, IS 800 Table 4)', items: [
+      ['craneCap', 'Crane capacity', 'num', 't', '0 = no crane. Two gantry lines, one crane per bay'],
+      ['craneRail', 'Rail / bracket level', 'num', 'm', '0 = auto (eave − 1.5 m)'],
+      ['craneEcc', 'Bracket eccentricity from column centre', 'num', 'm'],
+      ['craneWheelBase', 'Crane wheel base', 'num', 'm'], ['craneHookApp', 'Minimum hook approach', 'num', 'm']] },
     { sec: 'Wind (IS 875 Part 3:2015)', items: [
       ['Vb', 'Basic wind speed Vb', 'sel', 'm/s', 'IS 875-3 Annex A', [['33', '33'], ['39', '39'], ['44', '44'], ['47', '47'], ['50', '50'], ['55', '55']]],
       ['terrain', 'Terrain category', 'sel', '', '', [['1', '1 – open sea/flat'], ['2', '2 – open, scattered'], ['3', '3 – suburban'], ['4', '4 – city centre']]],
@@ -108,6 +114,7 @@
   }
 
   var CKEY0 = 'is-steel-company';
+  var FDN = null;
   var R = null, DET = null, SHEETS = [], curSheet = 0, curCombo = 0, curKind = 'BMD', openGroup = null;
 
   function status(msg, kind) {
@@ -123,6 +130,7 @@
       R = Engine.run(inp, state.stock, state.override);
       DET = Detailing.detail(R, state.stock);
       SHEETS = Drawings.all(R, DET);
+      try { FDN = Foundation.forBuilding(R, DET); SHEETS.push(Foundation.sheet(FDN)); } catch (fe) { FDN = null; console.warn(fe); }
       if (curSheet >= SHEETS.length) curSheet = 0;
       var ms = Math.round(performance.now() - t0);
       var msg = (R.allPass ? '✔ All members and connections pass IS 800 checks.' : '✖ Some members fail – see Design tab.') +
@@ -259,6 +267,18 @@
       tr('Zone / Z', se.zone + ' / ' + se.Z) + tr('Importance I', se.I) + tr('Response reduction R', se.R + (se.R >= 5 ? ' <span class="pill warn">IS 18168 detailing</span>' : '')) +
       tr('Ta = 0.085 h^0.75', fx(se.Ta, 3) + ' s') + tr('Sa/g (soil ' + se.soil + ')', fx(se.Sa, 3)) + tr('Ah = Z/2 · Sa/g · I/R (≥ min)', fx(se.Ah, 4)) +
       tr('Seismic weight / frame', fx(fr.seismicWeight, 1) + ' kN') + tr('Base shear / frame VB', fx(fr.Vb, 2) + ' kN') + '</table></div></div>';
+    if (fr.crane) {
+      var cr = fr.crane;
+      h += '<div class="card"><h3>EOT crane loads on the frame – IS 875 (Part 2) cl 6.3</h3><div class="grid2"><table>' +
+        tr('Capacity W', cr.cap + ' t = ' + fx(cr.W, 1) + ' kN') + tr('Crab Wc (≈ 0.3 W)', fx(cr.Wc, 1) + ' kN') + tr('Bridge Wb (typical)', fx(cr.Wb, 1) + ' kN') +
+        tr('Crane span Lc / hook approach', fx(cr.Lc, 2) + ' m / ' + fx(cr.a, 2) + ' m') + tr('Wheel base c', fx(cr.c, 2) + ' m') +
+        tr('Max / min wheel load (static)', fx(cr.Pw, 1) + ' / ' + fx(cr.Pw2, 1) + ' kN') + '</table><table>' +
+        tr('Bracket reaction Rmax (25 % impact + gantry SW)', fx(cr.Rmax, 1) + ' kN') + tr('Bracket reaction Rmin', fx(cr.Rmin, 1) + ' kN') +
+        tr('Rail level / eccentricity e', fx(cr.hr, 2) + ' m / ' + fx(cr.e, 2) + ' m') + tr('Bracket moment Rmax·e', fx(cr.Rmax * cr.e, 1) + ' kNm') +
+        tr('Surge per column (10 % of W + Wc)', fx(cr.H, 2) + ' kN at rail level') +
+        tr('Cases', 'CRL / CRR (max on left / right), SU / SUn (surge ±)') + '</table></div>' +
+        '<p class="small muted">Crane weights are typical values for Indian EOT cranes — replace with the manufacturer\'s data sheet. Size the gantry girder and check fatigue in Girders → Gantry girder. Longitudinal surge (5 % of wheel loads) goes to the column bracing.</p></div>';
+    }
     h += '<div class="card"><h3>Wind load cases on frame (net p = (Cpe − Cpi)·pd)</h3><div class="tablewrap" style="max-height:none"><table><tr><th>Case</th><th>Description</th><th class="num">Windward wall</th><th class="num">Leeward wall</th><th class="num">Windward roof</th><th class="num">Leeward roof</th><th class="num">Cpi</th></tr>' +
       L.windCases.map(function (c) { return '<tr><td>' + c.id + '</td><td>' + esc(c.desc) + '</td><td class="num">' + fx(c.lw) + ' → ' + fx((c.lw - c.cpi) * w.pd, 3) + '</td><td class="num">' + fx(c.rw) + ' → ' + fx((c.rw - c.cpi) * w.pd, 3) + '</td><td class="num">' + fx(c.lr) + ' → ' + fx((c.lr - c.cpi) * w.pd, 3) + '</td><td class="num">' + fx(c.rr) + ' → ' + fx((c.rr - c.cpi) * w.pd, 3) + '</td><td class="num">' + (c.cpi > 0 ? '+' : '') + c.cpi + '</td></tr>'; }).join('') +
       '</table></div><p class="small muted">Values shown as Cpe → net pressure (kN/m², + towards surface). Frame loads = net pressure × bay spacing.</p></div>';
@@ -374,6 +394,9 @@
     h += '<div class="card"><h3>Assembly marks – cut lengths & fabrication schedule</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Description</th><th>Profile</th><th class="num">Nos</th><th class="num">Cut length (mm)</th><th>Parts</th><th class="num">Wt each (kg)</th><th class="num">Total (kg)</th></tr>' +
       DET.marks.map(function (m) { return '<tr><td><b>' + m.mark + '</b></td><td>' + esc(m.desc) + '</td><td>' + esc(m.sec ? m.sec.name : 'built-up / assembly') + '</td><td class="num">' + m.qty + '</td><td class="num">' + m.L + '</td><td class="small">' + m.parts.slice(m.sec ? 1 : 0, 14).map(function (p) { return p.qty + '× ' + esc(p.desc) + ' ' + esc(p.profile) + (p.B ? ' ' + p.L + '×' + p.B : ''); }).join('<br>') + '</td><td class="num">' + fx(m.wEach, 1) + '</td><td class="num">' + kg(m.wTotal) + '</td></tr>'; }).join('') +
       '</table></div>' + (DET.marks.some(function (m) { return m.cutAngle; }) ? '<p class="small muted">Rafter ends are plumb cut at ' + fx(90 - R.geom.thetaDeg, 2) + '° to the member axis.</p>' : '') + '</div>';
+    if (FDN) h += '<div class="card"><h3>Foundations – isolated pad footings (IS 456:2000) <span class="muted small">SBC ' + FDN.list[0].sbc + ' kN/m² at ' + FDN.list[0].Df + ' m · M' + FDN.list[0].fck + ' / Fe ' + FDN.list[0].fy + ' · drawing ' + (inp.drawingPrefix || 'SD') + '-FD-01</span></h3><table><tr><th>Mark</th><th class="num">Nos</th><th>L × B × D (mm)</th><th>Pedestal</th><th>Bottom steel (both ways)</th><th class="num">q max / SBC</th><th>Checks</th><th style="min-width:130px">Utilisation</th></tr>' +
+      FDN.list.map(function (f) { return '<tr><td><b>' + f.mark + '</b></td><td class="num">' + f.count + '</td><td>' + Math.round(f.L * 1000) + ' × ' + Math.round(f.B * 1000) + ' × ' + Math.round(f.D * 1000) + '</td><td>' + Math.round(f.a0 * 1000) + ' × ' + Math.round(f.b0 * 1000) + '</td><td>T' + f.bar + ' @ ' + f.sL + ' / ' + f.sB + '</td><td class="num">' + fx(f.q.max, 0) + ' / ' + f.sbc + '</td><td class="small">' + f.checks.map(function (c) { return esc(c.name) + ' ' + fx(c.ratio, 2); }).join('<br>') + '</td><td>' + ubar(f.util) + '</td></tr>'; }).join('') +
+      '</table><p class="small muted">Quantities: concrete ' + fx(Foundation.quantities(FDN).concrete, 1) + ' m³, reinforcement ' + fx(Foundation.quantities(FDN).rebar, 0) + ' kg, excavation ' + fx(Foundation.quantities(FDN).excavation, 0) + ' m³. Service loads = factored / 1.5.</p></div>';
     $('#tab-detail').innerHTML = h;
   }
 
@@ -382,7 +405,15 @@
     var B = DET.bom, s = B.summary;
     var h = '<div class="kpis">' + kpi(t(s.secWt) + ' t', 'rolled / CF sections') + kpi(t(s.plWt) + ' t', 'plates') + kpi(kg(s.boltWt) + ' kg', 'bolts (incl. 5 % spare)') +
       kpi(t(s.netWt) + ' t', 'net steel') + kpi(t(s.grossWt) + ' t', 'with ' + R.inp.wastagePct + ' % wastage') + kpi(t(s.buyWt) + ' t', 'to procure (cutting plan)') + kpi(kg(s.paint) + ' m²', 'painting area') + '</div>';
-    h += '<div class="card"><button data-csv="bom">⬇ BOM (CSV)</button> <button data-csv="proc">⬇ Procurement list (CSV)</button> <button data-csv="bolts">⬇ Bolt list (CSV)</button> <button data-csv="cut">⬇ Cutting plan (CSV)</button></div>';
+    h += '<div class="card"><button data-csv="bom">⬇ BOM (CSV)</button> <button data-csv="proc">⬇ Procurement list (CSV)</button> <button data-csv="bolts">⬇ Bolt list (CSV)</button> <button data-csv="cut">⬇ Cutting plan (CSV)</button> <button id="ncZip" class="primary">⬇ CNC files – DSTV .nc1 (ZIP)</button></div>';
+    if (window.NC) {
+      var nopt = Drawings.nestOpt || { sheetW: 2500, sheetL: 6300, kerf: 4, edge: 10 }, nres = NC.nest(NC.buildingPlates(DET, R.inp), nopt);
+      h += '<div class="card"><h3>Plate nesting (CNC profile cutting) <span class="muted small">drawings ' + (R.inp.drawingPrefix || 'SD') + '-NS-xx</span></h3>' +
+        '<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:6px"><label class="small">Sheet width <input id="nsW" type="number" value="' + nopt.sheetW + '" style="width:80px"></label><label class="small">Sheet length <input id="nsL" type="number" value="' + nopt.sheetL + '" style="width:80px"></label>' +
+        '<label class="small">Kerf <input id="nsK" type="number" value="' + nopt.kerf + '" style="width:60px"></label><label class="small">Edge trim <input id="nsE" type="number" value="' + nopt.edge + '" style="width:60px"></label><button id="nsGo">Re-nest</button></div>' +
+        '<table><tr><th>Plate</th><th class="num">Parts</th><th class="num">Sheets</th><th class="num">Net (kg)</th><th class="num">Full sheets (kg)</th><th class="num">Utilisation</th><th>Remnant (last sheet)</th></tr>' +
+        nres.map(function (g) { return '<tr><td>PL' + g.t + ' ' + g.grade + '</td><td class="num">' + g.pieces + '</td><td class="num">' + g.sheets.length + '</td><td class="num">' + kg(g.netKg) + '</td><td class="num">' + kg(g.buyKg) + '</td><td class="num">' + Math.round(g.util * 100) + ' %</td><td class="small">' + (g.remnant && g.remnant.L > 500 ? g.remnant.W + ' × ' + Math.round(g.remnant.L) + ' → stock' : '–') + (g.tooBig.length ? ' <span class="pill bad">' + g.tooBig.length + ' too big for sheet</span>' : '') + '</td></tr>'; }).join('') + '</table></div>';
+    }
     h += '<div class="card"><h3>Member BOM</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Description</th><th>Section</th><th class="num">kg/m</th><th class="num">Nos</th><th class="num">Length (mm)</th><th class="num">Wt each (kg)</th><th class="num">Total (kg)</th></tr>' +
       B.members.map(function (m) { return '<tr><td>' + m.mark + '</td><td>' + esc(m.desc) + '</td><td>' + esc(m.sec) + '</td><td class="num">' + fx(m.kgm, 1) + '</td><td class="num">' + m.qty + '</td><td class="num">' + m.L + '</td><td class="num">' + fx(m.wEach, 1) + '</td><td class="num">' + kg(m.wTotal) + '</td></tr>'; }).join('') +
       '<tr><th colspan="7">Total (incl. fittings)</th><th class="num">' + kg(B.members.reduce(function (a, m) { return a + m.wTotal; }, 0)) + '</th></tr></table></div></div>';
@@ -408,7 +439,15 @@
       });
     });
     $$('#tab-bom [data-csv]').forEach(function (el) { el.addEventListener('click', function () { exportCSV(el.getAttribute('data-csv')); }); });
+    if ($('#ncZip')) $('#ncZip').addEventListener('click', function () {
+      downloadBytes(fileBase() + '_DSTV_NC1.zip', NC.zip(NC.buildingFiles(DET, R.inp)), 'application/zip');
+    });
+    if ($('#nsGo')) $('#nsGo').addEventListener('click', function () {
+      Drawings.nestOpt = { sheetW: +$('#nsW').value || 2500, sheetL: +$('#nsL').value || 6300, kerf: +$('#nsK').value || 0, edge: +$('#nsE').value || 0 };
+      run();
+    });
   }
+  function downloadBytes(name, bytes, type) { download(name, bytes, type); }
   function csv(rows) { return rows.map(function (r) { return r.map(function (c) { c = String(c === undefined ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'); }
   function download(name, text, type) {
     var b = new Blob([text], { type: type || 'text/plain' }), a = document.createElement('a');
@@ -552,8 +591,16 @@
     var el = $('#tab-db');
     if (!window.SteelDB) { el.innerHTML = '<div class="card">SQLite engine not loaded.</div>'; return; }
     if (!SteelDB.isReady()) { el.innerHTML = '<div class="card">Opening SQL database…</div>'; SteelDB.init().then(renderDB).catch(dbErr); return; }
+    var bar = '<div class="subtabs" id="dbSubs" style="margin-bottom:10px">' + [['proj', '🗄 Projects & SQL console'], ['stock', '📦 Stock register'], ['est', '💰 Cost estimate'], ['srv', '🌐 Office server (multi-user)']].map(function (t) { return '<button data-dbs="' + t[0] + '"' + (t[0] === dbSub ? ' class="active"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>';
+    function bindSubs() { $$('#dbSubs [data-dbs]').forEach(function (b) { b.onclick = function () { dbSub = b.getAttribute('data-dbs'); renderDB(); }; }); }
+    if (dbSub !== 'proj') {
+      el.innerHTML = bar + '<div id="dbBody"></div>'; bindSubs();
+      var fn = { stock: DBUI.stock, est: DBUI.estimate, srv: DBUI.server }[dbSub];
+      try { fn($('#dbBody'), dbCtx); } catch (e) { dbErr(e); }
+      return;
+    }
     var pl = SteelDB.listProjects(), tb = SteelDB.tables();
-    var h = '<div class="card"><h3>🗄 Project database <span class="muted small">SQLite 3 · ' + SteelDB.sizeKB() + ' KB · stored on this PC (nothing uploaded) · ' + pl.length + ' projects</span></h3>' +
+    var h = bar + '<div class="card"><h3>🗄 Project database <span class="muted small">SQLite 3 · ' + SteelDB.sizeKB() + ' KB · stored on this PC (nothing uploaded) · ' + pl.length + ' projects</span></h3>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input id="dbName" placeholder="Project name" value="' + esc(state.inp.projectName || '') + '" style="flex:1;min-width:220px"><button class="primary" id="dbSave">💾 Save current project to database</button>' +
       '<button id="dbExport" title="Download the whole database as a .sqlite file – opens in DB Browser for SQLite, DBeaver, sqlite3, Excel/Access via ODBC">⬇ Export .sqlite</button><label class="btn" title="Open a .sqlite database file (replaces the current database)">⬆ Open .sqlite<input type="file" id="dbImport" accept=".sqlite,.db,.sqlite3" hidden></label></div>' +
       '<p class="small muted">Saving stores the inputs of all three modules plus the results: member list with utilisation, BOM lines, drawing register and stock. Use the SQL console below to query across projects.</p>' +
@@ -563,7 +610,7 @@
       tb.map(function (t) { return '<div><a href="#" data-dbt="' + esc(t.name) + '">' + (t.type === 'view' ? '👁 ' : '▦ ') + esc(t.name) + '</a> <span class="muted">' + t.rows + '</span></div>'; }).join('') + '</div></div>' +
       '<div style="flex:1;min-width:320px"><select id="dbSample"><option value="">— example queries —</option>' + SteelDB.SAMPLES.map(function (q, i) { return '<option value="' + i + '">' + esc(q[0]) + '</option>'; }).join('') + '</select>' +
       '<textarea id="dbSql" class="mono" style="width:100%;height:110px;margin-top:6px">' + esc(lastQ || SteelDB.SAMPLES[0][1]) + '</textarea><div style="display:flex;gap:6px;margin:6px 0"><button class="primary" id="dbRun">▶ Run SQL</button><button id="dbCsv">⬇ Result as CSV</button><span id="dbMsg" class="small muted"></span></div><div id="dbRes" class="tablewrap" style="max-height:420px;overflow:auto"></div></div></div></div>';
-    el.innerHTML = h;
+    el.innerHTML = h; bindSubs();
     var last = null;
     function runQ() {
       var q = $('#dbSql').value; lastQ = q; var t0 = performance.now();
@@ -596,6 +643,13 @@
     $('#dbImport').onchange = function (e) { var f = e.target.files[0]; if (!f) return; if (!confirm('Replace the current database with ' + f.name + '? Export a backup first if needed.')) return; var rd = new FileReader(); rd.onload = function () { try { SteelDB.importBytes(rd.result); status('✔ Database ' + esc(f.name) + ' opened.', 'ok'); renderDB(); } catch (er) { dbErr(er); } }; rd.readAsArrayBuffer(f); };
   }
   function fmt(x, d) { return Number(x).toFixed(d); }
+  var dbSub = 'proj';
+  var dbCtx = {
+    status: function (m, k) { status(m, k); },
+    useStock: function (rows) { var n = 0; state.stock = state.stock || { items: {}, families: {} }; state.stock.items = state.stock.items || {}; rows.forEach(function (r) { if (!Sections.get(r.section)) return; state.stock.items[r.section] = Object.assign({}, state.stock.items[r.section] || {}, { on: true, qty: r.qty, L: r.L }); n++; }); save(); renderStock(); return n; },
+    saveCurrent: function () { var nm = state.inp.projectName || 'Project'; var id = SteelDB.saveProject(snapshot(nm)); status('✔ Saved “' + esc(nm) + '” (project id ' + id + ')', 'ok'); return id; },
+    buildingFoundations: function (b) { var R2 = Engine.run(b.inp, b.stock, b.override), D2 = Detailing.detail(R2, b.stock); return Foundation.forBuilding(R2, D2); }
+  };
   function showProjects() { var b = document.querySelector('#tabs button[data-tab=db]'); if (b) b.click(); }
   $('#btnProj').onclick = showProjects;
   if (window.SteelDB) SteelDB.init().then(function () { var c = SteelDB.setting('company'); if (c && !localStorage.getItem(CKEY0)) { localStorage.setItem(CKEY0, c); Drawings.company = JSON.parse(c); } }).catch(function (e) { console.warn(e); });

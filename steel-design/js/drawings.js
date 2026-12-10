@@ -820,6 +820,32 @@
     return out;
   }
 
+  /* plate nesting sheets (guillotine shelf nest from NC.nest) */
+  function nestSheets(o, det) {
+    var NCm = node ? require('./nc.js') : root.NC;
+    if (!NCm) return [];
+    var inp = o.inp, res = NCm.nest(NCm.buildingPlates(det, inp), api.nestOpt || {}), out = [], pages = [];
+    res.forEach(function (g) { g.sheets.forEach(function (sh, i) { pages.push({ g: g, sh: sh, i: i }); }); });
+    for (var k = 0; k < pages.length; k += 2) {
+      var dr = new Sheet(o, inp.drawingPrefix + '-NS-' + (k / 2 + 1), 'Plate nesting ' + (k / 2 + 1), 'PLATE NESTING – CNC PROFILE CUTTING (STOCK SHEETS)');
+      dr.frame();
+      pages.slice(k, k + 2).forEach(function (pg, j) {
+        var sh = pg.sh, sc = Math.min(370 / sh.L, 95 / sh.W), x0 = 24, y0 = 26 + j * 120;
+        dr.text(x0, y0 - 3, 'PL' + pg.g.t + '  ' + pg.g.grade + '  –  sheet ' + (pg.i + 1) + ' of ' + pg.g.sheets.length + '  (' + sh.W + ' × ' + sh.L + ')   ' + sh.items.length + ' parts   utilisation ' + Math.round(sh.util * 100) + ' %', 2.4, 'start', 'tb');
+        dr.rect(x0, y0, sh.L * sc, sh.W * sc, 'b', '#fafafa');
+        sh.items.forEach(function (it) {
+          dr.rect(x0 + it.x * sc, y0 + it.y * sc, it.w * sc, it.h * sc, 'm', '#cfe0f5');
+          if (it.w * sc > 6 && it.h * sc > 3) dr.text(x0 + (it.x + it.w / 2) * sc, y0 + (it.y + it.h / 2) * sc + 0.8, it.mark, Math.min(2.2, it.h * sc * 0.6), 'middle');
+        });
+        dr.dim(x0, y0 + sh.W * sc, x0 + sh.L * sc, y0 + sh.W * sc, 4, f0(sh.L)); dr.dim(x0 + sh.L * sc, y0, x0 + sh.L * sc, y0 + sh.W * sc, -4, f0(sh.W));
+      });
+      notes(dr, 20, 256, ['Shelf nest with ' + ((api.nestOpt || {}).kerf || 4) + ' mm kerf and ' + ((api.nestOpt || {}).edge || 10) + ' mm edge trim. Marks refer to single-part drawings (SP sheets) and DSTV .nc1 files.',
+        'Re-nest on the cutting-table software for production; remnants larger than 500 × 500 go back to the stock register.']);
+      out.push(dr);
+    }
+    return out;
+  }
+
   /* single-part (plate) drawings – Tekla style */
   function partSheets(o, det) {
     var inp = o.inp, plates = det.singleParts.filter(function (sp) { return sp.part.isPlate && !/^tg/.test(sp.part.part); }), out = [], per = 8;
@@ -900,6 +926,7 @@
     });
     if (det.truss) out = out.concat(gussetSheets(o, det));
     out = out.concat(partSheets(o, det));
+    try { out = out.concat(nestSheets(o, det)); } catch (e) { /* nesting is optional */ }
     return [register(o, out)].concat(out);
   }
 

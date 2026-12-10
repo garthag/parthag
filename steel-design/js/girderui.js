@@ -152,7 +152,10 @@
     return '<div class="card"><h3>1 · Crane data <span class="muted small">IS 875-2 / IS 807</span></h3>' + F('mark', 'Girder mark', '', 'text') + F('title', 'Title', '', 'text') +
       '<div class="row3">' + F('W', 'Crane capacity W', 'kN') + F('Wc', 'Crab / trolley', 'kN') + F('Wb', 'Crane bridge', 'kN') + '</div>' +
       '<div class="row3">' + F('Lc', 'Crane span Lc', 'mm') + F('a', 'Hook approach a', 'mm', 'number', null, 'min. distance of hook to rail') + F('c', 'Wheel base c', 'mm') + '</div>' +
-      '<div class="row3">' + F('impactV', 'Impact vertical', '×', 'number', null, '0.25 EOT, 0.10 hand') + F('impactH', 'Lateral surge', '×') + F('impactL', 'Longitudinal', '×') + '</div></div>' +
+      '<div class="row3">' + F('impactV', 'Impact vertical', '×', 'number', null, '0.25 EOT, 0.10 hand') + F('impactH', 'Lateral surge', '×') + F('impactL', 'Longitudinal', '×') + '</div>' +
+      '<div class="row2">' + F('Nsc', 'Fatigue cycles Nsc', '', 'sel', [['100000', '1×10⁵ – light (M3)'], ['500000', '5×10⁵ – medium (M4–M5)'], ['2000000', '2×10⁶ – heavy (M6–M7)'], ['5000000', '5×10⁶ – very heavy (M8)']]) +
+      F('gmft', 'γmft (Table 26)', '', 'sel', [['1', '1.00 fail-safe, low'], ['1.15', '1.15 good access'], ['1.25', '1.25 poor access'], ['1.35', '1.35 non-fail-safe, high']]) + '</div>' +
+      '<div class="row3">' + F('fatCat', 'Detail – top weld', 'MPa', 'number', null, 'IS 800 Table 27; 92 continuous fillet') + F('fatCatB', 'Detail – bottom', 'MPa', 'number', null, '118 rolled; 71 if stiffeners welded') + F('fatShear', 'Detail – shear', 'MPa') + '</div></div>' +
       '<div class="card"><h3>2 · Girder</h3>' + '<div class="row2">' + F('L', 'Girder span L (bay)', 'mm') + F('qty', 'No. of girders', '') + '</div>' +
       F('I', 'Main I-section', '', 'sec', secOpts(['ISMB', 'ISWB', 'NPB', 'WPB', 'ISHB'], inp.I)) + F('C', 'Top cap channel', '', 'sec', secOpts(['ISMC'], inp.C)) +
       '<div class="row2">' + F('rail', 'Rail', 'kg/m') + F('grade', 'Steel', '', 'sel', [['E250', 'E250'], ['E350', 'E350'], ['E410', 'E410']]) + '</div><div id="gGeoInfo" class="small muted"></div></div>';

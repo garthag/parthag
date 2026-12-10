@@ -200,7 +200,7 @@
     var cr = inp.colRestraint > 0 ? inp.colRestraint : Math.min(g.H, 2 * lay.girtSp);
 
     function analyse() {
-      model = build(inp, g, sec); fc = cases(inp, ld, g, lay, model);
+      model = build(inp, g, sec); fc = cases(inp, ld, g, lay, model); fc.crane = Eng.addCrane(inp, g, model, fc.cases);
       an = Eng.analyseCases(model, fc.cases, 11);
       comb = combos.map(function (cb) { return Eng.comboStations(an.st, cb, model.members.length); });
       env = axialEnv(model, comb, combos);
@@ -314,7 +314,7 @@
     var util = Math.max.apply(null, Object.keys(groupRes).map(function (k) { return groupRes[k].res.util; }).concat([serv.apexRatio, serv.swayRatio]));
     out.frame = { col: sec.COL, raf: null, colRes: colRes, rafRes: groupRes.TC.res, serv: serv, util: util,
       pass: util <= inp.targetUtil + 1e-9 && !Object.keys(failed).some(function (k) { return failed[k]; }),
-      weightPerFrame: trussWt + colWt, trussWeight: trussWt, seismicWeight: fc.seismicWeight, Vb: fc.Vb, colL: colRes.L,
+      weightPerFrame: trussWt + colWt, trussWeight: trussWt, seismicWeight: fc.seismicWeight, Vb: fc.Vb, crane: fc.crane, colL: colRes.L,
       rafL: { KLz: 0, KLy: 0, LLT: 0 }, combForces: comb, model: model, reactions: Eng.reactionsOf(model, an.res, combos),
       roles: model.members.map(function (m) { return m.role; }), axial: env, localTC: lm,
       conn: { knee: { M: 0, V: 0, N: 0 }, apex: { M: 0, V: 0, N: 0 } } };

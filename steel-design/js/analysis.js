@@ -71,7 +71,7 @@
       var kg = mul(tr(T), mul(k, T));
       var dofs = [m.i * 3, m.i * 3 + 1, m.i * 3 + 2, m.j * 3, m.j * 3 + 1, m.j * 3 + 2];
       for (var a = 0; a < 6; a++) for (var b = 0; b < 6; b++) K[dofs[a]][dofs[b]] += kg[a][b];
-      return { g: g, k: k, T: T, dofs: dofs, wa: 0, wp: 0, feq: [0, 0, 0, 0, 0, 0] };
+      return { g: g, k: k, T: T, dofs: dofs, wa: 0, wp: 0, pts: [], feq: [0, 0, 0, 0, 0, 0] };
     });
     (lc.udl || []).forEach(function (u) {
       var C = cache[u.m], g = C.g;
@@ -82,6 +82,24 @@
       for (var a = 0; a < 6; a++) C.feq[a] += fe[a];
       var fg = mulv(tr(C.T), fe);
       for (a = 0; a < 6; a++) F[C.dofs[a]] += fg[a];
+    });
+    // concentrated loads inside a member: {m, a (m from node i), fx, fy (global kN), mz (kNm, ccw)}
+    (lc.point || []).forEach(function (p) {
+      var C = cache[p.m], g = C.g, L = g.L, a = Math.max(0, Math.min(L, p.a)), x = a / L;
+      var fx = p.fx || 0, fy = p.fy || 0, M0 = p.mz || 0;
+      var Pa = fx * g.c + fy * g.s, Pp = -fx * g.s + fy * g.c;
+      C.pts.push({ a: a, Pa: Pa, Pp: Pp, M: M0 });
+      var fe;
+      if (mem[p.m].pin) fe = [Pa * (1 - x), Pp * (1 - x) - M0 / L, 0, Pa * x, Pp * x + M0 / L, 0];
+      else fe = [Pa * (1 - x),
+        Pp * (1 - 3 * x * x + 2 * x * x * x) + M0 * (-6 * x + 6 * x * x) / L,
+        Pp * L * (x - 2 * x * x + x * x * x) + M0 * (1 - 4 * x + 3 * x * x),
+        Pa * x,
+        Pp * (3 * x * x - 2 * x * x * x) + M0 * (6 * x - 6 * x * x) / L,
+        Pp * L * (-x * x + x * x * x) + M0 * (-2 * x + 3 * x * x)];
+      for (var b = 0; b < 6; b++) C.feq[b] += fe[b];
+      var fg = mulv(tr(C.T), fe);
+      for (b = 0; b < 6; b++) F[C.dofs[b]] += fg[b];
     });
     (lc.nodal || []).forEach(function (p) {
       F[p.n * 3] += p.fx || 0; F[p.n * 3 + 1] += p.fy || 0; F[p.n * 3 + 2] += p.mz || 0;
@@ -100,21 +118,21 @@
     var members = cache.map(function (C, mi) {
       var dl = mulv(C.T, C.dofs.map(function (d) { return D[d]; }));
       var f = mulv(C.k, dl).map(function (v, a) { return v - C.feq[a]; });
-      return { L: C.g.L, c: C.g.c, s: C.g.s, f: f, wa: C.wa, wp: C.wp, dl: dl };
+      return { L: C.g.L, c: C.g.c, s: C.g.s, f: f, wa: C.wa, wp: C.wp, pts: C.pts, dl: dl };
     });
     return { D: D, R: R, members: members };
   }
 
   /** internal forces at distance x from member start */
   function forcesAt(mr, x) {
-    var f = mr.f;
-    return {
-      N: -(f[0] + mr.wa * x),
-      V: f[1] + mr.wp * x,
-      M: -f[2] + f[1] * x + mr.wp * x * x / 2
-    };
+    var f = mr.f, N = -(f[0] + mr.wa * x), V = f[1] + mr.wp * x, M = -f[2] + f[1] * x + mr.wp * x * x / 2;
+    (mr.pts || []).forEach(function (p) {
+      if (x > p.a + 1e-9) { N -= p.Pa; V += p.Pp; M += p.Pp * (x - p.a) - p.M; }
+    });
+    return { N: N, V: V, M: M };
   }
 
+  function scalePts(p, fac) { return (p || []).map(function (q) { return { a: q.a, Pa: q.Pa * fac, Pp: q.Pp * fac, M: q.M * fac }; }); }
   /** combine several analysis results with factors */
   function combine(results, factors) {
     var out = null;
@@ -123,14 +141,14 @@
       if (!r || !fac) return;
       if (!out) {
         out = { D: r.D.map(function (v) { return v * fac; }), R: r.R.map(function (v) { return v * fac; }),
-          members: r.members.map(function (m) { return { L: m.L, c: m.c, s: m.s, f: m.f.map(function (v) { return v * fac; }), wa: m.wa * fac, wp: m.wp * fac }; }) };
+          members: r.members.map(function (m) { return { L: m.L, c: m.c, s: m.s, f: m.f.map(function (v) { return v * fac; }), wa: m.wa * fac, wp: m.wp * fac, pts: scalePts(m.pts, fac) }; }) };
       } else {
         r.D.forEach(function (v, i) { out.D[i] += v * fac; });
         r.R.forEach(function (v, i) { out.R[i] += v * fac; });
         r.members.forEach(function (m, i) {
           var o = out.members[i];
           m.f.forEach(function (v, a) { o.f[a] += v * fac; });
-          o.wa += m.wa * fac; o.wp += m.wp * fac;
+          o.wa += m.wa * fac; o.wp += m.wp * fac; o.pts = o.pts.concat(scalePts(m.pts, fac));
         });
       }
     });

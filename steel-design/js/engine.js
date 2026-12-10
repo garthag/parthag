@@ -18,14 +18,15 @@
     length: 36, width: 20, eaveHeight: 8, slopeRatio: 10, baySpacing: 6,
     purlinSpacing: 1.5, girtSpacing: 1.8, brickWall: 0, gableColSpacing: 6,
     baseType: 'pinned', haunch: true, flyBraceEvery: 2, colRestraint: 0,
-    grade: 'E250', boltGrade: '8.8', anchorGrade: '4.6', fck: 25,
+    grade: 'E250', boltGrade: '8.8', anchorGrade: '4.6', fck: 25, sbc: 200, foundDepth: 1.5,
     roofSheetDL: 0.08, purlinDL: 0.08, collateralDL: 0.15, wallCladDL: 0.10, roofLL: 0, snowS0: 0,
     Vb: 44, terrain: 2, k1: 1.0, k3: 1.0, k4: 1.0, permeability: 'medium',
     seismicZone: 'III', soilType: 'II', importance: 1.0, R: 3,
     purlinContinuity: 'simple', sagRods: 1, cladding: 'elastic', targetUtil: 1.0,
     respectStock: false, stockLength: 12, wastagePct: 3,
     system: 'PORTAL', use: 'industrial', trussType: 'PRATT', kneeBrace: true, bcRestraint: 0, trussConn: 'bolted',
-    pebTaper: 0.35
+    pebTaper: 0.35,
+    craneCap: 0, craneRail: 0, craneEcc: 0.6, craneWheelBase: 3.5, craneHookApp: 1.0
   };
 
   var MAIN = {
@@ -137,26 +138,87 @@
         return mb.side === 'L' ? { m: mi, qx: plr * sn, qy: -plr * c } : { m: mi, qx: -prr * sn, qy: -prr * c };
       }) };
     });
+    var cr = addCrane(inp, g, model, cases);
+    if (cr) Ws += cr.seis;
     var Vb = ld.seismic.Ah * Ws;
     cases.EL = { nodal: model.eaveNodes.map(function (n) { return { n: n, fx: Vb / 2 }; }) };
     cases.ELn = { nodal: model.eaveNodes.map(function (n) { return { n: n, fx: -Vb / 2 }; }) };
-    return { cases: cases, seismicWeight: Ws, Vb: Vb };
+    return { cases: cases, seismicWeight: Ws, Vb: Vb, crane: cr };
   }
 
-  function stations(mr, nst) {
+  /** add crane cases CRL / CRR (vertical, max on left / right) and SU / SUn (surge) to a frame's load cases */
+  function addCrane(inp, g, model, cases) {
+    var cr = craneLoads(inp, g, g.bay);
+    if (!cr) return null;
+    function put(cs, side, P, H) {
+      model.members.forEach(function (mb, mi) {
+        if (mb.role !== 'COL' || mb.side !== side) return;
+        var ni = model.nodes[mb.i], nj = model.nodes[mb.j], y0 = Math.min(ni.y, nj.y), y1 = Math.max(ni.y, nj.y);
+        if (Math.abs(ni.x - nj.x) > 1e-6 || cr.hr < y0 - 1e-9 || cr.hr >= y1) return;
+        var a = Math.abs(cr.hr - ni.y);
+        var e = side === 'L' ? cr.e : -cr.e; // bracket on the inner face
+        cs.point.push({ m: mi, a: a, fx: H || 0, fy: -P, mz: -P * e });
+      });
+    }
+    cases.CRL = { point: [] }; put(cases.CRL, 'L', cr.Rmax); put(cases.CRL, 'R', cr.Rmin);
+    cases.CRR = { point: [] }; put(cases.CRR, 'L', cr.Rmin); put(cases.CRR, 'R', cr.Rmax);
+    cases.SU = { point: [] }; put(cases.SU, 'L', 0, cr.H); put(cases.SU, 'R', 0, cr.H);
+    cases.SUn = { point: [] }; put(cases.SUn, 'L', 0, -cr.H); put(cases.SUn, 'R', 0, -cr.H);
+    return cr;
+  }
+
+  /**
+   * EOT crane loads on one frame (IS 875-2 cl 6.3 / IS 800 Table 4).
+   * Crane weights follow typical Indian EOT data (bridge ≈ 1.6 W^0.85 t, crab ≈ 0.3 W).
+   * Rmax/Rmin = column reaction of one gantry line from two wheels (spacing c) on a simply supported gantry of span = bay.
+   */
+  function craneLoads(inp, g, bay) {
+    var cap = +inp.craneCap || 0;
+    if (cap <= 0) return null;
+    var W = cap * 9.81, Wc = 0.3 * W, Wb = 1.6 * Math.pow(cap, 0.85) * 9.81;
+    var Lc = Math.max(3, g.W - 1.0), a = Math.min(+inp.craneHookApp || 1, Lc / 3);
+    var hr = +inp.craneRail > 0 ? +inp.craneRail : Math.max(1, g.H - 1.5);
+    hr = Math.min(hr, g.H - 0.3);
+    var Rend = (W + Wc) * (Lc - a) / Lc + Wb / 2, Rend2 = (W + Wc) * a / Lc + Wb / 2;
+    var c = Math.min(+inp.craneWheelBase || 3.5, bay * 0.95);
+    var fac = 1 + (bay - c) / bay; // two equal wheels, one over the column
+    var impV = 1.25, Pw = Rend / 2, Pw2 = Rend2 / 2;
+    var gw = 0.9 * bay; // self weight of gantry girder + rail ≈ 0.9 kN/m × bay (typical)
+    var Rmax = Pw * impV * fac + gw, Rmin = Pw2 * fac + gw;
+    var Hs = 0.10 * (W + Wc) / 4 * fac; // surge 10 % of (W + crab) shared by 4 wheels
+    return { cap: cap, W: W, Wc: Wc, Wb: Wb, Lc: Lc, a: a, hr: hr, e: +inp.craneEcc || 0.6, c: c,
+      Pw: Pw, Pw2: Pw2, Rmax: Rmax, Rmin: Rmin, H: Hs, seis: (Wb + Wc) / 2 + 2 * gw };
+  }
+
+  function stations(mr, nst, xs) {
     nst = nst || NST;
     var out = { N: [], V: [], M: [], x: [] };
     for (var k = 0; k < nst; k++) {
-      var x = mr.L * k / (nst - 1), f = AN.forcesAt(mr, x);
+      var x = xs ? xs[k] : mr.L * k / (nst - 1), f = AN.forcesAt(mr, x);
       out.x.push(x); out.N.push(f.N); out.V.push(f.V); out.M.push(f.M);
     }
     return out;
   }
+  /** station positions per member: uniform, with stations moved to either side of any concentrated load */
+  function stationX(L, nst, pts) {
+    var xs = []; for (var k = 0; k < nst; k++) xs.push(L * k / (nst - 1));
+    var used = {};
+    pts.forEach(function (a) {
+      if (a <= 1e-6 || a >= L - 1e-6) return;
+      var k = Math.round(a / L * (nst - 1)); k = Math.max(1, Math.min(nst - 3, k));
+      while (used[k] || used[k + 1]) { k++; if (k > nst - 3) return; }
+      xs[k] = a - 1e-6; xs[k + 1] = a + 1e-6; used[k] = used[k + 1] = 1;
+    });
+    return xs.sort(function (p, q) { return p - q; });
+  }
 
   /** analyse every load case; returns per-case results and member stations */
   function analyseCases(model, cases, nst) {
-    var res = {}, st = {};
-    Object.keys(cases).forEach(function (k) { res[k] = AN.analyse(model, cases[k]); st[k] = res[k].members.map(function (m) { return stations(m, nst); }); });
+    nst = nst || NST;
+    var res = {}, st = {}, pts = model.members.map(function () { return []; });
+    Object.keys(cases).forEach(function (k) { res[k] = AN.analyse(model, cases[k]); (cases[k].point || []).forEach(function (p) { if (pts[p.m].indexOf(p.a) < 0) pts[p.m].push(p.a); }); });
+    var xsAll = res.DL ? res.DL.members.map(function (m, mi) { return pts[mi].length ? stationX(m.L, nst, pts[mi]) : null; }) : [];
+    Object.keys(res).forEach(function (k) { st[k] = res[k].members.map(function (m, mi) { return stations(m, nst, xsAll[mi]); }); });
     return { res: res, st: st };
   }
   /** factored station forces for one combination: array per member {N,V,M,x} */
@@ -232,7 +294,7 @@
     var wt = 2 * g.H * col.w + 2 * g.slopeLen * raf.w;
     var out = { col: col, raf: raf, colRes: worstC, rafRes: worstR, serv: serv, util: util,
       pass: util <= inp.targetUtil + 1e-9 && !worstC.slenderWarn && !worstR.slenderWarn, weightPerFrame: wt,
-      seismicWeight: fc.seismicWeight, Vb: fc.Vb, colL: colL, rafL: rafL };
+      seismicWeight: fc.seismicWeight, Vb: fc.Vb, colL: colL, rafL: rafL, crane: fc.crane };
     if (keepDetail) {
       out.combForces = envelope; out.caseResults = res; out.model = model; out.caseStations = st;
       // support reactions (max/min per combo) for base plate design
@@ -382,7 +444,7 @@
     override = override || {};
     if (inp.system === 'TRUSS' && inp.trussType !== 'PARALLEL' && !inp.kneeBrace && inp.baseType !== 'fixed') inp.baseType = 'fixed';
     var ld = LD.compute(inp), g = ld.geom, lay = layout(inp, g);
-    var combos = LD.combinations(ld.windCases.map(function (w) { return w.id; }));
+    var combos = LD.combinations(ld.windCases.map(function (w) { return w.id; }), (+inp.craneCap || 0) > 0);
     var defs = groupDefs(inp.system, inp);
     var out = { inp: inp, loads: ld, geom: g, lay: lay, combos: combos, groups: {}, warnings: [], system: inp.system, groupDefs: defs };
     var ctx = { inp: inp, ld: ld, g: g, lay: lay, combos: combos, out: out, override: override, stock: stock };
@@ -424,6 +486,6 @@
 
   var api = { run: run, DEFAULTS: DEFAULTS, GROUPS: GROUPS, MAIN: MAIN, SECONDARY: SECONDARY, groupDefs: groupDefs, merge: merge, layout: layout, NST: NST,
     candidates: candidates, frameCases: frameCases, stations: stations, analyseCases: analyseCases, comboStations: comboStations,
-    reactionsOf: reactionsOf, serviceability: serviceability, connForces: connForces };
+    reactionsOf: reactionsOf, craneLoads: craneLoads, addCrane: addCrane, serviceability: serviceability, connForces: connForces };
   if (node) module.exports = api; else root.Engine = api;
 })(this);

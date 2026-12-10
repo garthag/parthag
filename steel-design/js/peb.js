@@ -207,7 +207,7 @@
     var envelope = comb;
     var util = Math.max(colRes.util, rafRes.util, serv.apexRatio, serv.swayRatio);
     out.frame = { col: colSec, raf: rafSec, colRes: colRes, rafRes: rafRes, serv: serv, util: util, pass: util <= inp.targetUtil + 1e-9 && !failed,
-      weightPerFrame: 2 * weightCol(cp, g) + 2 * weightRaf(rp, g, Lt), seismicWeight: model.fc.seismicWeight, Vb: model.fc.Vb, colL: colL, rafL: rafL,
+      weightPerFrame: 2 * weightCol(cp, g) + 2 * weightRaf(rp, g, Lt), seismicWeight: model.fc.seismicWeight, Vb: model.fc.Vb, crane: model.fc.crane, colL: colL, rafL: rafL,
       combForces: envelope, model: model, reactions: E.reactionsOf(model, an.res, combos), roles: model.members.map(function (m) { return m.role; }),
       conn: E.connForces(envelope, model.kneeMem, model.apexMem), pebIter: iter };
     // splice at end of taper
