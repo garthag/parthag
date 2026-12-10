@@ -10,15 +10,16 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fx(x, d) { return (x === null || x === undefined || isNaN(x)) ? '–' : Number(x).toFixed(d === undefined ? 2 : d); }
-  var ROLECOL = { column: '#5aa9ff', floor: '#ffb347', tie: '#f6d365', wind: '#c38bff', crossover: '#ff8fab', bracing: '#ff5d8f', strut: '#c38bff', joist: '#ffcf8a', stringer: '#ff9f43', handrail: '#9be15d', chord: '#ffd166', web: '#ffe8a3', stile: '#ff7b7b', rung: '#ff7b7b', cage: '#ffaaaa', tread: '#ffc078' };
+  var ROLECOL = { column: '#5aa9ff', floor: '#ffb347', tie: '#f6d365', wind: '#c38bff', crossover: '#ff8fab', bracing: '#ff5d8f', strut: '#c38bff', joist: '#ffcf8a', stringer: '#ff9f43', handrail: '#9be15d', hrpost: '#7fc94a', chord: '#ffd166', web: '#ffe8a3', stile: '#ff7b7b', rung: '#ff7b7b', cage: '#ffaaaa', tread: '#ffc078' };
   var TOOLS = [
     ['select', '⬚', 'Select (click, Shift = add)'], ['column', '▮', 'Column'], ['beam', '━', 'Floor beam'], ['tie', '┅', 'Tie beam'], ['crossover', '⤫', 'Cross-over beam'], ['bracing', '╲', 'Bracing (draw in elevation)'],
-    ['truss', '△', 'Truss'], ['windgirder', '⧖', 'Wind girder'], ['platform', '▦', 'Platform (2 corners)'], ['walkway', '═', 'Walkway'], ['stair', '⫽', 'Staircase (bottom → top)'], ['ladder', '☰', 'Cage ladder'], ['plate', '▭', 'Plate (base / gusset / spacer / stiffener…)'],
+    ['truss', '△', 'Truss'], ['windgirder', '⧖', 'Wind girder'], ['platform', '▦', 'Platform (2 corners)'], ['walkway', '═', 'Walkway'], ['stair', '⫽', 'Staircase (bottom → top)'], ['ladder', '☰', 'Cage ladder'], ['handrail', '╤', 'Handrail (click points, double-click / Enter to finish)'], ['plate', '▭', 'Plate (base / gusset / spacer / stiffener…)'],
     ['move', '✥', 'Move (base point → destination)'], ['copy', '⧉', 'Copy (base point → destination, repeat)'], ['offset', '⇉', 'Offset selected beam'], ['mirror', '⇋', 'Mirror selected about a grid line'], ['delete', '✖', 'Delete selected']
   ];
   var CLICKS = { column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
 
   var model = load(), hist = new Modeller.History(model), sel = [], tool = 'select', picks = [], B = null, BOMR = null, SH = [], curSheet = 0;
+  var hrStyle = 'pipe2';
   var view = { mode: 'plan', level: 1, axis: 'y', gi: 0, from: 0, to: 1 }, vb = null, colourUtil = false, out = 'res', cmdHist = [], hidx = -1, v3 = null, inited = false;
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.objects) return s; } catch (e) { } return Modeller.sample(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(model)); } catch (e) { } }
@@ -77,6 +78,7 @@
     var p = $('#mPrompt'); if (!p) return;
     var t = TOOLS.filter(function (x) { return x[0] === tool; })[0];
     var need = CLICKS[tool] || 0;
+    if (tool === 'handrail') { p.innerHTML = '<b>Handrail</b> · style <select id="hrSty">' + Object.keys(Modeller.HR_STYLES).map(function (k) { return '<option value="' + k + '"' + (k === hrStyle ? ' selected' : '') + '>' + esc(Modeller.HR_STYLES[k].name) + '</option>'; }).join('') + '</select> · click points along the edge (' + picks.length + ' picked) · click the last point again or press Enter to finish · Esc cancel'; $('#hrSty').onchange = function (e) { hrStyle = e.target.value; }; return; }
     p.innerHTML = '<b>' + esc(t[2]) + '</b>' + (need ? ' · click ' + (picks.length ? 'point ' + (picks.length + 1) : 'first point') + ' of ' + need + (view.mode === 'plan' ? ' (plan @ ' + esc(lvl(view.level).name) + ')' : '') : ' · click a member to select · Del delete · Esc cancel · wheel zoom · drag pan') +
       ' · selected: <b>' + sel.length + '</b>' + (tool === 'column' || tool === 'ladder' || tool === 'stair' ? ' · from <b>' + esc(lvl(view.from).name) + '</b> to <b>' + esc(lvl(view.to).name) + '</b>' : '');
   }
@@ -150,7 +152,7 @@
     // marks
     var shown = {};
     B.members.forEach(function (m) {
-      if (!inView(m) || m.role === 'handrail' || m.role === 'rung' || m.role === 'web' || m.role === 'cage') return;
+      if (!inView(m) || m.role === 'handrail' || m.role === 'hrpost' || m.role === 'rung' || m.role === 'web' || m.role === 'cage') return;
       var a = proj(m.a), b = proj(m.b), mk = mmark(m), key = Math.round((a[0] + b[0]) / 2) + ',' + Math.round((a[1] + b[1]) / 2);
       if (!mk || shown[key]) return; shown[key] = 1;
       s.push('<text x="' + ((a[0] + b[0]) / 2) + '" y="' + ((a[1] + b[1]) / 2 - th * 0.3) + '" font-size="' + th * 1.15 + '" fill="#ffe9a8" text-anchor="middle" font-weight="bold">' + mk + '</text>');
@@ -192,6 +194,11 @@
       var p = svgPt(e);
       if (tool === 'select') { pick(p, e.shiftKey); return; }
       var sp = snap(p), w = unproj(sp[0], sp[1]);
+      if (tool === 'handrail') {
+        if (picks.length && Math.hypot(w[0] - picks[picks.length - 1][0], w[1] - picks[picks.length - 1][1], w[2] - picks[picks.length - 1][2]) < 1) { if (picks.length >= 2) { place(); picks = []; } }
+        else picks.push(w);
+        prompt(); return;
+      }
       picks.push(w);
       if (picks.length >= (CLICKS[tool] || 1)) { place(); picks = []; }
       prompt();
@@ -222,6 +229,7 @@
       case 'stair': o = { type: 'stair', a: [a[0], a[1], view.mode === 'plan' ? zf : a[2]], b: [b[0], b[1], view.mode === 'plan' ? zt : b[2]], width: 900 }; break;
       case 'ladder': o = { type: 'ladder', a: [a[0], a[1], zf], b: [a[0], a[1], zt], dir: 0 }; break;
       case 'plate': o = { type: 'plate', a: a, plate: 'gusset', L: 300, B: 200, t: 10 }; break;
+      case 'handrail': o = { type: 'handrail', a: picks[0], b: picks[picks.length - 1], pts: picks.slice(), hrStyle: hrStyle }; break;
       case 'move': case 'copy': {
         var d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         if (tool === 'move') model.objects.forEach(function (x) { if (sel.indexOf(x.id) >= 0) Modeller.moveObj(x, d); });
@@ -246,6 +254,7 @@
       p.innerHTML = '<h3>' + sel.length + ' objects selected</h3>' + secList() + '<div class="field"><label>Set section for all</label><input id="mSecAll" list="mSecs" placeholder="e.g. ISMB 350"></div><button class="small" id="mApply">Apply</button> <button class="small" id="mDel">Delete</button><div class="field" style="margin-top:8px"><label>Copy / array: dx,dy,dz and count</label><input id="mArr" value="0,6000,0 1"></div><button class="small" id="mArrGo">Copy</button>';
       $('#mApply').onclick = function () { runCmd('SECTION ' + $('#mSecAll').value); };
       $('#mDel').onclick = function () { runCmd('DEL'); };
+      $('#mHrAll').onclick = function () { var n = Modeller.handrailOnBeams(model, sel, hrStyle); log('✔ Handrail on ' + n + ' beam(s)'); commit(); draw(); props(); };
       $('#mArrGo').onclick = function () { runCmd('COPY ' + $('#mArr').value); };
       return;
     }
@@ -269,7 +278,10 @@
     if (o.type === 'stair') h += f('width', 'Width (mm)') + f('span', 'Stringer support spacing (mm)');
     if (o.type === 'ladder') h += f('stile', 'Stile section', 'sec');
     if (o.type === 'plate') h += f('plate', 'Plate type', 'sel', Object.keys(Modeller.PLATES).map(function (k) { return [k, Modeller.PLATES[k]]; })) + '<div class="row3">' + f('L', 'L') + f('B', 'B') + f('t', 't') + '</div>';
-    if (o.type === 'platform' || o.type === 'walkway' || o.type === 'stair') h += f('handrail', 'Handrail (IS 3696)', 'sel', [['true', 'Yes'], ['false', 'No']]);
+    var hrOpts = Object.keys(Modeller.HR_STYLES).map(function (k) { return [k, Modeller.HR_STYLES[k].name]; });
+    if (o.type === 'platform' || o.type === 'walkway' || o.type === 'stair') h += f('handrail', 'Handrail (IS 3696)', 'sel', [['true', 'Yes'], ['false', 'No']]) + (o.handrail !== false ? f('hrStyle', 'Handrail style', 'sel', hrOpts) : '');
+    if (o.type === 'handrail') h += f('hrStyle', 'Style', 'sel', hrOpts) + '<div class="row2">' + f('hrHeight', 'Top rail height (mm)') + f('postSpacing', 'Post spacing (≤1500)') + '</div>' + f('railSec', 'Rail section (blank = style)', 'sec') + f('postSec', 'Post section (blank = style)', 'sec') + f('toe', 'Toe plate 100×6', 'sel', [['true', 'Yes'], ['false', 'No']]) + '<p class="small muted">' + (o.pts ? o.pts.length : 2) + ' points · IS 3696-1: top rail 1000–1100, posts ≤ 1500 c/c, toe plate, mid rail.</p>';
+    if (o.type === 'beam') h += '<button class="small" id="mpHr">＋ Handrail along this beam</button> ';
     if (o.type === 'beam' || o.type === 'platform' || o.type === 'walkway') h += f('udl', 'UDL override (kN/m, blank = IS 875-2 default)');
     var it = B.items.filter(function (x) { return x.obj === o.id && x.kind === 'tread'; })[0];
     if (it) h += '<p class="small">Rise <b>' + fx(it.rise, 0) + '</b> mm · going <b>' + fx(it.going, 0) + '</b> mm · pitch <b>' + fx(it.pitch, 1) + '°</b> ' + (it.rise <= 190 && it.pitch <= 45 ? '<span class="pill ok">IS 3696-1 OK</span>' : '<span class="pill warn">check IS 3696-1</span>') + '</p>';
@@ -279,6 +291,7 @@
     $$('#mProps [data-pk]').forEach(function (e) { e.onchange = function () { var k = e.getAttribute('data-pk'), v = e.value; o[k] = (e.type === 'number') ? (v === '' ? undefined : +v) : (v === 'true' ? true : v === 'false' ? false : v); if (k === 'sec' && !Sections.get(v)) { log('✖ Unknown section ' + v); return; } commit(); draw(); props(); }; });
     $$('#mProps [data-pp]').forEach(function (e) { e.onchange = function () { var q = e.getAttribute('data-pp').split('|'); o[q[0]][+q[1]] = +e.value; commit(); draw(); props(); }; });
     $('#mpDel').onclick = function () { runCmd('DEL'); };
+    if ($('#mpHr')) $('#mpHr').onclick = function () { var n = Modeller.handrailOnBeams(model, sel, hrStyle); log('✔ Handrail on ' + n + ' beam(s)'); commit(); draw(); props(); };
     $('#mpOff').onclick = function () { setTool('offset'); };
     $('#mpCopy').onclick = function () { var dy = model.grids.y[1] - model.grids.y[0] || 6000; runCmd('COPY 0,' + dy); };
   }
@@ -301,7 +314,7 @@
       var M = BOMR;
       b.innerHTML = '<div class="card"><button id="mCsv">⬇ BOM (CSV)</button></div><div class="grid"><div class="card"><h3>Sections</h3><table><tr><th>Section</th><th class="num">Pieces</th><th class="num">Length (m)</th><th class="num">kg</th></tr>' + M.sections.map(function (s) { return '<tr><td>' + esc(s.sec) + '</td><td class="num">' + s.n + '</td><td class="num">' + fx(s.len, 1) + '</td><td class="num">' + fx(s.wt, 0) + '</td></tr>'; }).join('') + '</table></div>' +
         '<div class="card"><h3>Plates & accessories</h3><table>' + M.plates.map(function (p) { return '<tr><td>' + esc(p.desc) + '</td><td class="num">' + fx(p.wt, 1) + ' kg</td></tr>'; }).join('') +
-        (M.misc.grating ? '<tr><td>Grating / chequered plate</td><td class="num">' + fx(M.misc.grating, 1) + ' m²</td></tr>' : '') + (M.misc.toe ? '<tr><td>Toe plate 100×6</td><td class="num">' + fx(M.misc.toe, 1) + ' m</td></tr>' : '') + (M.misc.treads ? '<tr><td>Stair treads</td><td class="num">' + M.misc.treads + ' nos</td></tr>' : '') + (M.misc.hoops ? '<tr><td>Ladder cage hoops</td><td class="num">' + M.misc.hoops + ' nos</td></tr>' : '') + (M.misc.gussets ? '<tr><td>Truss gussets</td><td class="num">' + M.misc.gussets + ' nos</td></tr>' : '') +
+        (M.misc.grating ? '<tr><td>Grating / chequered plate</td><td class="num">' + fx(M.misc.grating, 1) + ' m²</td></tr>' : '') + (M.misc.hr ? '<tr><td>Handrail (all styles)</td><td class="num">' + fx(M.misc.hr, 1) + ' m, ' + M.misc.hrPosts + ' posts</td></tr>' : '') + (M.misc.toe ? '<tr><td>Toe plate 100×6</td><td class="num">' + fx(M.misc.toe, 1) + ' m</td></tr>' : '') + (M.misc.treads ? '<tr><td>Stair treads</td><td class="num">' + M.misc.treads + ' nos</td></tr>' : '') + (M.misc.hoops ? '<tr><td>Ladder cage hoops</td><td class="num">' + M.misc.hoops + ' nos</td></tr>' : '') + (M.misc.gussets ? '<tr><td>Truss gussets</td><td class="num">' + M.misc.gussets + ' nos</td></tr>' : '') +
         '<tr><th>Total (approx.)</th><th class="num">' + fx(M.total, 0) + ' kg</th></tr></table></div></div>' +
         '<div class="card"><h3>Member schedule (piece marks)</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Role</th><th>Section</th><th class="num">Length</th><th class="num">Qty</th><th class="num">kg each</th><th class="num">kg total</th></tr>' + M.marks.map(function (x) { return '<tr><td><b>' + x.mark + '</b></td><td>' + esc(x.role) + '</td><td>' + esc(x.sec) + '</td><td class="num">' + x.L + '</td><td class="num">' + x.qty + '</td><td class="num">' + fx(x.wt, 1) + '</td><td class="num">' + fx(x.wt * x.qty, 0) + '</td></tr>'; }).join('') + '</table></div></div>';
       $('#mCsv').onclick = function () { var r = [['Mark', 'Role', 'Section', 'Length mm', 'Qty', 'kg each', 'kg total']].concat(M.marks.map(function (x) { return [x.mark, x.role, x.sec, x.L, x.qty, fx(x.wt, 2), fx(x.wt * x.qty, 1)]; })); dl('structure_BOM.csv', r.map(function (q) { return q.join(','); }).join('\n'), 'text/csv'); };
@@ -429,6 +442,7 @@
   document.addEventListener('keydown', function (e) {
     if (!$('#tab-modeller') || !$('#tab-modeller').classList.contains('active') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
     if (e.key === 'Escape') { picks = []; tool = 'select'; render(); }
+    else if (e.key === 'Enter' && tool === 'handrail' && picks.length >= 2) { place(); picks = []; prompt(); }
     else if (e.key === 'Delete') { if (sel.length) runCmd('DEL'); }
     else if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
     else if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }

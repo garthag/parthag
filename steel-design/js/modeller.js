@@ -22,7 +22,8 @@
     walkway: { name: 'Walkway', color: '#3ddc97', sec: 'ISMC 150' },
     ladder: { name: 'Ladder (cage)', color: '#ff7b7b', sec: 'ISA 65x65x6' },
     stair: { name: 'Staircase', color: '#ff9f43', sec: 'ISMC 200' },
-    plate: { name: 'Plate', color: '#e8c46a', sec: 'PL' }
+    plate: { name: 'Plate', color: '#e8c46a', sec: 'PL' },
+    handrail: { name: 'Handrail', color: '#9be15d', sec: 'CHS 42.4x3.2' }
   };
   var ROLES = { floor: 'Floor beam', tie: 'Tie beam', wind: 'Wind girder beam', crossover: 'Cross-over beam', bracing: 'Bracing', strut: 'Strut', joist: 'Joist', stringer: 'Stringer', handrail: 'Handrail', chord: 'Chord', web: 'Web' };
   var PLATES = { base: 'Base plate', cap: 'Cap plate', gusset: 'Gusset plate', stiffener: 'Stiffener', spacer: 'Spacer / packing plate', end: 'End plate', splice: 'Splice plate', fin: 'Fin / cleat plate' };
@@ -115,20 +116,33 @@
         if (o.handrail !== false) { handrail(M, items, o, [a1, b1]); handrail(M, items, o, [a2, b2]); }
         break;
       }
+      case 'handrail': handrail(M, items, o, (o.pts && o.pts.length > 1 ? o.pts : [o.a, o.b]), o.hrStyle); break;
       case 'plate': items.push({ kind: o.plate || 'gusset', obj: o.id, at: o.a, L: o.L || 300, B: o.B || 200, t: o.t || 10, desc: (PLATES[o.plate] || 'Plate') + ' ' + (o.L || 300) + '×' + (o.B || 200) + '×' + (o.t || 10) }); break;
     }
     return { members: M, items: items };
   }
-  function handrail(M, items, o, pts) { // IS 3696-1: top rail 1000–1100 mm, mid rail, posts ≤ 1500 c/c, toe plate 100
-    var h = 1100, total = 0;
+  /* Handrail styles (IS 3696-1 / IS 4912 practice): top rail 1000–1100 mm, intermediate rail(s),
+   * posts ≤ 1500 c/c, toe plate 100 × 6. Pipes to IS 1161 / IS 1239 (32 NB ≈ CHS 42.4, 25 NB ≈ CHS 33.7). */
+  var HR_STYLES = {
+    pipe2: { name: '2-rail pipe (32 NB rails, 32 NB posts)', rails: [1100, 550], rail: 'CHS 42.4x3.2', post: 'CHS 42.4x3.2' },
+    pipe3: { name: '3-rail pipe (top 1100, 750, 400)', rails: [1100, 750, 400], rail: 'CHS 42.4x3.2', post: 'CHS 48.3x4' },
+    angle: { name: 'Angle posts + pipe rails', rails: [1100, 550], rail: 'CHS 33.7x3.2', post: 'ISA 50x50x6' },
+    flat: { name: 'Flat-bar / angle rails (light)', rails: [1000, 500], rail: 'ISA 40x40x5', post: 'ISA 50x50x5' },
+    stair: { name: 'Stair handrail (rail 900 above nosing)', rails: [900, 450], rail: 'CHS 42.4x3.2', post: 'CHS 42.4x3.2' },
+    guard: { name: 'Guard rail + mesh infill (roof edge)', rails: [1100, 600, 150], rail: 'CHS 48.3x4', post: 'SHS 49.5x49.5x3.6' }
+  };
+  function handrail(M, items, o, pts, styleKey) {
+    var st = HR_STYLES[styleKey || o.hrStyle || (o.type === 'stair' ? 'stair' : 'pipe2')] || HR_STYLES.pipe2;
+    var railSec = o.railSec || st.rail, postSec = o.postSec || st.post, sp = Math.min(+o.postSpacing || 1500, 1500), total = 0, posts = 0;
+    var rails = st.rails.map(function (h, i) { return i === 0 && o.hrHeight ? +o.hrHeight : h; });
     for (var i = 0; i < pts.length - 1; i++) {
       var a = pts[i], b = pts[i + 1], L = dist(a, b); total += L;
-      M.push({ a: [a[0], a[1], a[2] + h], b: [b[0], b[1], b[2] + h], sec: 'CHS 33.7x3.2', role: 'handrail', obj: o.id });
-      M.push({ a: [a[0], a[1], a[2] + h / 2], b: [b[0], b[1], b[2] + h / 2], sec: 'CHS 33.7x3.2', role: 'handrail', obj: o.id });
-      var n = Math.max(1, Math.ceil(L / 1500));
-      for (var k = 0; k <= n; k++) { var p = lerp(a, b, k / n); M.push({ a: p, b: [p[0], p[1], p[2] + h], sec: 'CHS 33.7x3.2', role: 'handrail', obj: o.id }); }
+      rails.forEach(function (h) { M.push({ a: [a[0], a[1], a[2] + h], b: [b[0], b[1], b[2] + h], sec: railSec, role: 'handrail', obj: o.id }); });
+      var n = Math.max(1, Math.ceil(L / sp));
+      for (var k = (i === 0 ? 0 : 1); k <= n; k++) { var p = lerp(a, b, k / n); posts++; M.push({ a: p, b: [p[0], p[1], p[2] + rails[0]], sec: postSec, role: 'hrpost', obj: o.id }); }
     }
-    items.push({ kind: 'toe', obj: o.id, len: total / 1000, desc: 'Toe plate 100 × 6' });
+    items.push({ kind: 'hr', obj: o.id, len: total / 1000, posts: posts, style: st.name, desc: 'Handrail – ' + st.name });
+    if (o.toe !== false && o.type !== 'stair') items.push({ kind: 'toe', obj: o.id, len: total / 1000, desc: 'Toe plate 100 × 6' });
   }
 
   /* ---------- whole model: members, nodes, load take-down, checks ---------- */
@@ -148,7 +162,7 @@
     }
     var objById = {}; model.objects.forEach(function (o) { objById[o.id] = o; });
     B.members.forEach(function (m) {
-      if (m.role === 'column' || m.role === 'handrail' || m.role === 'rung' || m.role === 'cage' || m.role === 'web' || m.role === 'tread' || m.role === 'stile' || m.role === 'strut') return;
+      if (m.role === 'column' || m.role === 'handrail' || m.role === 'hrpost' || m.role === 'rung' || m.role === 'cage' || m.role === 'web' || m.role === 'tread' || m.role === 'stile' || m.role === 'strut') return;
       var o = objById[m.obj], w = (o && o.udl !== undefined && o.udl !== '') ? +o.udl : null;
       if (w === null) { // default tributary loads per IS 875-2
         if (m.role === 'joist' && o && o.type === 'walkway') w = (L.walkLL + 0.5) * 1.0;
@@ -191,12 +205,13 @@
       if (!marks[mk]) marks[mk] = { role: m.role, sec: m.sec, L: Math.round(m.L / 5) * 5, qty: 0, wt: m.wt };
       marks[mk].qty++;
     });
-    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR' }, cnt = {};
+    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', hrpost: 'HP', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR' }, cnt = {};
     var mlist = Object.keys(marks).map(function (k) { return marks[k]; }).sort(function (a, b) { return a.role < b.role ? -1 : a.role > b.role ? 1 : b.L - a.L; });
     mlist.forEach(function (x) { var p = pref[x.role] || 'M'; cnt[p] = (cnt[p] || 0) + 1; x.mark = p + cnt[p]; });
     B.items.forEach(function (it) {
       if (it.kind === 'grating') misc.grating = (misc.grating || 0) + it.area;
       else if (it.kind === 'toe') misc.toe = (misc.toe || 0) + it.len;
+      else if (it.kind === 'hr') { misc.hr = (misc.hr || 0) + it.len; misc.hrPosts = (misc.hrPosts || 0) + it.posts; }
       else if (it.kind === 'hoop') misc.hoops = (misc.hoops || 0) + 1;
       else if (it.kind === 'tread') misc.treads = (misc.treads || 0) + it.n;
       else if (it.kind === 'gusset' && it.n) misc.gussets = (misc.gussets || 0) + it.n;
@@ -278,6 +293,14 @@
       case 'WALKWAY': case 'WW': { z = levelZ(model, tk[3]); var ka = P(1, z || 0), kb = P(2, z || 0); if (!ka || !kb) return '✖ WALKWAY <p1> <p2> [level] [width]'; if (z !== null) { ka[2] = kb[2] = z; } addObj(model, { type: 'walkway', a: ka, b: kb, width: +tk[4] || 1000, sec: sec || TYPES.walkway.sec }); return '✔ Walkway'; }
       case 'LADDER': { var la = P(1, 0); var lz = levelZ(model, tk[2]); if (!la || lz === null) return '✖ LADDER <base point> <top level|z> [dir°]'; addObj(model, { type: 'ladder', a: la, b: [la[0], la[1], lz], dir: (+tk[3] || 0) * Math.PI / 180, sec: 'ISA 65x65x6' }); return '✔ Ladder (IS 3696-2)'; }
       case 'STAIR': { var sa = P(1, 0), sb = P(2, 0); if (!sa || !sb) return '✖ STAIR <bottom x,y,z> <top x,y,z> [width]'; addObj(model, { type: 'stair', a: sa, b: sb, width: +tk[3] || 900, sec: sec || TYPES.stair.sec }); return '✔ Staircase (IS 3696-1)'; }
+      case 'HANDRAIL': case 'HR': { // HANDRAIL p1 p2 [p3 …] [level] [style]
+        var styles = Object.keys(HR_STYLES), sty = tk.filter(function (x) { return styles.indexOf(x.toLowerCase()) >= 0; })[0];
+        var rest = tk.slice(1).filter(function (x) { return x !== sty; }), zz = null, ptsH = [];
+        rest.forEach(function (x) { var lz2 = levelZ(model, x); if (lz2 !== null && x.indexOf(',') < 0 && !/^[A-Za-z]+\d+$|^\d+[A-Za-z]+$/.test(x)) zz = lz2; });
+        rest.forEach(function (x) { var pp = parsePoint(model, x, zz || 0, last); if (pp) { if (zz !== null && x.split(',').length < 3) pp[2] = zz; ptsH.push(pp); } });
+        if (ptsH.length < 2) return '✖ HANDRAIL <p1> <p2> [p3…] [level] [' + styles.join('|') + ']';
+        addObj(model, { type: 'handrail', a: ptsH[0], b: ptsH[ptsH.length - 1], pts: ptsH, hrStyle: sty ? sty.toLowerCase() : 'pipe2', sec: 'CHS 42.4x3.2' }); return '✔ Handrail (' + (sty || 'pipe2') + ', ' + ptsH.length + ' points)';
+      }
       case 'PLATE': { var qa = P(1, 0); if (!qa) return '✖ PLATE <point> <base|cap|gusset|stiffener|spacer|end|splice|fin> L B t'; addObj(model, { type: 'plate', a: qa, plate: (tk[2] || 'gusset').toLowerCase(), L: +tk[3] || 300, B: +tk[4] || 200, t: +tk[5] || 10 }); return '✔ Plate'; }
       case 'GRID': { // GRID X 0 6000 6000 ... (spacings) | GRID Y ...
         var ax = (tk[1] || '').toUpperCase(), vals = tk.slice(2).map(Number).filter(function (v) { return !isNaN(v); }); if ((ax !== 'X' && ax !== 'Y') || !vals.length) return '✖ GRID X|Y <first> <spacing> <spacing> …';
@@ -293,7 +316,7 @@
       case 'DEL': case 'ERASE': case 'E': { var nb = model.objects.length; model.objects = model.objects.filter(function (o) { return sel.indexOf(o.id) < 0; }); return '✔ Deleted ' + (nb - model.objects.length); }
       case 'SECTION': case 'SEC': { if (!sel.length || !sec) return '✖ select objects, then SECTION <name>'; model.objects.forEach(function (o) { if (sel.indexOf(o.id) >= 0) o.sec = sec; }); return '✔ Section ' + sec; }
       case 'UDL': { model.objects.forEach(function (o) { if (sel.indexOf(o.id) >= 0) o.udl = +tk[1]; }); return '✔ UDL ' + tk[1] + ' kN/m on ' + sel.length; }
-      case 'HELP': case '?': return 'COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
+      case 'HELP': case '?': return 'COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, HANDRAIL (styles ' + Object.keys(HR_STYLES).join('/') + '), PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
     }
     return '✖ Unknown command "' + cmd + '" – type HELP';
   }
@@ -316,7 +339,13 @@
     return m;
   }
 
-  var api = { TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
+  /** handrail along the plan edge of selected beams (one rail run per beam) */
+  function handrailOnBeams(model, ids, style) {
+    var made = 0;
+    ids.forEach(function (id) { var o = model.objects.filter(function (x) { return x.id === id; })[0]; if (!o || o.type !== 'beam') return; addObj(model, { type: 'handrail', a: o.a.slice(), b: o.b.slice(), pts: [o.a.slice(), o.b.slice()], hrStyle: style || 'pipe2', sec: 'CHS 42.4x3.2' }); made++; });
+    return made;
+  }
+  var api = { HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
     addObj: addObj, moveObj: moveObj, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
   if (node) module.exports = api; else root.Modeller = api;
 })(this);
