@@ -24,6 +24,7 @@
   </div>
 </header>
 <nav class="tabs" id="tabs">
+  <button data-tab="modeller" class="gtab">⬢ 3D Structure modeller</button>
   <button data-tab="girder" class="gtab">▦ Member designer (girders · columns)</button>
   <button data-tab="input" class="active">1 · Building</button>
   <button data-tab="stock">2 · Steel stock</button>
@@ -38,6 +39,7 @@
 </nav>
 <div id="status" class="status"></div>
 <main>
+  <section id="tab-modeller" class="tab"></section>
   <section id="tab-girder" class="tab"></section>
   <section id="tab-input" class="tab active"></section>
   <section id="tab-model3d" class="tab"></section>
@@ -70,6 +72,8 @@
 <script src="js/column.js"></script>
 <script src="js/columndraw.js"></script>
 <script src="js/girderui.js"></script>
+<script src="js/modeller.js"></script>
+<script src="js/modellerui.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

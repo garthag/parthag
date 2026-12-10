@@ -516,8 +516,9 @@
       $$('.tab').forEach(function (x) { x.classList.remove('active'); }); $('#tab-' + b.getAttribute('data-tab')).classList.add('active');
       var tb = b.getAttribute('data-tab');
       if (tb === 'girder' && !girderInit) { girderInit = true; GirderUI.init(); }
+      if (tb === 'modeller') ModellerUI.init();
       if (tb === 'model3d') { if (m3dDirty || !v3) render3D(); else v3.draw(); }
-      $('#status').style.display = tb === 'girder' ? 'none' : '';
+      $('#status').style.display = tb === 'girder' || tb === 'modeller' ? 'none' : '';
     });
   });
   $('#btnRun').onclick = run;

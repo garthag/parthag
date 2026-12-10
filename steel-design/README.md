@@ -18,6 +18,39 @@ There are three ways to run it:
 
 ## Modules
 
+### 0. 3D Structure modeller (STAAD / Tekla / AutoCAD style)
+- **Grids and levels:** X/Y grids (1, 2, … / A, B, …) and named levels (GL, FL1, …), editable in the *Grids, levels & loads* panel or with `GRID X 0 6000 6000` and `LEVEL FL3 12000`.
+- **Tool palette:**
+  - structural: column, floor beam, tie beam, cross-over beam, bracing, truss, wind girder
+  - access: platform (edge beams, joists, grating, handrail), walkway, staircase (IS 3696-1 rise/going/pitch check), cage ladder (IS 3696-2, rungs at 300, hoops above 3 m)
+  - plates: base, cap, gusset, stiffener, spacer/packing, end, splice, fin
+- **Mouse:**
+  - click on grid points; snaps to grids and to member ends and mid-points, with a rubber-band preview and live length
+  - wheel to zoom, drag to pan, click to select, Shift-click to add to the selection
+- **Views:** plan at any level, elevation on any grid line, orbitable 3D.
+- **Editing:**
+  - Move and Copy by picking a base point and destination, or by typing `MOVE dx,dy,dz` or `COPY dx,dy,dz count` (arrays)
+  - Offset, Mirror and Delete
+  - Undo/redo with Ctrl+Z / Ctrl+Y; Del deletes; Esc cancels
+- **Properties panel:** edit the section (full library), exact x/y/z coordinates (elevation offsets), role, UDL and object parameters.
+- **Command line** (AutoCAD-style, with history), for example:
+  - `COL A1 GL FL2 ISHB 300`
+  - `BEAM A1 A2 FL1 ISMB 300`
+  - `STAIR 0,0,0 3000,0,2000 900`
+  - `PLATFORM A1 B2 FL1`
+  - `LADDER 1A FL2`
+  - `WG A1 A4 FL2 1500`
+
+  Points can be grid names (`A1`), coordinates (`x,y,z`) or relative offsets (`@dx,dy,dz`).
+- **Analysis:**
+  - IS 875-2 imposed loads, with beam reactions taken down to the columns
+  - IS 800 checks: bending, shear and L/300 deflection for beams; axial and slenderness for columns
+  - utilisation colour mode, and auto-size of failing members
+- **Outputs:**
+  - piece-mark member schedule
+  - BOM: sections, plates, grating m², toe plate, treads, hoops
+  - drawings: framing plan per level, elevation per grid line, isometric, schedule; exported to PDF, DXF or SVG
+
 ### 1. Building designer
 **What you enter:** length, width, eave height and **location**. Type a town (Bokaro, Salem, Erode…) and the app sets the basic wind speed Vb and the seismic zone. These values are indicative, so verify them against IS 875-3 Fig 1 and IS 1893 Fig 1.
 
@@ -94,7 +127,7 @@ js/detailing.js            connections, marks, BOM, cutting plan
 js/drawings.js             sheets, SVG/DXF writer       js/pdf.js   vector PDF writer
 js/girder.js, girderdraw.js        box / lattice girders
 js/column.js, columndraw.js        built-up columns (cl 7.6 / 7.7)
-js/girderui.js             member designer workspace    js/view3d.js   3D viewer
+js/girderui.js             member designer workspace    js/modeller.js, modellerui.js  3D structure modeller    js/view3d.js   3D viewer
 js/app.js, js/codes.js     building UI, codes reference
 ```
 The engines also run in Node, for example `require('./js/girder.js').run({...})`.

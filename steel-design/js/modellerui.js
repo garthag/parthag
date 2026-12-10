@@ -1,0 +1,438 @@
+/* 3D Structure Modeller UI – STAAD / Tekla / AutoCAD-inspired.
+ * Tool palette, plan / elevation / 3D views, grid & end/mid snapping,
+ * rubber-band placement, select / move / copy / offset / mirror / delete,
+ * undo / redo, properties panel, command line, results, BOM, drawings.
+ */
+(function () {
+  'use strict';
+  var KEY = 'is-modeller-v1';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fx(x, d) { return (x === null || x === undefined || isNaN(x)) ? '–' : Number(x).toFixed(d === undefined ? 2 : d); }
+  var ROLECOL = { column: '#5aa9ff', floor: '#ffb347', tie: '#f6d365', wind: '#c38bff', crossover: '#ff8fab', bracing: '#ff5d8f', strut: '#c38bff', joist: '#ffcf8a', stringer: '#ff9f43', handrail: '#9be15d', chord: '#ffd166', web: '#ffe8a3', stile: '#ff7b7b', rung: '#ff7b7b', cage: '#ffaaaa', tread: '#ffc078' };
+  var TOOLS = [
+    ['select', '⬚', 'Select (click, Shift = add)'], ['column', '▮', 'Column'], ['beam', '━', 'Floor beam'], ['tie', '┅', 'Tie beam'], ['crossover', '⤫', 'Cross-over beam'], ['bracing', '╲', 'Bracing (draw in elevation)'],
+    ['truss', '△', 'Truss'], ['windgirder', '⧖', 'Wind girder'], ['platform', '▦', 'Platform (2 corners)'], ['walkway', '═', 'Walkway'], ['stair', '⫽', 'Staircase (bottom → top)'], ['ladder', '☰', 'Cage ladder'], ['plate', '▭', 'Plate (base / gusset / spacer / stiffener…)'],
+    ['move', '✥', 'Move (base point → destination)'], ['copy', '⧉', 'Copy (base point → destination, repeat)'], ['offset', '⇉', 'Offset selected beam'], ['mirror', '⇋', 'Mirror selected about a grid line'], ['delete', '✖', 'Delete selected']
+  ];
+  var CLICKS = { column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
+
+  var model = load(), hist = new Modeller.History(model), sel = [], tool = 'select', picks = [], B = null, BOMR = null, SH = [], curSheet = 0;
+  var view = { mode: 'plan', level: 1, axis: 'y', gi: 0, from: 0, to: 1 }, vb = null, colourUtil = false, out = 'res', cmdHist = [], hidx = -1, v3 = null, inited = false;
+  function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.objects) return s; } catch (e) { } return Modeller.sample(); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(model)); } catch (e) { } }
+  function commit() { hist.push(model); save(); recompute(); }
+  function recompute() { B = Modeller.analyse(model); BOMR = Modeller.bom(B); markIndex(); }
+  var markOf = {};
+  function markIndex() { markOf = {}; BOMR.marks.forEach(function (m) { markOf[m.role + '|' + m.sec + '|' + m.L] = m.mark; }); }
+  function mmark(m) { return markOf[m.role + '|' + m.sec + '|' + Math.round(m.L / 5) * 5] || ''; }
+  function lvl(i) { return model.levels[Math.max(0, Math.min(model.levels.length - 1, i))]; }
+
+  /* ---------------- layout ---------------- */
+  function render() {
+    var el = $('#tab-modeller');
+    var lvOpts = function (v) { return model.levels.map(function (l, i) { return '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.z + ')</option>'; }).join(''); };
+    var gOpts = (view.axis === 'y' ? model.grids.ly.map(function (n, i) { return '<option value="' + i + '"' + (i === view.gi ? ' selected' : '') + '>Grid ' + n + ' (y = ' + model.grids.y[i] + ')</option>'; }) : model.grids.lx.map(function (n, i) { return '<option value="' + i + '"' + (i === view.gi ? ' selected' : '') + '>Grid ' + n + ' (x = ' + model.grids.x[i] + ')</option>'; })).join('');
+    el.innerHTML = '<div class="mod"><div class="mtool">' + TOOLS.map(function (t, i) { return (i === 13 ? '<hr>' : '') + '<button title="' + esc(t[2]) + '" data-tool="' + t[0] + '"' + (t[0] === tool ? ' class="on"' : '') + '><span>' + t[1] + '</span><small>' + esc(t[2].split(' (')[0]) + '</small></button>'; }).join('') +
+      '<hr><button data-act="undo" title="Undo (Ctrl+Z)"><span>↶</span><small>Undo</small></button><button data-act="redo" title="Redo (Ctrl+Y)"><span>↷</span><small>Redo</small></button></div>' +
+      '<div class="mcenter"><div class="cadbar"><button class="small" data-view="plan">Plan</button><button class="small" data-view="elev">Elevation</button><button class="small" data-view="3d">3D</button><span class="sep"></span>' +
+      (view.mode === 'plan' ? 'Level <select id="mLevel">' + lvOpts(view.level) + '</select>' : view.mode === 'elev' ? '<select id="mAxis"><option value="y"' + (view.axis === 'y' ? ' selected' : '') + '>Along X (grid A, B…)</option><option value="x"' + (view.axis === 'x' ? ' selected' : '') + '>Along Y (grid 1, 2…)</option></select> <select id="mGrid">' + gOpts + '</select>' : '') +
+      '<span class="sep"></span>From <select id="mFrom">' + lvOpts(view.from) + '</select> To <select id="mTo">' + lvOpts(view.to) + '</select><span class="sep"></span>' +
+      '<label class="chip"><input type="checkbox" id="mUtil"' + (colourUtil ? ' checked' : '') + '>colour by utilisation</label><button class="small" id="mFit">⤢ Extents</button><span style="flex:1"></span><span id="mXY" class="mono">X 0 Y 0 Z 0</span></div>' +
+      '<div id="mView" class="mview"></div><div class="cadinfo" id="mPrompt"></div>' +
+      '<div class="mcmd"><div id="mLog" class="mlog"></div><input id="mCmd" autocomplete="off" placeholder="Command (HELP): COL A1 GL FL2 ISHB 300 · BEAM A1 A2 FL1 ISMB 300 · STAIR 0,0,0 3000,0,2000 900 · COPY 0,6000 2 · LEVEL FL3 12000"></div></div>' +
+      '<div class="mprops" id="mProps"></div></div>' +
+      '<div class="subtabs" id="mOut" style="margin-top:12px">' + [['res', 'Analysis & IS 800 checks'], ['bom', 'BOM & member schedule'], ['dwg', 'Drawings'], ['grid', 'Grids, levels & loads'], ['lib', 'Section & plate library']].map(function (t) { return '<button data-out="' + t[0] + '"' + (t[0] === out ? ' class="active"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div><div id="mOutBody"></div>';
+    $$('#tab-modeller [data-tool]').forEach(function (b) { b.onclick = function () { setTool(b.getAttribute('data-tool')); }; });
+    $$('#tab-modeller [data-act]').forEach(function (b) { b.onclick = function () { if (b.getAttribute('data-act') === 'undo') undo(); else redo(); }; });
+    $$('#tab-modeller [data-view]').forEach(function (b) { b.classList.toggle('primary', b.getAttribute('data-view') === view.mode); b.onclick = function () { view.mode = b.getAttribute('data-view'); vb = null; render(); }; });
+    if ($('#mLevel')) $('#mLevel').onchange = function (e) { view.level = +e.target.value; view.to = view.level; draw(); };
+    if ($('#mAxis')) $('#mAxis').onchange = function (e) { view.axis = e.target.value; view.gi = 0; vb = null; render(); };
+    if ($('#mGrid')) $('#mGrid').onchange = function (e) { view.gi = +e.target.value; draw(); };
+    $('#mFrom').onchange = function (e) { view.from = +e.target.value; };
+    $('#mTo').onchange = function (e) { view.to = +e.target.value; };
+    $('#mUtil').onchange = function (e) { colourUtil = e.target.checked; draw(); };
+    $('#mFit').onclick = function () { vb = null; draw(); };
+    $$('#mOut button').forEach(function (b) { b.onclick = function () { out = b.getAttribute('data-out'); $$('#mOut button').forEach(function (x) { x.classList.toggle('active', x === b); }); outBody(); }; });
+    var ci = $('#mCmd');
+    ci.onkeydown = function (e) {
+      if (e.key === 'Enter') { runCmd(ci.value); ci.value = ''; hidx = -1; }
+      else if (e.key === 'ArrowUp') { if (cmdHist.length) { hidx = Math.min(cmdHist.length - 1, hidx + 1); ci.value = cmdHist[cmdHist.length - 1 - hidx]; } e.preventDefault(); }
+      else if (e.key === 'ArrowDown') { hidx = Math.max(-1, hidx - 1); ci.value = hidx >= 0 ? cmdHist[cmdHist.length - 1 - hidx] : ''; e.preventDefault(); }
+      e.stopPropagation();
+    };
+    draw(); props(); outBody(); prompt();
+  }
+  function log(msg) { var l = $('#mLog'); if (!l) return; l.innerHTML += '<div>' + esc(msg) + '</div>'; l.scrollTop = 1e9; }
+  function setTool(t) {
+    if (t === 'delete') { if (sel.length) { runCmd('DEL'); } return; }
+    if (t === 'offset') { if (sel.length !== 1) { log('✖ Select one beam first, then Offset.'); return; } var d = prompt2('Offset distance (mm, + left / − right):', '1000'); if (d !== null) runCmd('OFFSET ' + d); return; }
+    if (t === 'mirror') { if (!sel.length) { log('✖ Select objects first.'); return; } var a = prompt2('Mirror about X = (mm)  — or type y=12000', String(model.grids.x[model.grids.x.length - 1] / 2)); if (a === null) return; var ax = /^y=/i.test(a) ? 'y' : 'x'; runCmd('MIRROR ' + ax + ' ' + parseFloat(a.replace(/^[xy]=/i, ''))); return; }
+    if ((t === 'move' || t === 'copy') && !sel.length) { log('✖ Select objects first, then ' + t.toUpperCase() + '.'); return; }
+    tool = t; picks = []; $$('#tab-modeller [data-tool]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tool') === t); }); prompt(); draw();
+  }
+  function prompt2(q, d) { return window.prompt(q, d); }
+  function prompt() {
+    var p = $('#mPrompt'); if (!p) return;
+    var t = TOOLS.filter(function (x) { return x[0] === tool; })[0];
+    var need = CLICKS[tool] || 0;
+    p.innerHTML = '<b>' + esc(t[2]) + '</b>' + (need ? ' · click ' + (picks.length ? 'point ' + (picks.length + 1) : 'first point') + ' of ' + need + (view.mode === 'plan' ? ' (plan @ ' + esc(lvl(view.level).name) + ')' : '') : ' · click a member to select · Del delete · Esc cancel · wheel zoom · drag pan') +
+      ' · selected: <b>' + sel.length + '</b>' + (tool === 'column' || tool === 'ladder' || tool === 'stair' ? ' · from <b>' + esc(lvl(view.from).name) + '</b> to <b>' + esc(lvl(view.to).name) + '</b>' : '');
+  }
+  function runCmd(line) {
+    if (!line.trim()) return;
+    cmdHist.push(line); log('› ' + line);
+    var U = line.trim().toUpperCase();
+    if (U === 'UNDO' || U === 'U') { undo(); return; } if (U === 'REDO') { redo(); return; }
+    if (U === 'SAMPLE') { model = Modeller.sample(); sel = []; commit(); render(); log('✔ Sample structure loaded'); return; }
+    if (U === 'NEW') { model = Modeller.newModel(); sel = []; commit(); render(); return; }
+    var last = picks.length ? picks[picks.length - 1] : null;
+    var msg = Modeller.command(model, line, sel, last);
+    log(msg);
+    if (msg[0] === '✔') { if (/^(DEL|ERASE|E)\b/i.test(line)) sel = []; commit(); render(); }
+  }
+  function undo() { model = hist.undo(); sel = []; save(); recompute(); render(); log('↶ Undo'); }
+  function redo() { model = hist.redo(); sel = []; save(); recompute(); render(); log('↷ Redo'); }
+
+  /* ---------------- views ---------------- */
+  function inView(m) {
+    if (view.mode === 'plan') { var z = lvl(view.level).z; return (Math.abs(m.a[2] - z) < 2 && Math.abs(m.b[2] - z) < 2) || (m.role === 'column' && Math.min(m.a[2], m.b[2]) <= z + 1 && Math.max(m.a[2], m.b[2]) >= z - 1); }
+    var c = view.axis === 'y' ? model.grids.y[view.gi] : model.grids.x[view.gi], k = view.axis === 'y' ? 1 : 0;
+    return Math.abs(m.a[k] - c) < 60 && Math.abs(m.b[k] - c) < 60;
+  }
+  function proj(p) { return view.mode === 'plan' ? [p[0], -p[1]] : view.axis === 'y' ? [p[0], -p[2]] : [p[1], -p[2]]; }
+  function unproj(u, v) {
+    if (view.mode === 'plan') return [u, -v, lvl(view.level).z];
+    if (view.axis === 'y') return [u, model.grids.y[view.gi], -v];
+    return [model.grids.x[view.gi], u, -v];
+  }
+  function extents() {
+    var g = model.grids, xs, ys;
+    if (view.mode === 'plan') { xs = g.x; ys = g.y.map(function (v) { return -v; }); }
+    else { xs = view.axis === 'y' ? g.x : g.y; ys = model.levels.map(function (l) { return -l.z; }); }
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var pad = Math.max(x1 - x0, y1 - y0, 4000) * 0.12;
+    return [x0 - pad, y0 - pad, (x1 - x0) + 2 * pad, (y1 - y0) + 2 * pad];
+  }
+  function draw() {
+    var host = $('#mView'); if (!host) return;
+    if (view.mode === '3d') {
+      host.innerHTML = '<div class="cadbar" style="border-radius:0"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Side</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · selected objects in cyan</span></div><canvas id="m3d" class="c3d" style="height:560px"></canvas>';
+      var segs = B.members.map(function (m) { var on = sel.indexOf(m.obj) >= 0; return { a: [m.a[0], m.a[2], m.a[1]], b: [m.b[0], m.b[2], m.b[1]], c: on ? '#00e5ff' : colourUtil && m.res ? ucol(m.res.util) : (ROLECOL[m.role] || '#9fc3ff'), w: m.role === 'column' || m.role === 'floor' ? 2.5 : 1.3 }; });
+      v3 = new View3D($('#m3d'), segs, { label: model.name + ' – ' + B.members.length + ' members, ' + fx(BOMR.total / 1000, 2) + ' t' });
+      $$('#mView [data-p]').forEach(function (x) { x.onclick = function () { v3.preset(x.getAttribute('data-p')); }; });
+      return;
+    }
+    if (!vb) vb = extents();
+    var g = model.grids, th = vb[2] / 70, s = ['<svg xmlns="http://www.w3.org/2000/svg" id="mSvg" viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet"><rect x="-1e7" y="-1e7" width="2e7" height="2e7" fill="#10151d"/>'];
+    var gl = 'stroke="#7a2a3a" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="12 4 2 4"';
+    if (view.mode === 'plan') {
+      var Y0 = Math.min.apply(null, g.y), Y1 = Math.max.apply(null, g.y), X0 = Math.min.apply(null, g.x), X1 = Math.max.apply(null, g.x), ext = (X1 - X0 + Y1 - Y0) * 0.05 + 800;
+      g.x.forEach(function (x, i) { s.push('<line x1="' + x + '" y1="' + (-Y0 + ext) + '" x2="' + x + '" y2="' + (-Y1 - ext) + '" ' + gl + '/><circle cx="' + x + '" cy="' + (-Y1 - ext - th) + '" r="' + th + '" fill="#1b2433" stroke="#e05a6e" vector-effect="non-scaling-stroke"/><text x="' + x + '" y="' + (-Y1 - ext - th * 0.65) + '" font-size="' + th + '" fill="#ffb3c0" text-anchor="middle">' + esc(g.lx[i]) + '</text>'); });
+      g.y.forEach(function (y, i) { s.push('<line x1="' + (X0 - ext) + '" y1="' + (-y) + '" x2="' + (X1 + ext) + '" y2="' + (-y) + '" ' + gl + '/><circle cx="' + (X0 - ext - th) + '" cy="' + (-y) + '" r="' + th + '" fill="#1b2433" stroke="#e05a6e" vector-effect="non-scaling-stroke"/><text x="' + (X0 - ext - th) + '" y="' + (-y + th * 0.35) + '" font-size="' + th + '" fill="#ffb3c0" text-anchor="middle">' + esc(g.ly[i]) + '</text>'); });
+    } else {
+      var hs = view.axis === 'y' ? g.x : g.y, hl = view.axis === 'y' ? g.lx : g.ly, z0 = model.levels[0].z, z1 = model.levels[model.levels.length - 1].z;
+      hs.forEach(function (x, i) { s.push('<line x1="' + x + '" y1="' + (-z0 + th * 2) + '" x2="' + x + '" y2="' + (-z1 - th * 2) + '" ' + gl + '/><text x="' + x + '" y="' + (-z0 + th * 3.6) + '" font-size="' + th + '" fill="#ffb3c0" text-anchor="middle">' + esc(hl[i]) + '</text>'); });
+      model.levels.forEach(function (l) { s.push('<line x1="' + (hs[0] - th * 3) + '" y1="' + (-l.z) + '" x2="' + (hs[hs.length - 1] + th * 3) + '" y2="' + (-l.z) + '" stroke="#2f6b5a" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="6 6"/><text x="' + (hs[hs.length - 1] + th * 3.2) + '" y="' + (-l.z + th * 0.3) + '" font-size="' + th * 0.8 + '" fill="#7fe0c0">' + esc(l.name) + ' ' + l.z + '</text>'); });
+    }
+    // members
+    B.members.forEach(function (m) {
+      if (!inView(m)) return;
+      var on = sel.indexOf(m.obj) >= 0, col = on ? '#00e5ff' : colourUtil && m.res ? ucol(m.res.util) : (ROLECOL[m.role] || '#9fc3ff');
+      if (view.mode === 'plan' && m.role === 'column') {
+        var sc = Sections.get(m.sec) || { h: 300, b: 250 }; s.push('<rect data-obj="' + m.obj + '" x="' + (m.a[0] - sc.b / 2) + '" y="' + (-m.a[1] - sc.h / 2) + '" width="' + sc.b + '" height="' + sc.h + '" fill="' + col + '" stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke"/>');
+        return;
+      }
+      var a = proj(m.a), b = proj(m.b), w = m.role === 'column' || m.role === 'floor' || m.role === 'chord' ? 3.5 : m.role === 'handrail' || m.role === 'rung' ? 1 : 2;
+      s.push('<line data-obj="' + m.obj + '" x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + col + '" stroke-width="' + (on ? w + 2 : w) + '" vector-effect="non-scaling-stroke" stroke-linecap="round"/>');
+    });
+    // marks
+    var shown = {};
+    B.members.forEach(function (m) {
+      if (!inView(m) || m.role === 'handrail' || m.role === 'rung' || m.role === 'web' || m.role === 'cage') return;
+      var a = proj(m.a), b = proj(m.b), mk = mmark(m), key = Math.round((a[0] + b[0]) / 2) + ',' + Math.round((a[1] + b[1]) / 2);
+      if (!mk || shown[key]) return; shown[key] = 1;
+      s.push('<text x="' + ((a[0] + b[0]) / 2) + '" y="' + ((a[1] + b[1]) / 2 - th * 0.3) + '" font-size="' + th * 1.15 + '" fill="#ffe9a8" text-anchor="middle" font-weight="bold">' + mk + '</text>');
+    });
+    s.push('<g id="mTemp"></g></svg>');
+    host.innerHTML = s.join('');
+    bindView();
+  }
+  function ucol(u) { return u > 1 ? '#ff4d4d' : u > 0.9 ? '#ffb020' : u > 0.5 ? '#3ddc97' : '#4fa3ff'; }
+
+  /* ---------------- mouse ---------------- */
+  function svgPt(e) { var svg = $('#mSvg'), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; var q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }
+  function snapPts() {
+    var pts = [], g = model.grids;
+    if (view.mode === 'plan') g.x.forEach(function (x) { g.y.forEach(function (y) { pts.push([x, -y]); }); });
+    else (view.axis === 'y' ? g.x : g.y).forEach(function (x) { model.levels.forEach(function (l) { pts.push([x, -l.z]); }); });
+    B.members.forEach(function (m) { if (!inView(m)) return; var a = proj(m.a), b = proj(m.b); pts.push(a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); });
+    return pts;
+  }
+  function snap(pt) {
+    var tol = vb[2] / 55, best = null;
+    snapPts().forEach(function (p) { var d = Math.hypot(p[0] - pt[0], p[1] - pt[1]); if (d < tol && (!best || d < best.d)) best = { d: d, p: p }; });
+    return best ? best.p : [Math.round(pt[0] / 50) * 50, Math.round(pt[1] / 50) * 50];
+  }
+  function bindView() {
+    var svg = $('#mSvg'), drag = null, moved = false;
+    svg.addEventListener('wheel', function (e) { e.preventDefault(); var p = svgPt(e), f = e.deltaY < 0 ? 1 / 1.2 : 1.2; vb = [p[0] - (p[0] - vb[0]) * f, p[1] - (p[1] - vb[1]) * f, vb[2] * f, vb[3] * f]; svg.setAttribute('viewBox', vb.join(' ')); }, { passive: false });
+    svg.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, vb: vb.slice() }; moved = false; });
+    svg.addEventListener('pointermove', function (e) {
+      var p = svgPt(e), sp = snap(p), w = unproj(sp[0], sp[1]);
+      $('#mXY').textContent = 'X ' + Math.round(w[0]) + '  Y ' + Math.round(w[1]) + '  Z ' + Math.round(w[2]);
+      if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; if (moved) { var k = drag.vb[2] / svg.clientWidth; vb[0] = drag.vb[0] - dx * k; vb[1] = drag.vb[1] - dy * k; svg.setAttribute('viewBox', vb.join(' ')); } return; }
+      var t = $('#mTemp'), r = vb[2] / 160;
+      t.innerHTML = '<circle cx="' + sp[0] + '" cy="' + sp[1] + '" r="' + r + '" fill="none" stroke="#00e5ff" stroke-width="2" vector-effect="non-scaling-stroke"/>' +
+        (picks.length ? (function () { var a = proj(picks[0]); return tool === 'platform' ? '<rect x="' + Math.min(a[0], sp[0]) + '" y="' + Math.min(a[1], sp[1]) + '" width="' + Math.abs(sp[0] - a[0]) + '" height="' + Math.abs(sp[1] - a[1]) + '" fill="rgba(61,220,151,.15)" stroke="#3ddc97" vector-effect="non-scaling-stroke"/>' : '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + sp[0] + '" y2="' + sp[1] + '" stroke="#00e5ff" stroke-width="2" stroke-dasharray="8 6" vector-effect="non-scaling-stroke"/><text x="' + sp[0] + '" y="' + (sp[1] - r * 2) + '" font-size="' + vb[2] / 90 + '" fill="#00e5ff">' + Math.round(Math.hypot(sp[0] - a[0], sp[1] - a[1])) + ' mm</text>'; })() : '');
+    });
+    svg.addEventListener('pointerup', function (e) {
+      var was = moved; drag = null; if (was) return;
+      var p = svgPt(e);
+      if (tool === 'select') { pick(p, e.shiftKey); return; }
+      var sp = snap(p), w = unproj(sp[0], sp[1]);
+      picks.push(w);
+      if (picks.length >= (CLICKS[tool] || 1)) { place(); picks = []; }
+      prompt();
+    });
+  }
+  function pick(p, add) {
+    var best = null, tol = vb[2] / 70;
+    B.members.forEach(function (m) {
+      if (!inView(m)) return;
+      var a = proj(m.a), b = proj(m.b), d;
+      if (view.mode === 'plan' && m.role === 'column') d = Math.hypot(p[0] - a[0], p[1] - a[1]) * 0.6;
+      else { var dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0; d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+      if (d < tol && (!best || d < best.d)) best = { d: d, m: m };
+    });
+    if (!best) { if (!add) sel = []; }
+    else { var id = best.m.obj, i = sel.indexOf(id); if (add) { if (i >= 0) sel.splice(i, 1); else sel.push(id); } else sel = [id]; }
+    draw(); props(); prompt();
+  }
+  function place() {
+    var a = picks[0], b = picks[1], zf = lvl(view.from).z, zt = lvl(view.to).z, o = null;
+    switch (tool) {
+      case 'column': o = { type: 'column', a: [a[0], a[1], view.mode === 'plan' ? zf : a[2]], b: [a[0], a[1], view.mode === 'plan' ? zt : a[2] + (zt - zf || 4000)] }; break;
+      case 'beam': case 'tie': case 'crossover': case 'bracing': o = { type: 'beam', a: a, b: b, role: { beam: 'floor', tie: 'tie', crossover: 'crossover', bracing: 'bracing' }[tool], sec: tool === 'tie' ? 'ISMC 150' : tool === 'bracing' ? 'ISA 75x75x6' : tool === 'crossover' ? 'ISMB 250' : 'ISMB 300' }; break;
+      case 'truss': o = { type: 'truss', a: a, b: b, depth: 1500 }; break;
+      case 'windgirder': o = { type: 'windgirder', a: a, b: b, width: 1500, web: 'ISA 65x65x6' }; break;
+      case 'platform': o = { type: 'platform', a: a, b: [b[0], b[1], a[2]], joist: 1000, joistSec: 'ISMB 200' }; break;
+      case 'walkway': o = { type: 'walkway', a: a, b: b, width: 1000, span: 6000 }; break;
+      case 'stair': o = { type: 'stair', a: [a[0], a[1], view.mode === 'plan' ? zf : a[2]], b: [b[0], b[1], view.mode === 'plan' ? zt : b[2]], width: 900 }; break;
+      case 'ladder': o = { type: 'ladder', a: [a[0], a[1], zf], b: [a[0], a[1], zt], dir: 0 }; break;
+      case 'plate': o = { type: 'plate', a: a, plate: 'gusset', L: 300, B: 200, t: 10 }; break;
+      case 'move': case 'copy': {
+        var d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        if (tool === 'move') model.objects.forEach(function (x) { if (sel.indexOf(x.id) >= 0) Modeller.moveObj(x, d); });
+        else Modeller.copyObjs(model, sel, d, 1);
+        log('✔ ' + tool + ' by ' + d.map(Math.round).join(', ')); commit(); draw(); props(); return;
+      }
+    }
+    if (o) { Modeller.addObj(model, o); sel = [o.id]; log('✔ ' + Modeller.TYPES[o.type].name + ' ' + o.id + ' placed'); commit(); draw(); props(); }
+  }
+
+  /* ---------------- properties ---------------- */
+  function secList() { return '<datalist id="mSecs">' + Sections.LIB.map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join('') + '</datalist>'; }
+  function props() {
+    var p = $('#mProps'); if (!p) return;
+    if (!sel.length) {
+      p.innerHTML = '<h3>Model</h3><table><tr><td>Objects</td><td class="num">' + model.objects.length + '</td></tr><tr><td>Members</td><td class="num">' + B.members.length + '</td></tr><tr><td>Steel (approx.)</td><td class="num">' + fx(BOMR.total / 1000, 2) + ' t</td></tr><tr><td>Max utilisation</td><td class="num" style="color:' + (B.util > 1 ? 'var(--bad)' : 'inherit') + '">' + fx(B.util) + '</td></tr></table>' +
+        '<h4>Quick start</h4><ul class="small"><li>Pick a tool on the left, click on grid points (snaps to grids, member ends & mid-points).</li><li>Columns / ladders / stairs use the <b>From → To</b> levels.</li><li>Draw bracing in an <b>Elevation</b> view.</li><li>Select (Shift-click to add) → Move / Copy / Offset / Mirror / Delete.</li><li>Type commands below, e.g. <code>COPY 0,6000 3</code>.</li></ul><button class="small" id="mSample">Load sample structure</button> <button class="small" id="mNew">New empty model</button>';
+      $('#mSample').onclick = function () { runCmd('SAMPLE'); }; $('#mNew').onclick = function () { if (confirm('Start a new empty model?')) runCmd('NEW'); };
+      return;
+    }
+    if (sel.length > 1) {
+      p.innerHTML = '<h3>' + sel.length + ' objects selected</h3>' + secList() + '<div class="field"><label>Set section for all</label><input id="mSecAll" list="mSecs" placeholder="e.g. ISMB 350"></div><button class="small" id="mApply">Apply</button> <button class="small" id="mDel">Delete</button><div class="field" style="margin-top:8px"><label>Copy / array: dx,dy,dz and count</label><input id="mArr" value="0,6000,0 1"></div><button class="small" id="mArrGo">Copy</button>';
+      $('#mApply').onclick = function () { runCmd('SECTION ' + $('#mSecAll').value); };
+      $('#mDel').onclick = function () { runCmd('DEL'); };
+      $('#mArrGo').onclick = function () { runCmd('COPY ' + $('#mArr').value); };
+      return;
+    }
+    var o = model.objects.filter(function (x) { return x.id === sel[0]; })[0]; if (!o) { sel = []; props(); return; }
+    var mems = B.members.filter(function (m) { return m.obj === o.id; }), worst = mems.reduce(function (a, m) { return m.res && (!a || m.res.util > a.res.util) ? m : a; }, null);
+    function f(k, label, type, opts) {
+      var v = o[k] === undefined ? '' : o[k];
+      if (type === 'sel') return '<div class="field"><label>' + label + '</label><select data-pk="' + k + '">' + opts.map(function (q) { return '<option value="' + q[0] + '"' + (String(v) === String(q[0]) ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select></div>';
+      if (type === 'sec') return '<div class="field"><label>' + label + '</label><input data-pk="' + k + '" list="mSecs" value="' + esc(v) + '"></div>';
+      return '<div class="field"><label>' + label + '</label><input data-pk="' + k + '" type="' + (type || 'number') + '" value="' + esc(v) + '"></div>';
+    }
+    function pt(k, label) { if (!o[k]) return ''; return '<div class="field"><label>' + label + ' (x, y, z mm)</label><div class="row3">' + [0, 1, 2].map(function (i) { return '<input data-pp="' + k + '|' + i + '" type="number" value="' + Math.round(o[k][i]) + '">'; }).join('') + '</div></div>'; }
+    var h = '<h3>' + esc(Modeller.TYPES[o.type].name) + ' #' + o.id + '</h3>' + secList();
+    if (o.type !== 'plate' && o.type !== 'ladder') h += f('sec', o.type === 'platform' ? 'Edge beam section' : o.type === 'walkway' || o.type === 'stair' ? 'Stringer section' : o.type === 'truss' || o.type === 'windgirder' ? 'Chord section' : 'Section', 'sec');
+    if (o.type === 'beam') h += f('role', 'Role', 'sel', Object.keys(Modeller.ROLES).slice(0, 6).map(function (k) { return [k, Modeller.ROLES[k]]; }));
+    h += pt('a', o.type === 'column' ? 'Base' : o.type === 'platform' ? 'Corner 1' : 'Start') + pt('b', o.type === 'column' ? 'Top' : o.type === 'platform' ? 'Corner 2' : 'End');
+    if (o.type === 'truss') h += f('depth', 'Depth (mm)') + f('panels', 'Panels') + f('web', 'Web section', 'sec');
+    if (o.type === 'windgirder') h += f('width', 'Width (mm)') + f('web', 'Diagonal / strut section', 'sec');
+    if (o.type === 'platform') h += f('joist', 'Joist spacing (mm)') + f('joistSec', 'Joist section', 'sec');
+    if (o.type === 'walkway') h += f('width', 'Width (mm)') + f('span', 'Support spacing (mm)') + f('crossSec', 'Cross member', 'sec');
+    if (o.type === 'stair') h += f('width', 'Width (mm)') + f('span', 'Stringer support spacing (mm)');
+    if (o.type === 'ladder') h += f('stile', 'Stile section', 'sec');
+    if (o.type === 'plate') h += f('plate', 'Plate type', 'sel', Object.keys(Modeller.PLATES).map(function (k) { return [k, Modeller.PLATES[k]]; })) + '<div class="row3">' + f('L', 'L') + f('B', 'B') + f('t', 't') + '</div>';
+    if (o.type === 'platform' || o.type === 'walkway' || o.type === 'stair') h += f('handrail', 'Handrail (IS 3696)', 'sel', [['true', 'Yes'], ['false', 'No']]);
+    if (o.type === 'beam' || o.type === 'platform' || o.type === 'walkway') h += f('udl', 'UDL override (kN/m, blank = IS 875-2 default)');
+    var it = B.items.filter(function (x) { return x.obj === o.id && x.kind === 'tread'; })[0];
+    if (it) h += '<p class="small">Rise <b>' + fx(it.rise, 0) + '</b> mm · going <b>' + fx(it.going, 0) + '</b> mm · pitch <b>' + fx(it.pitch, 1) + '°</b> ' + (it.rise <= 190 && it.pitch <= 45 ? '<span class="pill ok">IS 3696-1 OK</span>' : '<span class="pill warn">check IS 3696-1</span>') + '</p>';
+    h += '<p class="small">' + mems.length + ' members · ' + fx(mems.reduce(function (a, m) { return a + m.wt; }, 0), 1) + ' kg' + (worst ? ' · max util <b style="color:' + (worst.res.util > 1 ? 'var(--bad)' : 'inherit') + '">' + fx(worst.res.util) + '</b> (' + esc(worst.role) + ')' : '') + (o.type === 'column' && mems[0] ? ' · P = ' + fx(mems[0].P, 1) + ' kN' : '') + '</p>';
+    h += '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="small" id="mpCopy">Copy +grid</button><button class="small" id="mpOff">Offset</button><button class="small" id="mpDel">Delete</button></div>';
+    p.innerHTML = h;
+    $$('#mProps [data-pk]').forEach(function (e) { e.onchange = function () { var k = e.getAttribute('data-pk'), v = e.value; o[k] = (e.type === 'number') ? (v === '' ? undefined : +v) : (v === 'true' ? true : v === 'false' ? false : v); if (k === 'sec' && !Sections.get(v)) { log('✖ Unknown section ' + v); return; } commit(); draw(); props(); }; });
+    $$('#mProps [data-pp]').forEach(function (e) { e.onchange = function () { var q = e.getAttribute('data-pp').split('|'); o[q[0]][+q[1]] = +e.value; commit(); draw(); props(); }; });
+    $('#mpDel').onclick = function () { runCmd('DEL'); };
+    $('#mpOff').onclick = function () { setTool('offset'); };
+    $('#mpCopy').onclick = function () { var dy = model.grids.y[1] - model.grids.y[0] || 6000; runCmd('COPY 0,' + dy); };
+  }
+
+  /* ---------------- lower panels ---------------- */
+  function outBody() {
+    var b = $('#mOutBody'); if (!b) return;
+    if (out === 'res') {
+      var rows = B.members.filter(function (m) { return m.res; }).sort(function (x, y) { return y.res.util - x.res.util; });
+      var cols = B.members.filter(function (m) { return m.role === 'column'; });
+      b.innerHTML = '<div class="kpis"><div class="kpi"><div class="v">' + B.members.length + '</div><div class="l">members</div></div><div class="kpi"><div class="v">' + fx(BOMR.total / 1000, 2) + ' t</div><div class="l">steel (incl. grating, plates)</div></div><div class="kpi"><div class="v" style="color:' + (B.util > 1 ? 'var(--bad)' : 'var(--ok)') + '">' + fx(B.util) + '</div><div class="l">max utilisation</div></div><div class="kpi"><div class="v">' + rows.filter(function (m) { return m.res.util > 1; }).length + '</div><div class="l">failing members</div></div></div>' +
+        '<div class="card"><button class="primary" id="mAuto">⚡ Auto-size failing members (lightest passing, same family)</button> <span class="muted small">Loads: floors ' + model.loads.floorLL + ' + ' + model.loads.floorDL + ' kN/m², walkways ' + model.loads.walkLL + ', stairs ' + model.loads.stairLL + ' kN/m² (IS 875-2); beam reactions taken down to columns at coincident points; IS 800 bending/shear/deflection & column axial checks.</span></div>' +
+        '<div class="card"><h3>Members (worst first)</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Role</th><th>Section</th><th class="num">L (mm)</th><th class="num">Span</th><th class="num">UDL kN/m</th><th class="num">Mu kNm</th><th class="num">Vu kN</th><th>Util</th></tr>' +
+        rows.slice(0, 200).map(function (m) { return '<tr data-sel="' + m.obj + '" style="cursor:pointer"><td>' + mmark(m) + '</td><td>' + esc(m.role) + '</td><td>' + esc(m.sec) + '</td><td class="num">' + fx(m.L, 0) + '</td><td class="num">' + fx(m.span, 0) + '</td><td class="num">' + fx(m.udl, 2) + '</td><td class="num">' + fx(m.Mu, 1) + '</td><td class="num">' + fx(m.Vu, 1) + '</td><td>' + ubar(m.res.util) + '</td></tr>'; }).join('') + '</table></div></div>' +
+        '<div class="card"><h3>Columns – load take-down</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Section</th><th class="num">Base (x, y)</th><th class="num">Height</th><th class="num">Pu (kN)</th><th class="num">Beams framing</th><th>Util</th></tr>' +
+        cols.map(function (m) { return '<tr data-sel="' + m.obj + '" style="cursor:pointer"><td>' + mmark(m) + '</td><td>' + esc(m.sec) + '</td><td class="num">' + Math.round(m.a[0]) + ', ' + Math.round(m.a[1]) + '</td><td class="num">' + fx(m.L, 0) + '</td><td class="num">' + fx(m.P, 1) + '</td><td class="num">' + m.feeds.length + '</td><td>' + ubar(m.res ? m.res.util : 0) + '</td></tr>'; }).join('') + '</table></div></div>';
+      $('#mAuto').onclick = autoSize;
+      $$('#mOutBody [data-sel]').forEach(function (r) { r.onclick = function () { sel = [+r.getAttribute('data-sel')]; draw(); props(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
+    } else if (out === 'bom') {
+      var M = BOMR;
+      b.innerHTML = '<div class="card"><button id="mCsv">⬇ BOM (CSV)</button></div><div class="grid"><div class="card"><h3>Sections</h3><table><tr><th>Section</th><th class="num">Pieces</th><th class="num">Length (m)</th><th class="num">kg</th></tr>' + M.sections.map(function (s) { return '<tr><td>' + esc(s.sec) + '</td><td class="num">' + s.n + '</td><td class="num">' + fx(s.len, 1) + '</td><td class="num">' + fx(s.wt, 0) + '</td></tr>'; }).join('') + '</table></div>' +
+        '<div class="card"><h3>Plates & accessories</h3><table>' + M.plates.map(function (p) { return '<tr><td>' + esc(p.desc) + '</td><td class="num">' + fx(p.wt, 1) + ' kg</td></tr>'; }).join('') +
+        (M.misc.grating ? '<tr><td>Grating / chequered plate</td><td class="num">' + fx(M.misc.grating, 1) + ' m²</td></tr>' : '') + (M.misc.toe ? '<tr><td>Toe plate 100×6</td><td class="num">' + fx(M.misc.toe, 1) + ' m</td></tr>' : '') + (M.misc.treads ? '<tr><td>Stair treads</td><td class="num">' + M.misc.treads + ' nos</td></tr>' : '') + (M.misc.hoops ? '<tr><td>Ladder cage hoops</td><td class="num">' + M.misc.hoops + ' nos</td></tr>' : '') + (M.misc.gussets ? '<tr><td>Truss gussets</td><td class="num">' + M.misc.gussets + ' nos</td></tr>' : '') +
+        '<tr><th>Total (approx.)</th><th class="num">' + fx(M.total, 0) + ' kg</th></tr></table></div></div>' +
+        '<div class="card"><h3>Member schedule (piece marks)</h3><div class="tablewrap"><table><tr><th>Mark</th><th>Role</th><th>Section</th><th class="num">Length</th><th class="num">Qty</th><th class="num">kg each</th><th class="num">kg total</th></tr>' + M.marks.map(function (x) { return '<tr><td><b>' + x.mark + '</b></td><td>' + esc(x.role) + '</td><td>' + esc(x.sec) + '</td><td class="num">' + x.L + '</td><td class="num">' + x.qty + '</td><td class="num">' + fx(x.wt, 1) + '</td><td class="num">' + fx(x.wt * x.qty, 0) + '</td></tr>'; }).join('') + '</table></div></div>';
+      $('#mCsv').onclick = function () { var r = [['Mark', 'Role', 'Section', 'Length mm', 'Qty', 'kg each', 'kg total']].concat(M.marks.map(function (x) { return [x.mark, x.role, x.sec, x.L, x.qty, fx(x.wt, 2), fx(x.wt * x.qty, 1)]; })); dl('structure_BOM.csv', r.map(function (q) { return q.join(','); }).join('\n'), 'text/csv'); };
+    } else if (out === 'dwg') {
+      SH = sheets();
+      if (curSheet >= SH.length) curSheet = 0;
+      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="mdPrev">◀</button><b id="mdName"></b><button class="small" id="mdNext">▶</button><span style="flex:1"></span><button class="small primary" id="mdPdf">⬇ PDF</button><button class="small" id="mdDxf">⬇ DXF (all)</button><button class="small" id="mdSvg">⬇ SVG</button></div><div id="mdView"></div></div><div class="sheetlist">' + SH.map(function (s, i) { return '<div class="thumb" data-ms="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
+      var show = function () { $('#mdView').innerHTML = SH[curSheet].svg(); $('#mdName').textContent = SH[curSheet].no + ' – ' + SH[curSheet].title; };
+      show();
+      $('#mdPrev').onclick = function () { curSheet = (curSheet + SH.length - 1) % SH.length; show(); };
+      $('#mdNext').onclick = function () { curSheet = (curSheet + 1) % SH.length; show(); };
+      $('#mdPdf').onclick = function () { PDFExport.download(SH, 'structure_drawings.pdf', model.name); };
+      $('#mdDxf').onclick = function () { dl('structure_drawings.dxf', Drawings.dxfAll(SH), 'application/dxf'); };
+      $('#mdSvg').onclick = function () { dl(SH[curSheet].no + '.svg', SH[curSheet].svg({ width: '420mm', height: '297mm' }), 'image/svg+xml'); };
+      $$('[data-ms]').forEach(function (x) { x.onclick = function () { curSheet = +x.getAttribute('data-ms'); show(); }; });
+    } else if (out === 'grid') {
+      var g = model.grids, sp = function (a) { return [a[0]].concat(a.slice(1).map(function (v, i) { return v - a[i]; })).join(' '); };
+      b.innerHTML = '<div class="grid"><div class="card"><h3>Grids</h3><div class="field"><label>X grids (1, 2, …): first position then spacings (mm)</label><input id="gX" value="' + sp(g.x) + '"></div><div class="field"><label>Y grids (A, B, …): first position then spacings (mm)</label><input id="gY" value="' + sp(g.y) + '"></div><button class="small" id="gApply">Apply grids</button></div>' +
+        '<div class="card"><h3>Levels / elevations</h3><div class="field"><label>name z, name z, … (mm)</label><input id="gL" value="' + model.levels.map(function (l) { return l.name + ' ' + l.z; }).join(', ') + '"></div><button class="small" id="lApply">Apply levels</button></div>' +
+        '<div class="card"><h3>Imposed loads (IS 875 Part 2)</h3><div class="row2"><div class="field"><label>Floor / platform LL (kN/m²)</label><input id="ldF" type="number" value="' + model.loads.floorLL + '"></div><div class="field"><label>Floor DL (kN/m²)</label><input id="ldD" type="number" value="' + model.loads.floorDL + '"></div></div><div class="row2"><div class="field"><label>Walkway LL</label><input id="ldW" type="number" value="' + model.loads.walkLL + '"></div><div class="field"><label>Stair LL</label><input id="ldS" type="number" value="' + model.loads.stairLL + '"></div></div><button class="small" id="ldApply">Apply loads</button></div>' +
+        '<div class="card"><h3>Model</h3><div class="field"><label>Model name</label><input id="mName" value="' + esc(model.name) + '"></div><button class="small" id="mSaveJ">⬇ Save model (JSON)</button> <label class="btn small">⬆ Open model<input type="file" id="mOpenJ" accept=".json" hidden></label></div></div>';
+      $('#gApply').onclick = function () { runCmd('GRID X ' + $('#gX').value); runCmd('GRID Y ' + $('#gY').value); };
+      $('#lApply').onclick = function () { var l = $('#gL').value.split(',').map(function (q) { var t = q.trim().split(/\s+/); return { name: t[0], z: +t[1] }; }).filter(function (q) { return q.name && !isNaN(q.z); }); if (l.length) { model.levels = l.sort(function (a, c) { return a.z - c.z; }); view.level = Math.min(view.level, l.length - 1); commit(); render(); } };
+      $('#ldApply').onclick = function () { model.loads = { floorLL: +$('#ldF').value, floorDL: +$('#ldD').value, walkLL: +$('#ldW').value, stairLL: +$('#ldS').value }; commit(); render(); };
+      $('#mName').onchange = function (e) { model.name = e.target.value; commit(); };
+      $('#mSaveJ').onclick = function () { dl((model.name || 'model').replace(/\W+/g, '_') + '.model.json', JSON.stringify(model, null, 1), 'application/json'); };
+      $('#mOpenJ').onchange = function (e) { var f = e.target.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { try { var d = JSON.parse(rd.result); if (!d.objects) throw new Error('not a model file'); model = d; sel = []; commit(); render(); } catch (er) { alert(er.message); } }; rd.readAsText(f); };
+    } else if (out === 'lib') {
+      var fams = Sections.FAMILIES;
+      b.innerHTML = '<div class="card"><h3>Section library (IS 808 / IS 4923 / IS 811 / IS 1161)</h3><p class="small muted">Type any of these names in a section box or a command. Plates: base, cap, gusset, stiffener, spacer/packing, end, splice, fin plates – place with the Plate tool or <code>PLATE x,y,z spacer 200 100 10</code>.</p>' +
+        fams.map(function (f) { var list = Sections.LIB.filter(function (s) { return s.family === f.id; }); return '<details class="stockfam"><summary><span>' + esc(f.label) + ' <span class="muted small">' + esc(f.code) + '</span></span><span class="muted small">' + list.length + '</span></summary><div style="padding:0 12px 10px"><table><tr><th>Section</th><th class="num">kg/m</th><th class="num">A cm²</th><th class="num">Iz cm⁴</th><th class="num">Iy cm⁴</th><th class="num">rz / ry mm</th></tr>' + list.map(function (s) { return '<tr><td>' + esc(s.name) + '</td><td class="num">' + fx(s.w, 1) + '</td><td class="num">' + fx(s.A / 100, 1) + '</td><td class="num">' + fx(s.Iz / 1e4, 0) + '</td><td class="num">' + fx(s.Iy / 1e4, 0) + '</td><td class="num">' + fx(s.rz, 1) + ' / ' + fx(s.ry, 1) + '</td></tr>'; }).join('') + '</table></div></details>'; }).join('') +
+        '<h4>Plates</h4><table><tr><th>Type</th><th>Typical use</th></tr>' + Object.keys(Modeller.PLATES).map(function (k) { return '<tr><td>' + esc(Modeller.PLATES[k]) + '</td><td class="small">' + ({ base: 'column base, IS 800 cl 7.4 (auto-sized at column feet)', cap: 'column top bearing', gusset: 'bracing / truss joints', stiffener: 'web stiffeners at connections, cl 8.7', spacer: 'packing between back-to-back members (spacer / tack plates)', end: 'moment & shear end plates', splice: 'flange / web splices', fin: 'beam-to-column fin / cleat connection' }[k]) + '</td></tr>'; }).join('') + '</table></div>';
+    }
+  }
+  function ubar(r) { var p = Math.min(r, 1.2) / 1.2 * 100; return '<div style="display:flex;gap:6px;align-items:center"><div class="ubar ' + (r > 1 ? 'over' : r > 0.9 ? 'hi' : '') + '" style="flex:1;min-width:70px"><i style="width:' + p + '%"></i></div><b style="min-width:34px;text-align:right">' + fx(r) + '</b></div>'; }
+  function autoSize() {
+    var changed = 0;
+    for (var it = 0; it < 40; it++) {
+      var bad = {}; B.members.forEach(function (m) { if (m.res && m.res.util > 1) bad[m.obj] = m.role === 'joist' ? 'joistSec' : m.role === 'web' || m.role === 'strut' ? 'web' : 'sec'; });
+      var ids = Object.keys(bad); if (!ids.length) break;
+      ids.forEach(function (id) {
+        var o = model.objects.filter(function (x) { return x.id === +id; })[0], k = bad[id], cur = Sections.get(o[k] || o.sec); if (!cur) return;
+        var list = Sections.LIB.filter(function (s) { return s.family === cur.family && s.w > cur.w; }).sort(function (a, b) { return a.w - b.w; });
+        if (!list.length && cur.family === 'ISMC') list = Sections.LIB.filter(function (s) { return s.family === 'ISMB' && s.w > cur.w; }).sort(function (a, b) { return a.w - b.w; });
+        if (list.length) { o[k] = list[0].name; changed++; }
+      });
+      recompute();
+    }
+    hist.push(model); save(); render(); log('⚡ Auto-size: ' + changed + ' section changes, max util now ' + fx(B.util));
+  }
+
+  /* ---------------- drawings ---------------- */
+  function sheets() {
+    var out2 = [], g = model.grids, proj2 = { inp: { projectName: model.name, jobNo: 'MODEL', drawingPrefix: 'ST' } };
+    function sheet(no, title, sub) { var s = new Drawings.Sheet(proj2, no, title, sub); s.frame(); return s; }
+    function fit(x0, y0, x1, y1) { var bx = { x: 30, y: 28, w: 360, h: 180 }, s = Math.min(bx.w / (x1 - x0), bx.h / (y1 - y0)), ox = bx.x + (bx.w - (x1 - x0) * s) / 2, oy = bx.y + (bx.h - (y1 - y0) * s) / 2; return { X: function (x) { return ox + (x - x0) * s; }, Y: function (y) { return oy + (y1 - y) * s; }, s: s }; }
+    var X0 = Math.min.apply(null, g.x), X1 = Math.max.apply(null, g.x), Y0 = Math.min.apply(null, g.y), Y1 = Math.max.apply(null, g.y);
+    // plans
+    model.levels.forEach(function (l, li) {
+      var mem = B.members.filter(function (m) { return (Math.abs(m.a[2] - l.z) < 2 && Math.abs(m.b[2] - l.z) < 2) || (m.role === 'column' && Math.min(m.a[2], m.b[2]) <= l.z && Math.max(m.a[2], m.b[2]) > l.z); });
+      if (!mem.length) return;
+      var pad = 2500, v = fit(X0 - pad, Y0 - pad, X1 + pad, Y1 + pad), sh = sheet('ST-P' + (li + 1), 'Framing plan @ ' + l.name, 'FRAMING PLAN AT ' + l.name + ' (EL ' + (l.z >= 0 ? '+' : '') + (l.z / 1000).toFixed(3) + ')');
+      g.x.forEach(function (x, i) { sh.line(v.X(x), v.Y(Y0 - pad * 0.7), v.X(x), v.Y(Y1 + pad * 0.7), 'c'); sh.circ(v.X(x), v.Y(Y1 + pad * 0.7) - 3.5, 3.2, 'm'); sh.text(v.X(x), v.Y(Y1 + pad * 0.7) - 2.6, g.lx[i], 2.6, 'middle', 'tb'); });
+      g.y.forEach(function (y, i) { sh.line(v.X(X0 - pad * 0.7), v.Y(y), v.X(X1 + pad * 0.7), v.Y(y), 'c'); sh.circ(v.X(X0 - pad * 0.7) - 3.5, v.Y(y), 3.2, 'm'); sh.text(v.X(X0 - pad * 0.7) - 3.5, v.Y(y) + 1, g.ly[i], 2.6, 'middle', 'tb'); });
+      for (var i = 1; i < g.x.length; i++) sh.dim(v.X(g.x[i - 1]), v.Y(Y0 - pad * 0.8), v.X(g.x[i]), v.Y(Y0 - pad * 0.8), -2, String(g.x[i] - g.x[i - 1]));
+      for (i = 1; i < g.y.length; i++) sh.dim(v.X(X1 + pad * 0.8), v.Y(g.y[i - 1]), v.X(X1 + pad * 0.8), v.Y(g.y[i]), -2, String(g.y[i] - g.y[i - 1]));
+      var lab = {};
+      mem.forEach(function (m) {
+        if (m.role === 'column') { var s2 = Sections.get(m.sec) || { b: 250, h: 300 }; sh.rect(v.X(m.a[0] - s2.b / 2), v.Y(m.a[1] + s2.h / 2), Math.max(s2.b * v.s, 1.2), Math.max(s2.h * v.s, 1.2), 'm', '#5a7fb8'); var k = 'c' + Math.round(m.a[0]) + Math.round(m.a[1]); if (!lab[k]) { lab[k] = 1; sh.text(v.X(m.a[0]) + 2, v.Y(m.a[1]) - 2, mmark(m), 1.7, 'start', 'tr'); } return; }
+        sh.line(v.X(m.a[0]), v.Y(m.a[1]), v.X(m.b[0]), v.Y(m.b[1]), m.role === 'handrail' || m.role === 'rung' ? 't' : m.role === 'bracing' || m.role === 'web' ? 'r' : m.role === 'joist' || m.role === 'tie' ? 'k' : 'b');
+        if (m.role === 'handrail' || m.role === 'rung' || m.role === 'web') return;
+        var mx = (m.a[0] + m.b[0]) / 2, my = (m.a[1] + m.b[1]) / 2, kk = Math.round(mx) + ',' + Math.round(my);
+        if (lab[kk]) return; lab[kk] = 1;
+        var ang = Math.atan2(-(m.b[1] - m.a[1]), m.b[0] - m.a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+        sh.text(v.X(mx), v.Y(my) - 0.8, mmark(m) + ' ' + m.sec, 1.6, 'middle', 'tx', ang);
+      });
+      Drawings.notes(sh, 20, 222, ['All dimensions in mm. Levels in m. Steel IS 2062 E250, sections IS 808.', 'Marks per member schedule ST-B1. Beam tops at level unless noted.', 'Connections, base plates, stiffeners per connection details; welding IS 816.']);
+      out2.push(sh);
+    });
+    // elevations on grid lines with members
+    [['y', g.y, g.ly], ['x', g.x, g.lx]].forEach(function (ax) {
+      ax[1].forEach(function (c, gi) {
+        var k = ax[0] === 'y' ? 1 : 0, mem = B.members.filter(function (m) { return Math.abs(m.a[k] - c) < 60 && Math.abs(m.b[k] - c) < 60; });
+        if (mem.filter(function (m) { return m.role !== 'handrail'; }).length < 2) return;
+        var hs = ax[0] === 'y' ? g.x : g.y, hl = ax[0] === 'y' ? g.lx : g.ly, H0 = Math.min.apply(null, hs), H1 = Math.max.apply(null, hs), z0 = model.levels[0].z, z1 = Math.max.apply(null, mem.map(function (m) { return Math.max(m.a[2], m.b[2]); }).concat(model.levels.map(function (l) { return l.z; })));
+        var pad = 1800, v = fit(H0 - pad, z0 - pad, H1 + pad, z1 + pad), sh = sheet('ST-E' + ax[2][gi], 'Elevation on grid ' + ax[2][gi], 'ELEVATION ON GRID ' + ax[2][gi] + ' (' + (ax[0] === 'y' ? 'y' : 'x') + ' = ' + c + ')');
+        var u = ax[0] === 'y' ? 0 : 1;
+        hs.forEach(function (x, i) { sh.line(v.X(x), v.Y(z0 - pad * 0.6), v.X(x), v.Y(z1 + pad * 0.5), 'c'); sh.text(v.X(x), v.Y(z0 - pad * 0.6) + 4, hl[i], 2.6, 'middle', 'tb'); });
+        model.levels.forEach(function (l) { sh.line(v.X(H0 - pad * 0.6), v.Y(l.z), v.X(H1 + pad * 0.6), v.Y(l.z), 'g'); sh.text(v.X(H1 + pad * 0.62), v.Y(l.z) + 1, l.name + ' EL ' + (l.z / 1000).toFixed(3), 2, 'start'); });
+        var lab = {};
+        mem.forEach(function (m) {
+          sh.line(v.X(m.a[u]), v.Y(m.a[2]), v.X(m.b[u]), v.Y(m.b[2]), m.role === 'column' || m.role === 'floor' || m.role === 'chord' ? 'b' : m.role === 'bracing' || m.role === 'web' ? 'r' : 't');
+          if (m.role === 'handrail' || m.role === 'rung' || m.role === 'web' || m.role === 'cage') return;
+          var mx = (m.a[u] + m.b[u]) / 2, mz = (m.a[2] + m.b[2]) / 2, kk = Math.round(mx) + ',' + Math.round(mz); if (lab[kk]) return; lab[kk] = 1;
+          var ang = Math.atan2(-(m.b[2] - m.a[2]), m.b[u] - m.a[u]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+          sh.text(v.X(mx), v.Y(mz) - 0.8, mmark(m) + ' ' + m.sec, 1.6, 'middle', 'tx', ang);
+        });
+        for (var i = 1; i < hs.length; i++) sh.dim(v.X(hs[i - 1]), v.Y(z0 - pad * 0.85), v.X(hs[i]), v.Y(z0 - pad * 0.85), -2, String(hs[i] - hs[i - 1]));
+        Drawings.notes(sh, 20, 222, ['All dimensions in mm. Steel IS 2062 E250.', 'Bracing, handrails (IS 3696) and stairs shown in elevation where they lie on the grid line.']);
+        out2.push(sh);
+      });
+    });
+    // isometric
+    var iso = sheet('ST-ISO', 'Isometric view', 'ISOMETRIC VIEW – ' + model.name.toUpperCase());
+    var c30 = Math.cos(Math.PI / 6), s30 = Math.sin(Math.PI / 6), P2 = function (p) { return [(p[0] - p[1]) * c30, p[2] + (p[0] + p[1]) * s30]; };
+    var pts = []; B.members.forEach(function (m) { pts.push(P2(m.a), P2(m.b)); });
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    if (pts.length) {
+      var vi = fit(Math.min.apply(null, xs) - 1000, Math.min.apply(null, ys) - 1000, Math.max.apply(null, xs) + 1000, Math.max.apply(null, ys) + 1000);
+      B.members.forEach(function (m) { var a = P2(m.a), b2 = P2(m.b); iso.line(vi.X(a[0]), vi.Y(a[1]), vi.X(b2[0]), vi.Y(b2[1]), m.role === 'column' || m.role === 'floor' ? 'b' : m.role === 'handrail' || m.role === 'rung' ? 't' : m.role === 'bracing' || m.role === 'web' ? 'r' : 'm'); });
+    }
+    out2.push(iso);
+    // schedule
+    var bs = sheet('ST-B1', 'Member schedule & BOM', 'MEMBER SCHEDULE AND BILL OF MATERIALS');
+    var rows = BOMR.marks.map(function (x) { return [x.mark, x.role, x.sec, x.L, x.qty, fx(x.wt, 1), fx(x.wt * x.qty, 0)]; });
+    var half = Math.ceil(rows.length / 2);
+    bs.table(20, 24, [{ h: 'Mark', w: 14 }, { h: 'Role', w: 22 }, { h: 'Section', w: 34 }, { h: 'L', w: 15 }, { h: 'Qty', w: 10 }, { h: 'kg/ea', w: 15 }, { h: 'kg', w: 16 }], rows.slice(0, Math.min(half, 44)), 4.0);
+    if (rows.length > half) bs.table(215, 24, [{ h: 'Mark', w: 14 }, { h: 'Role', w: 22 }, { h: 'Section', w: 34 }, { h: 'L', w: 15 }, { h: 'Qty', w: 10 }, { h: 'kg/ea', w: 15 }, { h: 'kg', w: 16 }], rows.slice(half, half + 44), 4.0);
+    bs.text(20, 226, 'TOTAL STEEL (approx., incl. grating, plates, accessories): ' + fx(BOMR.total, 0) + ' kg', 2.6, 'start', 'tb');
+    out2.push(bs);
+    return out2;
+  }
+  function dl(name, text, type) { var bl = new Blob([text], { type: type }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
+
+  document.addEventListener('keydown', function (e) {
+    if (!$('#tab-modeller') || !$('#tab-modeller').classList.contains('active') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (e.key === 'Escape') { picks = []; tool = 'select'; render(); }
+    else if (e.key === 'Delete') { if (sel.length) runCmd('DEL'); }
+    else if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    else if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+  });
+
+  window.ModellerUI = { init: function () { if (!inited) { inited = true; recompute(); } render(); } };
+})();

@@ -105,3 +105,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
 .modal{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:60px 16px}
 .modal[hidden]{display:none}.mbox{background:#fff;border-radius:12px;padding:16px 18px;max-width:900px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+
+.mod{display:grid;grid-template-columns:86px 1fr 300px;gap:10px;align-items:start}
+.mtool{background:#1b2433;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;position:sticky;top:50px}
+.mtool hr{border:0;border-top:1px solid #33425e;margin:4px 0;width:100%}
+.mtool button{background:#243149;color:#dbe7ff;border:1px solid #33425e;border-radius:7px;padding:5px 2px;flex-direction:column;gap:0;width:100%}
+.mtool button span{font-size:17px;line-height:18px}.mtool button small{font-size:9.5px;line-height:11px;opacity:.85}
+.mtool button.on{background:#f2a900;color:#0f2a4a;border-color:#f2a900}
+.mview{height:560px;background:#10151d;cursor:crosshair}.mview svg{width:100%;height:100%;display:block}
+.mcmd{background:#0d1219;border-radius:0 0 8px 8px;padding:6px 8px;margin-top:-12px}
+.mlog{height:70px;overflow:auto;font:12px ui-monospace,Consolas,monospace;color:#9fe3b0}
+.mcmd input{background:#0d1219;color:#fff;border:1px solid #33425e;font:13px ui-monospace,Consolas,monospace}
+.mprops{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:calc(100vh - 120px);overflow:auto;position:sticky;top:50px}
+.mprops h3{margin:0 0 8px;font-size:15px}.mprops .field{margin-bottom:6px}.mprops input,.mprops select{padding:5px 7px}
+@media (max-width:1100px){.mod{grid-template-columns:70px 1fr}.mprops{grid-column:1/-1;position:static}}
+.cadbar select{width:auto;padding:3px 6px;font-size:12px;background:#243149;color:#dbe7ff;border-color:#33425e}
+.cadbar{font-size:12px}
