@@ -357,13 +357,40 @@
   function fuOf(grade) { return (GRADES[grade] || GRADES.E250).fu; }
 
   function parseBU(n) { var m = /^BU (\d+)x(\d+)x(\d+)\/(\d+)/.exec(n); return m ? builtUp(+m[1], +m[2], +m[3], +m[4]) : undefined; }
+  /** Cross-section outline in profile coordinates (IFC convention): bounding box centred on the origin,
+   *  x = flange width b, y = depth h. Channels have the web at −x (toes +x); angles have the heel at
+   *  (−b/2, −h/2) with legs along +x and +y; double angles are back-to-back with the gap at x = 0 and
+   *  horizontal legs at −y (⊥⊥). Returns { polys: [[x,y]…], holes: […], cx, cy (centroid), kind }. */
+  function outline(s) {
+    var h = s.h || s.d || 50, b = s.b || h, tf = s.tf || s.t || 3, tw = s.tw || s.t || 3, t = s.t || tf, P = [], Hh = [], X = b / 2, Y = h / 2;
+    var circ = function (r, n) { var o = []; for (var i = 0; i < n; i++) o.push([r * Math.cos(2 * Math.PI * i / n), r * Math.sin(2 * Math.PI * i / n)]); return o; };
+    var rect = function (x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; };
+    var kind = s.type === 'HOLLOW' ? (s.family === 'CHS' ? 'CHS' : 'SHS') : s.type;
+    if (s.type === 'I') P.push([[-X, -Y], [X, -Y], [X, -Y + tf], [tw / 2, -Y + tf], [tw / 2, Y - tf], [X, Y - tf], [X, Y], [-X, Y], [-X, Y - tf], [-tw / 2, Y - tf], [-tw / 2, -Y + tf], [-X, -Y + tf]]);
+    else if (s.type === 'C') P.push([[-X, -Y], [X, -Y], [X, -Y + tf], [-X + tw, -Y + tf], [-X + tw, Y - tf], [X, Y - tf], [X, Y], [-X, Y]]);
+    else if (s.type === 'L') P.push([[-X, -Y], [X, -Y], [X, -Y + t], [-X + t, -Y + t], [-X + t, Y], [-X, Y]]);
+    else if (s.type === '2L') { var g = s.gap || 10; P.push([[-X, -Y], [-g / 2, -Y], [-g / 2, Y], [-g / 2 - t, Y], [-g / 2 - t, -Y + t], [-X, -Y + t]]); P.push([[X, -Y], [X, -Y + t], [g / 2 + t, -Y + t], [g / 2 + t, Y], [g / 2, Y], [g / 2, -Y]]); }
+    else if (s.type === 'ROD') P.push(circ(h / 2, 16));
+    else if (kind === 'CHS') { P.push(circ(h / 2, 20)); Hh.push(circ(h / 2 - t, 20)); }
+    else if (kind === 'SHS') { P.push(rect(-X, -Y, X, Y)); Hh.push(rect(-X + t, -Y + t, X - t, Y - t)); }
+    else if (s.type === 'CF') {
+      var lip = s.lip || 15;
+      if (/Z/.test(s.family || '')) { P.push(rect(-t / 2, -Y, t / 2, Y)); P.push(rect(-t / 2, Y - t, X, Y)); P.push(rect(-X, -Y, t / 2, -Y + t)); P.push(rect(X - t, Y - lip, X, Y)); P.push(rect(-X, -Y, -X + t, -Y + lip)); }
+      else { P.push(rect(-X, -Y, -X + t, Y)); P.push(rect(-X, Y - t, X, Y)); P.push(rect(-X, -Y, X, -Y + t)); P.push(rect(X - t, Y - lip, X, Y)); P.push(rect(X - t, -Y, X, -Y + lip)); }
+    }
+    else P.push(rect(-X, -Y, X, Y));
+    var A = 0, Sx = 0, Sy = 0;
+    var acc = function (pl, sg) { for (var i = 0; i < pl.length; i++) { var p = pl[i], q = pl[(i + 1) % pl.length], c = p[0] * q[1] - q[0] * p[1]; A += sg * c / 2; Sx += sg * (p[0] + q[0]) * c / 6; Sy += sg * (p[1] + q[1]) * c / 6; } };
+    P.forEach(function (pl) { acc(pl, 1); }); Hh.forEach(function (pl) { acc(pl, -1); });
+    return { polys: P, holes: Hh, cx: A ? Sx / A : 0, cy: A ? Sy / A : 0, kind: kind, h: h, b: b };
+  }
   var BY_NAME = {};
   LIB.forEach(function (s) { BY_NAME[s.name] = s; });
 
   var api = {
     LIB: LIB, FAMILIES: FAMILIES, GRADES: GRADES, BY_NAME: BY_NAME,
     get: function (n) { return BY_NAME[n] || (n && n.indexOf('BU ') === 0 ? parseBU(n) : undefined); },
-    builtUp: builtUp,
+    builtUp: builtUp, outline: outline,
     fyOf: fyOf, fuOf: fuOf, STEEL_DENSITY: STEEL_DENSITY,
     PLATES: [5, 6, 8, 10, 12, 16, 20, 25, 28, 32, 36, 40],
     BOLT_DIAS: [12, 16, 20, 24, 27, 30, 36]

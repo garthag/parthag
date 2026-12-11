@@ -568,7 +568,7 @@
       if (tb === 'db') renderDB();
       if (tb === 'handbook') HandbookUI.init();
       if (tb === 'model3d') { if (m3dDirty || !v3) render3D(); else v3.draw(); }
-      $('#status').style.display = tb === 'girder' || tb === 'modeller' || tb === 'handbook' ? 'none' : '';
+      $('#status').style.display = tb === 'girder' || tb === 'modeller' || tb === 'handbook' || tb === 'home' ? 'none' : '';
     });
   });
   $('#btnRun').onclick = run;
@@ -671,7 +671,8 @@
     $('#coClear').onclick = function () { localStorage.removeItem(CKEY); if (window.SteelDB && SteelDB.isReady()) SteelDB.setting('company', null); loadCo(); m.hidden = true; run(); };
     $('#coSave').onclick = function () { var o = {}; $$('#projModal [data-co]').forEach(function (e) { if (e.value.trim()) o[e.getAttribute('data-co')] = e.value.trim(); }); localStorage.setItem(CKEY, JSON.stringify(o)); if (window.SteelDB && SteelDB.isReady()) SteelDB.setting('company', JSON.stringify(o)); loadCo(); m.hidden = true; run(); if (window.GirderUI && GirderUI.refresh) GirderUI.refresh(); };
   };
-  window.AppAPI = { selectTruss: function (tt) {
+  window.AppAPI = { setInputs: function (o) { Object.keys(o).forEach(function (k) { state.inp[k] = o[k]; }); state.override = {}; save(); renderInput(); renderStock(); run(); },
+    selectTruss: function (tt) {
     state.inp.system = 'TRUSS'; state.inp.trussType = tt; state.override = {}; state.inp.slopeRatio = tt === 'PARALLEL' ? 10 : 4;
     save(); renderInput(); renderStock(); run(); var b = document.querySelector('#tabs button[data-tab=input]'); if (b) b.click(); window.scrollTo(0, 0);
   } };

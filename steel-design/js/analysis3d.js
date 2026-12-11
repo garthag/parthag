@@ -18,9 +18,11 @@
   /** local axes: x along member; for non-vertical members local y is the
    *  vertical component (major-axis bending under gravity); for vertical
    *  members local y = global X rotated by `rot` (radians) about Z. */
-  function axes(a, b, rot) {
+  function axes(a, b, rot, yref) {
     var x = norm(sub(b, a)), y;
-    if (Math.abs(x[2]) > 0.999) y = [Math.cos(rot || 0), Math.sin(rot || 0), 0];
+    if (yref) { var dd = dot(yref, x); y = [yref[0] - dd * x[0], yref[1] - dd * x[1], yref[2] - dd * x[2]]; if (Math.sqrt(dot(y, y)) < 1e-6) yref = null; else y = norm(y); }
+    if (yref) { /* given section depth direction */ }
+    else if (Math.abs(x[2]) > 0.999) y = [Math.cos(rot || 0), Math.sin(rot || 0), 0];
     else { var Z = [0, 0, 1], d = dot(Z, x); y = norm([Z[0] - d * x[0], Z[1] - d * x[1], Z[2] - d * x[2]]); }
     var z = cross(x, y);
     y = cross(z, x);
@@ -37,14 +39,39 @@
     [[1, 1, a], [1, 5, b], [1, 7, -a], [1, 11, b], [5, 5, c], [5, 7, -b], [5, 11, d], [7, 7, a], [7, 11, -b], [11, 11, c]].forEach(function (t) { k[t[0]][t[1]] = t[2]; k[t[1]][t[0]] = t[2]; });
     a = 12 * E * Iy / Math.pow(L, 3); b = 6 * E * Iy / (L * L); c = 4 * E * Iy / L; d = 2 * E * Iy / L;      // bending in x-z (about y): w, θy
     [[2, 2, a], [2, 4, -b], [2, 8, -a], [2, 10, -b], [4, 4, c], [4, 8, b], [4, 10, d], [8, 8, a], [8, 10, b], [10, 10, c]].forEach(function (t) { k[t[0]][t[1]] = t[2]; k[t[1]][t[0]] = t[2]; });
-    return k;
+    return release(el, k);
+  }
+  /** moment releases (hinges) at end i and/or j: static condensation of the bending rotations
+   *  k* = Kaa − Kar Krr⁻¹ Kra ; equivalent loads are condensed the same way (condFe). */
+  function release(el, k) {
+    var r = []; if (el.rel && el.rel.i) r.push(4, 5); if (el.rel && el.rel.j) r.push(10, 11);
+    if (!r.length) return k;
+    var m = r.length, Krr = r.map(function (p) { return r.map(function (q) { return k[p][q]; }); }), inv = r.map(function (p, i) { return r.map(function (q, j) { return i === j ? 1 : 0; }); });
+    for (var c = 0; c < m; c++) { // Gauss–Jordan
+      var piv = Krr[c][c]; if (Math.abs(piv) < 1e-12) return k;
+      for (var j = 0; j < m; j++) { Krr[c][j] /= piv; inv[c][j] /= piv; }
+      for (var i = 0; i < m; i++) if (i !== c) { var f = Krr[i][c]; for (j = 0; j < m; j++) { Krr[i][j] -= f * Krr[c][j]; inv[i][j] -= f * inv[c][j]; } }
+    }
+    var C = []; // C = Kar Krr⁻¹  (12 × m)
+    for (var p = 0; p < 12; p++) { var row = []; for (var b2 = 0; b2 < m; b2++) { var s = 0; for (var a2 = 0; a2 < m; a2++) s += k[p][r[a2]] * inv[a2][b2]; row.push(s); } C.push(row); }
+    var ks = [];
+    for (p = 0; p < 12; p++) { ks.push(new Array(12).fill(0)); for (var q = 0; q < 12; q++) { var t = k[p][q]; for (var a3 = 0; a3 < m; a3++) t -= C[p][a3] * k[r[a3]][q]; ks[p][q] = t; } }
+    r.forEach(function (p2) { for (var q2 = 0; q2 < 12; q2++) { ks[p2][q2] = 0; ks[q2][p2] = 0; } });
+    el.cond = { r: r, C: C };
+    return ks;
+  }
+  function condFe(el, f) {
+    if (!el.cond) return f; var r = el.cond.r, C = el.cond.C, g = f.slice();
+    for (var p = 0; p < 12; p++) { var s = 0; for (var a = 0; a < r.length; a++) s += C[p][a] * f[r[a]]; g[p] -= s; }
+    r.forEach(function (p2) { g[p2] = 0; });
+    return g;
   }
   /** equivalent nodal loads (local) for a uniform local load q = [qx, qy, qz] (N/mm) */
   function feq(el, q) {
     var L = el.L, f = new Array(12).fill(0);
     f[0] = f[6] = q[0] * L / 2; f[1] = f[7] = q[1] * L / 2; f[2] = f[8] = q[2] * L / 2;
     if (!el.pin) { f[5] = q[1] * L * L / 12; f[11] = -q[1] * L * L / 12; f[4] = -q[2] * L * L / 12; f[10] = q[2] * L * L / 12; }
-    return f;
+    return condFe(el, f);
   }
   /** equivalent nodal loads (local) for a concentrated local force p = [px, py, pz] (N) at distance a from end i */
   function feqP(el, p, a) {
@@ -54,7 +81,7 @@
     var L3 = L * L * L, L2 = L * L;
     f[1] = p[1] * b * b * (3 * a + b) / L3; f[7] = p[1] * a * a * (a + 3 * b) / L3; f[5] = p[1] * a * b * b / L2; f[11] = -p[1] * a * a * b / L2;
     f[2] = p[2] * b * b * (3 * a + b) / L3; f[8] = p[2] * a * a * (a + 3 * b) / L3; f[4] = -p[2] * a * b * b / L2; f[10] = p[2] * a * a * b / L2;
-    return f;
+    return condFe(el, f);
   }
   function toLocal(T, v) { return [dot(T[0], v), dot(T[1], v), dot(T[2], v)]; }
 
@@ -81,7 +108,7 @@
     for (i = 0; i < nN; i++) adj.push([]);
     var hasRot = new Array(nN).fill(false);
     model.elems.forEach(function (el) {
-      var a = model.nodes[el.i], b = model.nodes[el.j]; el.L = Math.sqrt(dot(sub(b, a), sub(b, a))); el.T = axes(a, b, el.rot); el.k = kLocal(el);
+      var a = model.nodes[el.i], b = model.nodes[el.j]; el.L = Math.sqrt(dot(sub(b, a), sub(b, a))); el.T = axes(a, b, el.rot, el.yref); el.k = kLocal(el);
       adj[el.i].push(el.j); adj[el.j].push(el.i); if (!el.pin) { hasRot[el.i] = true; hasRot[el.j] = true; }
     });
     var pos = rcm(nN, adj), n = nN * 6, dofOf = function (node, d) { return pos[node] * 6 + d; };
@@ -103,6 +130,8 @@
       for (p = 0; p < 12; p++) for (q = 0; q < 12; q++) { if (dofs[q] < dofs[p]) continue; s = 0; for (var m2 = 0; m2 < 12; m2++) s += R[m2][p] * kR[m2][q]; if (s) addK(dofs[p], dofs[q], s); }
       el.dofs = dofs;
     });
+    // rotations with no stiffness at all (only hinged / pinned members meet there): restrain them
+    for (i = 0; i < nN; i++) for (var d4 = 3; d4 < 6; d4++) { var q4 = dofOf(i, d4); if (!fixed[q4] && Math.abs(K[q4][0]) < 1e-6) fixed[q4] = true; }
     // impose supports: zero rows/cols, unit diagonal
     for (i = 0; i < n; i++) if (fixed[i]) { for (var j = 0; j < bw; j++) K[i][j] = 0; for (var r2 = Math.max(0, i - bw + 1); r2 < i; r2++) K[r2][i - r2] = 0; K[i][0] = 1; }
     // LDLᵀ (banded, in place: K[i][0] = D, K[i][j-i] = L(j,i) stored by row i)

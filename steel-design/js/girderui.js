@@ -302,5 +302,6 @@
   }
   function dl(name, text, type) { var bl = new Blob([text], { type: type }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
 
-  window.GirderUI = { init: function () { render(); run(); }, snapshot: function () { if (!R) { try { R = MOD().eng.run(inp); SH = MOD().drw.sheets(R); } catch (e) { } } return { mode: mode, inp: inp, R: R, SH: SH, state: { mode: mode, g: gInp, c: cInp, y: yInp } }; }, refresh: function () { if ($('#tab-girder') && $('#tab-girder').innerHTML) run(); } };
+  window.GirderUI = { init: function () { render(); run(); }, LIB: LIB,
+    pick: function (cat, i) { libCat = cat; render(); var c = document.querySelector('#tab-girder [data-lib="' + cat + '|' + i + '"]'); if (c) c.click(); }, snapshot: function () { if (!R) { try { R = MOD().eng.run(inp); SH = MOD().drw.sheets(R); } catch (e) { } } return { mode: mode, inp: inp, R: R, SH: SH, state: { mode: mode, g: gInp, c: cInp, y: yInp } }; }, refresh: function () { if ($('#tab-girder') && $('#tab-girder').innerHTML) run(); } };
 })();

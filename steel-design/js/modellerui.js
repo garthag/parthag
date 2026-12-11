@@ -14,14 +14,14 @@
   var TOOLS = [
     ['select', '⬚', 'Select (click, Shift = add)'], ['column', '▮', 'Column'], ['beam', '━', 'Floor beam'], ['tie', '┅', 'Tie beam'], ['crossover', '⤫', 'Cross-over beam'], ['bracing', '╲', 'Bracing (draw in elevation)'],
     ['truss', '△', 'Truss'], ['windgirder', '⧖', 'Wind girder'], ['platform', '▦', 'Platform (2 corners)'], ['walkway', '═', 'Walkway'], ['stair', '⫽', 'Staircase (bottom → top)'], ['ladder', '☰', 'Cage ladder'], ['handrail', '╤', 'Handrail (click points, double-click / Enter to finish)'], ['plate', '▭', 'Plate (base / gusset / spacer / stiffener…)'],
-    ['rod', '⟋', 'Tie / sag / bracing rod (tension only)'], ['equipment', '⬛', 'Equipment on beams (click centre at support level)'], ['crane', '⇶', 'EOT crane runway (rail A start → end, at the To level)'],
+    ['rod', '⟋', 'Tie / sag / bracing rod (tension only)'], ['equipment', '⬛', 'Equipment on beams (click centre at support level)'], ['crane', '⇶', 'EOT crane runway (rail A start → end, at the To level)'], ['bridge', '🌉', 'Bridge / gallery (support A → support B, at the To level)'],
     ['move', '✥', 'Move (base point → destination)'], ['copy', '⧉', 'Copy (base point → destination, repeat)'], ['offset', '⇉', 'Offset selected beam'], ['mirror', '⇋', 'Mirror selected about a grid line'], ['delete', '✖', 'Delete selected']
   ];
-  var CLICKS = { rod: 2, equipment: 1, crane: 2, column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
+  var CLICKS = { bridge: 2, rod: 2, equipment: 1, crane: 2, column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
 
   var model = load(), hist = new Modeller.History(model), sel = [], tool = 'select', picks = [], B = null, BOMR = null, SH = [], curSheet = 0;
   var hrStyle = 'pipe2', ortho = false, lastMouse = null;
-  var view = { mode: 'plan', level: 1, axis: 'y', gi: 0, from: 0, to: 1 }, vb = null, colourUtil = false, out = 'res', cmdHist = [], hidx = -1, v3 = null, inited = false;
+  var view = { mode: 'plan', level: 1, axis: 'y', gi: 0, from: 0, to: 1 }, vb = null, colourUtil = false, out = 'res', cmdHist = [], hidx = -1, v3 = null, inited = false, solid = localStorage.getItem('is-mod-solid') !== '0';
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.objects) return s; } catch (e) { } return Modeller.sample(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(model)); } catch (e) { } }
   function commit() { hist.push(model); save(); recompute(); }
@@ -97,6 +97,7 @@
     var U = line.trim().toUpperCase();
     if (U === 'UNDO' || U === 'U') { undo(); return; } if (U === 'REDO') { redo(); return; }
     if (U === 'SAMPLE IND' || U === 'SAMPLE2') { model = Modeller.sampleIndustrial(); sel = []; vb = null; commit(); render(); log('✔ Industrial sample loaded: crane bay with built-up columns, EOT runway, rod bracing, equipment platform'); return; }
+    if (U === 'SAMPLE BRIDGE' || U === 'SAMPLE3') { model = Modeller.sampleBridge(); sel = []; vb = null; var rz = Modeller.autoSize(model, function () { recompute(); return B; }); commit(); render(); log('✔ Bridge sample loaded and auto-sized (' + rz.changed + ' section changes, max util ' + fx(B.util) + '): 30 m conveyor gallery on trestles + 18 m pipe bridge on bearings. Select one and open the designer.'); return; }
     if (U === 'SAMPLE') { model = Modeller.sample(); sel = []; commit(); render(); log('✔ Sample structure loaded'); return; }
     if (U === 'NEW') { model = Modeller.newModel(); sel = []; commit(); render(); return; }
     var last = picks.length ? picks[picks.length - 1] : null;
@@ -138,9 +139,18 @@
   function draw() {
     var host = $('#mView'); if (!host) return;
     if (view.mode === '3d') {
-      host.innerHTML = '<div class="cadbar" style="border-radius:0"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Side</button><button class="small primary" id="m3Ifc" title="IFC4 BIM model">⬇ IFC (BIM)</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · selected objects in cyan</span></div><canvas id="m3d" class="c3d" style="height:560px"></canvas>';
+      host.innerHTML = '<div class="cadbar" style="border-radius:0"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Side</button><label class="small" title="Draw members with their true section shape, orientation and offsets (like Tekla rendered view)"><input type="checkbox" id="m3Solid"' + (solid ? ' checked' : '') + '> Solid sections</label><button class="small primary" id="m3Ifc" title="IFC4 BIM model">⬇ IFC (BIM)</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · selected objects in cyan</span></div><canvas id="m3d" class="c3d" style="height:560px"></canvas>';
       if ($('#m3Ifc')) $('#m3Ifc').onclick = exportIfc;
-      var segs = B.members.map(function (m) { var on = sel.indexOf(m.obj) >= 0; return { a: [m.a[0], m.a[2], m.a[1]], b: [m.b[0], m.b[2], m.b[1]], c: on ? '#00e5ff' : colourUtil && m.res ? ucol(m.res.util) : (ROLECOL[m.role] || '#9fc3ff'), w: m.role === 'column' || m.role === 'floor' ? 2.5 : 1.3 }; });
+      if ($('#m3Solid')) $('#m3Solid').onchange = function () { solid = this.checked; localStorage.setItem('is-mod-solid', solid ? '1' : '0'); var st = v3 && { yaw: v3.yaw, pitch: v3.pitch, zoom: v3.zoom, pan: v3.pan }; draw(); if (st && v3) { v3.yaw = st.yaw; v3.pitch = st.pitch; v3.zoom = st.zoom; v3.pan = st.pan; v3.draw(); } };
+      var segs = [], polys = [], vmap = function (p) { return [p[0], p[2], p[1]]; };
+      B.members.forEach(function (m) {
+        var on = sel.indexOf(m.obj) >= 0, col = on ? '#00e5ff' : colourUtil && m.res ? ucol(m.res.util) : (ROLECOL[m.role] || '#9fc3ff');
+        var sx = solid && window.Sections && Sections.get(m.sec), done = false;
+        if (sx && Modeller.memberFrame && View3D.memberFaces) {
+          try { var ol = Sections.outline(sx), F = Modeller.memberFrame(m), ph = Modeller.memberPhys(m); if (ol && ol.polys && ol.polys.length) { Array.prototype.push.apply(polys, View3D.memberFaces(ol, F, ph.a, ph.b, col, vmap)); done = true; } } catch (e) { done = false; }
+        }
+        if (!done) segs.push({ a: [m.a[0], m.a[2], m.a[1]], b: [m.b[0], m.b[2], m.b[1]], c: col, w: m.role === 'column' || m.role === 'floor' ? 2.5 : 1.3 });
+      });
       B.items.forEach(function (it) {
         var on = sel.indexOf(it.obj) >= 0;
         if (it.kind === 'equip') {
@@ -158,7 +168,7 @@
           var hk = pt(sm, cr); segs.push({ a: hk, b: [hk[0], hk[1] - 2500, hk[2]], c: '#ff6b6b', w: 1 });
         }
       });
-      v3 = new View3D($('#m3d'), segs, { label: model.name + ' – ' + B.members.length + ' members, ' + fx(BOMR.total / 1000, 2) + ' t' });
+      v3 = new View3D($('#m3d'), segs, { polys: polys, label: model.name + ' – ' + B.members.length + ' members, ' + fx(BOMR.total / 1000, 2) + ' t' });
       $$('#mView [data-p]').forEach(function (x) { x.onclick = function () { v3.preset(x.getAttribute('data-p')); }; });
       return;
     }
@@ -301,6 +311,7 @@
       case 'rod': o = { type: 'rod', a: a, b: b, sec: 'ROD 20 dia' }; break;
       case 'equipment': o = { type: 'equipment', a: [a[0], a[1], view.mode === 'plan' ? lvl(view.level).z : a[2]], L: 2000, B: 1500, H: 1500, W: 20, Wop: 10, dyn: 1, name: 'Equipment', support: 'legs4' }; break;
       case 'crane': { var zr = view.mode === 'plan' ? zt : a[2]; o = { type: 'crane', a: [a[0], a[1], zr], b: [b[0], b[1], zr], span: 15000, cap: 10, wheelBase: 3500, hook: 1000, railKg: 30, sec: 'ISMB 500' }; break; }
+      case 'bridge': { var zb = view.mode === 'plan' ? zt : a[2], zb2 = view.mode === 'plan' ? zt : b[2]; o = { type: 'bridge', a: [a[0], a[1], zb], b: [b[0], b[1], zb2], use: 'foot', support: 'bearing', secs: {}, ori: {} }; break; }
       case 'handrail': o = { type: 'handrail', a: picks[0], b: picks[picks.length - 1], pts: picks.slice(), hrStyle: hrStyle }; break;
       case 'move': case 'copy': {
         var d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -309,7 +320,111 @@
         log('✔ ' + tool + ' by ' + d.map(Math.round).join(', ')); commit(); draw(); props(); return;
       }
     }
-    if (o) { Modeller.addObj(model, o); sel = [o.id]; log('✔ ' + Modeller.TYPES[o.type].name + ' ' + o.id + ' placed'); commit(); draw(); props(); }
+    if (o) { Modeller.addObj(model, o); sel = [o.id]; log('✔ ' + Modeller.TYPES[o.type].name + ' ' + o.id + ' placed'); commit(); draw(); props(); if (o.type === 'bridge') bridgeDesigner(o); }
+  }
+
+  /* ---------------- bridge / gallery designer ---------------- */
+  function hull2(P) {
+    P = P.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    if (P.length < 3) return P;
+    var cr = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }, lo = [], up = [];
+    P.forEach(function (p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+    for (var i = P.length - 1; i >= 0; i--) { var p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    up.pop(); lo.pop(); return lo.concat(up);
+  }
+  var GRPCOL = { tc: '#ffd166', bc: '#ffd166', ep: '#f4a261', vt: '#ffe8a3', dg: '#ffe8a3', xb: '#ffb347', xt: '#c38bff', bb: '#ff5d8f', bt: '#ff5d8f', st: '#ff9f43', mg: '#ffb347', tr: '#5aa9ff' };
+  /** true-to-scale end view (cross-section) of a bridge at mid-span: cut members drawn with their real profile, in-plane members as silhouettes */
+  function bridgeSection(o) {
+    var G = Modeller.bridgeGeom(o), np = G.np, sc = Math.round(np / 2) * G.p, u = G.u, n = G.n, polys = [], tol = Math.max(5, G.p * 0.02);
+    var org = [o.a[0] + u[0] * sc, o.a[1] + u[1] * sc, o.a[2] + u[2] * sc];
+    var pr = function (P) { var d = [P[0] - org[0], P[1] - org[1], P[2] - org[2]]; return [d[0] * n[0] + d[1] * n[1], d[2]]; };
+    var st = function (P) { return (P[0] - o.a[0]) * u[0] + (P[1] - o.a[1]) * u[1] + (P[2] - o.a[2]) * u[2]; };
+    B.members.filter(function (m) { return m.obj === o.id && !m.trestle && m.grp !== 'tr'; }).forEach(function (m) {
+      var s = Sections.get(m.sec); if (!s) return;
+      var ol = Sections.outline(s), F = Modeller.memberFrame(m), ph = Modeller.memberPhys(m), along = Math.abs(F.z[0] * u[0] + F.z[1] * u[1] + F.z[2] * u[2]);
+      var sa = st(ph.a), sb = st(ph.b), lo = Math.min(sa, sb), hi = Math.max(sa, sb), col = GRPCOL[m.grp] || '#9fc3ff';
+      var at = function (base, q) { return [base[0] + q[0] * F.x[0] + q[1] * F.y[0], base[1] + q[0] * F.x[1] + q[1] * F.y[1], base[2] + q[0] * F.x[2] + q[1] * F.y[2]]; };
+      if (along > 0.95) {
+        if (!(lo <= sc + 0.5 && hi > sc + 0.5)) return;                                  // longitudinal member cut by the section plane
+        var t = (sc - sa) / ((sb - sa) || 1), base = [ph.a[0] + (ph.b[0] - ph.a[0]) * t, ph.a[1] + (ph.b[1] - ph.a[1]) * t, ph.a[2] + (ph.b[2] - ph.a[2]) * t];
+        ol.polys.forEach(function (pl) { polys.push({ pts: pl.map(function (q) { return pr(at(base, q)); }), c: col, cut: true, g: m.grp, sec: m.sec }); });
+      } else if (along < 0.2 && Math.abs((sa + sb) / 2 - sc) < tol + 400) {             // member lying in the section plane: silhouette
+        ol.polys.forEach(function (pl) { var P = []; pl.forEach(function (q) { P.push(pr(at(ph.a, q))); P.push(pr(at(ph.b, q))); }); polys.push({ pts: hull2(P), c: col, cut: false, g: m.grp, sec: m.sec }); });
+      }
+    });
+    if (!polys.length) return '<p class="muted small">No section to draw.</p>';
+    var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+    polys.forEach(function (p) { p.pts.forEach(function (q) { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); }); });
+    var deckTop = -1e9; polys.forEach(function (p) { if (p.g === 'st' || p.g === 'xb' || p.g === 'mg') p.pts.forEach(function (q) { if (Math.abs(q[0]) < G.W / 2 - 50 || p.g === 'st') deckTop = Math.max(deckTop, q[1]); }); });
+    var useD = Modeller.BRIDGE_USES[o.use || 'foot'] || Modeller.BRIDGE_USES.foot, hr = o.hr !== undefined ? o.hr : useD.hr, roof = o.roof !== undefined ? o.roof : useD.roof, clad = o.clad !== undefined ? o.clad : useD.clad;
+    if (hr && G.form !== 'GIRDER') mxy = Math.max(mxy, deckTop + 1100);
+    var pad = Math.max(mxx - mnx, mxy - mny) * 0.16 + 300, vx = mnx - pad, vy = -(mxy + pad), vw = mxx - mnx + 2 * pad, vh = mxy - mny + 2 * pad, fs = Math.max(vw, vh) / 42;
+    var h = ['<svg class="bd-sec" viewBox="' + [vx, vy, vw, vh].map(Math.round).join(' ') + '" xmlns="http://www.w3.org/2000/svg"><rect x="' + vx + '" y="' + vy + '" width="' + vw + '" height="' + vh + '" fill="#0d1218"/>'];
+    h.push('<line x1="' + vx + '" y1="0" x2="' + (vx + vw) + '" y2="0" stroke="#2f6b5a" stroke-dasharray="' + fs + ' ' + fs / 2 + '" vector-effect="non-scaling-stroke"/><line x1="0" y1="' + vy + '" x2="0" y2="' + (vy + vh) + '" stroke="#7a2a3a" stroke-dasharray="' + fs * 1.5 + ' ' + fs / 3 + ' ' + fs / 4 + ' ' + fs / 3 + '" vector-effect="non-scaling-stroke"/>');
+    polys.sort(function (a, b) { return (a.cut ? 1 : 0) - (b.cut ? 1 : 0); }).forEach(function (p) {
+      h.push('<polygon points="' + p.pts.map(function (q) { return q[0].toFixed(1) + ',' + (-q[1]).toFixed(1); }).join(' ') + '" fill="' + (p.cut ? p.c : p.c + '40') + '" stroke="' + p.c + '" stroke-width="1" vector-effect="non-scaling-stroke"><title>' + esc(p.g + ' – ' + p.sec) + '</title></polygon>');
+    });
+    if (deckTop > -1e8 && ((o.use || 'foot') !== 'pipe' || +o.nStr > 0)) { h.push('<rect x="' + (-G.W / 2 + 80) + '" y="' + (-deckTop - 30) + '" width="' + (G.W - 160) + '" height="30" fill="#6b7280" stroke="#9aa3ad" vector-effect="non-scaling-stroke"><title>Grating / deck 30</title></rect>'); }
+    if (hr && G.form !== 'GIRDER') [-1, 1].forEach(function (sd) { var x = sd * (G.W / 2 - 120); h.push('<path d="M' + x + ' ' + (-deckTop) + ' V' + (-deckTop - 1100) + ' M' + (x - sd * 60) + ' ' + (-deckTop - 1100) + ' H' + (x + sd * 0) + ' M' + x + ' ' + (-deckTop - 550) + ' h' + (-sd * 40) + '" stroke="#9be15d" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"><title>Handrail 1100 (IS 3696)</title></path>'); });
+    if ((roof || clad) && G.form !== 'GIRDER') h.push('<path d="M' + (-G.W / 2 - 150) + ' ' + (-G.D - 250) + ' L0 ' + (-G.D - 250 - G.W * 0.05) + ' L' + (G.W / 2 + 150) + ' ' + (-G.D - 250) + '" stroke="#8fd3ff" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"><title>Roof sheeting</title></path>');
+    if (clad && G.form !== 'GIRDER') [-1, 1].forEach(function (sd) { var x = sd * (Math.max(mxx, -mnx) + 40); h.push('<line x1="' + x + '" y1="' + (-G.D - 250) + '" x2="' + x + '" y2="' + (-mny + 0) + '" stroke="#8fd3ff" stroke-dasharray="' + fs / 2 + ' ' + fs / 3 + '" vector-effect="non-scaling-stroke"><title>Side cladding</title></line>'); });
+    // dimensions: W (work lines) and D
+    var dy = -(mny - pad * 0.45), tk = fs * 0.4;
+    h.push('<g stroke="#ffb3c0" fill="#ffb3c0" font-size="' + fs + '" text-anchor="middle"><line x1="' + (-G.W / 2) + '" y1="' + dy + '" x2="' + (G.W / 2) + '" y2="' + dy + '" vector-effect="non-scaling-stroke"/>' +
+      [-G.W / 2, G.W / 2].map(function (x) { return '<line x1="' + (x - tk) + '" y1="' + (dy + tk) + '" x2="' + (x + tk) + '" y2="' + (dy - tk) + '" vector-effect="non-scaling-stroke"/>'; }).join('') +
+      '<text x="0" y="' + (dy + fs * 1.2) + '" stroke="none">W = ' + Math.round(G.W) + ' (work lines)</text>');
+    if (G.form !== 'GIRDER') { var dx = mxx + pad * 0.45; h.push('<line x1="' + dx + '" y1="0" x2="' + dx + '" y2="' + (-G.D) + '" vector-effect="non-scaling-stroke"/>' + [0, -G.D].map(function (y) { return '<line x1="' + (dx - tk) + '" y1="' + (y + tk) + '" x2="' + (dx + tk) + '" y2="' + (y - tk) + '" vector-effect="non-scaling-stroke"/>'; }).join('') + '<text x="' + (dx + fs * 0.4) + '" y="' + (-G.D / 2) + '" stroke="none" transform="rotate(-90 ' + (dx + fs * 0.4) + ' ' + (-G.D / 2) + ')">D = ' + Math.round(G.D) + '</text>'); }
+    h.push('</g><text x="' + (vx + fs * 0.5) + '" y="' + (vy + fs * 1.3) + '" font-size="' + fs * 0.9 + '" fill="#9fb0c3">Section at mid-span (s = ' + Math.round(sc) + ') · looking along the bridge · cut members solid</text></svg>');
+    return h.join('');
+  }
+  function bridgeDesigner(o) {
+    var old = document.getElementById('bdBack'); if (old && old.parentNode) old.parentNode.removeChild(old);
+    var back = document.createElement('div'); back.id = 'bdBack'; back.className = 'bd-back';
+    document.body.appendChild(back);
+    back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+    function close() { if (back.parentNode) back.parentNode.removeChild(back); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape' && !document.querySelector('.ux-back')) close(); }
+    document.addEventListener('keydown', onKey);
+    function upd() { commit(); draw(); props(); paint(); }
+    function paint() {
+      o = model.objects.filter(function (x) { return x.id === o.id; })[0] || o;
+      var U = Modeller.BRIDGE_USES, FM = Modeller.BRIDGE_FORMS, use = o.use || 'foot', ud = U[use] || U.foot, G = Modeller.bridgeGeom(o);
+      var mems = B.members.filter(function (m) { return m.obj === o.id; }), br = B.d3 && B.d3.bridges ? B.d3.bridges.filter(function (q) { return q.obj === o.id; })[0] : null;
+      var wt = mems.reduce(function (a, m) { return a + (m.wt || 0); }, 0), worst = mems.reduce(function (a, m) { return Math.max(a, m.res ? m.res.util : 0); }, 0);
+      var ph = function (k) { return ud[k] !== undefined && typeof ud[k] !== 'object' ? String(ud[k]) : ''; };
+      var num = function (k, label, unit) { return '<div class="field"><label>' + label + (unit ? ' <span class="muted">(' + unit + ')</span>' : '') + '</label><input type="number" data-bk="' + k + '" value="' + (o[k] === undefined ? '' : esc(o[k])) + '" placeholder="' + esc(ph(k)) + '"></div>'; };
+      var yn = function (k, label) { var v = o[k] === undefined ? '' : String(!!o[k]); return '<div class="field"><label>' + label + '</label><select data-bk="' + k + '" data-bool="1"><option value=""' + (v === '' ? ' selected' : '') + '>default (' + (ud[k] ? 'yes' : 'no') + ')</option><option value="true"' + (v === 'true' ? ' selected' : '') + '>Yes</option><option value="false"' + (v === 'false' ? ' selected' : '') + '>No</option></select></div>'; };
+      var h = '<div class="bd-win" role="dialog" aria-label="Bridge / gallery designer"><div class="bd-head"><b>🌉 Bridge / gallery designer</b> <span class="muted">#' + o.id + ' · span ' + fx(G.L / 1000, 2) + ' m · ' + G.np + ' panels @ ' + Math.round(G.p) + '</span><span style="flex:1"></span><button class="small" id="bdAuto" title="Analyse and size every member group to IS 800">⚡ Auto-size</button><button class="small" id="bd3d">View 3D</button><button class="small" id="bdX" title="Close (Esc)">✕</button></div><div class="bd-body"><div class="bd-left">';
+      h += '<h4>1 · Use</h4><div class="bd-cards">' + Object.keys(U).map(function (k) { var ic = k === 'foot' ? '🚶' : k === 'conveyor' ? '⛓' : '🛢'; return '<button class="bd-card' + (k === use ? ' on' : '') + '" data-use="' + k + '"><span class="bd-ic">' + ic + '</span><b>' + esc(U[k].name) + '</b><span class="small muted">' + (U[k].W / 1000) + ' × ' + (U[k].D / 1000) + ' m · LL ' + U[k].ll + ' kN/m²' + (U[k].clad ? ' · clad' : '') + '</span></button>'; }).join('') + '</div>';
+      h += '<h4>2 · Type</h4><div class="bd-forms">' + Object.keys(FM).map(function (k) { return '<button class="bd-form' + (k === G.form ? ' on' : '') + '" data-form="' + k + '" title="' + esc(FM[k].name) + '"><svg viewBox="0 0 80 60"><path d="' + FM[k].ico + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>' + esc(FM[k].name) + '</span></button>'; }).join('') + '</div>';
+      h += '<h4>3 · Geometry & supports</h4><div class="row3">' + num('W', 'Width W', 'mm') + num('D', 'Depth D', 'mm') + '<div class="field"><label>Panels <span class="muted">(blank = auto ' + G.np + ')</span></label><input type="number" data-bk="panels" value="' + (o.panels || '') + '"></div></div>' +
+        '<div class="row3"><div class="field"><label>Supports</label><select data-bk="support"><option value="bearing"' + ((o.support || 'bearing') === 'bearing' ? ' selected' : '') + '>Bearings (fixed + sliding)</option><option value="trestle"' + (o.support === 'trestle' ? ' selected' : '') + '>Trestles (2 columns per end)</option></select></div>' + (o.support === 'trestle' ? num('gl', 'Trestle base level', 'mm') : '<div></div>') + num('nStr', 'Deck stringers', 'no.') + '</div>' +
+        '<div class="row3">' + yn('topBr', 'Top plan bracing') .replace('default (no)', 'default (yes)') + yn('roof', 'Roof') + yn('clad', 'Side cladding') + '</div><div class="row3">' + yn('hr', 'Handrail') + '<div></div><div></div></div>';
+      h += '<h4>4 · Loads</h4><div class="row3">' + num('ll', 'Walkway LL', 'kN/m²') + num('nConv', 'Conveyors', 'no.') + num('conv', 'Conveyor DL', 'kN/m each') + '</div><div class="row3">' + num('convLL', 'Material LL', 'kN/m each') + num('pipeB', 'Pipes on bottom tier', 'kN/m') + num('pipeT', 'Pipes on top tier', 'kN/m') + '</div>';
+      h += '<h4>5 · Member groups – section & orientation</h4>' + secList() + '<table class="bd-grp"><thead><tr><th>Group</th><th>Section</th><th>Orientation (first = standard)</th><th class="num">No.</th><th class="num">kg</th><th>Util</th></tr></thead><tbody>';
+      Modeller.BRIDGE_GROUPS.forEach(function (g) {
+        var gm = mems.filter(function (m) { return m.grp === g[0]; }); if (!gm.length) return;
+        var sec = Modeller.bridgeSec(o, g[0]), opts = Modeller.oriOptions(g[0], sec, G.form), cur = (o.ori || {})[g[0]] || opts[0][0];
+        var ut = gm.reduce(function (a, m) { return Math.max(a, m.res ? m.res.util : 0); }, 0), kg = gm.reduce(function (a, m) { return a + (m.wt || 0); }, 0);
+        h += '<tr><td><span class="bd-sw" style="background:' + (GRPCOL[g[0]] || '#9fc3ff') + '"></span>' + esc(g[1]) + '</td><td><input data-bs="' + g[0] + '" list="mSecs" value="' + esc(sec) + '"' + ((o.secs || {})[g[0]] ? '' : ' class="bd-def" title="default for this use – type to override"') + '></td><td><select data-bo="' + g[0] + '"' + (opts.length < 2 ? ' disabled' : '') + '>' + opts.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === cur ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select></td><td class="num">' + gm.length + '</td><td class="num">' + fx(kg, 0) + '</td><td><div class="bd-bar" title="' + fx(ut) + '"><i style="width:' + Math.min(100, ut * 100) + '%;background:' + ucol(ut) + '"></i><span>' + (ut ? fx(ut) : '–') + '</span></div></td></tr>';
+      });
+      h += '</tbody></table></div><div class="bd-right"><h4>Cross-section (true profiles & positions)</h4>' + bridgeSection(o) +
+        '<div class="bd-sum"><div><span>Steel</span><b>' + fx(wt / 1000, 2) + ' t</b></div><div><span>Max util</span><b style="color:' + ucol(worst) + '">' + fx(worst) + '</b></div>' +
+        (br ? '<div><span>LL deflection</span><b style="color:' + (br.dLL > br.lim ? 'var(--bad)' : 'inherit') + '">' + fx(br.dLL, 1) + ' / ' + fx(br.lim, 1) + ' mm</b></div><div><span>Camber (DL+LL)</span><b>' + br.camber + ' mm</b></div>' : '<div><span>3D analysis</span><b class="muted">off</b></div>') + '</div>' +
+        '<p class="small muted">Work lines pass through the section centroids. Cross girders sit flush with the bottom-chord top, stringers are seated on the cross girders, top struts are flush with the top-chord top and plan bracing is fixed under the flanges. Channels and angles face outward as standard; change the orientation per group on the left. Checks: IS 800 member design, LL deflection L/600, pony-truss U-frame (KL = 2.5 panel), gallery wind IS 875-3.</p></div></div></div>';
+      back.innerHTML = h;
+      $('#bdX', back).onclick = close;
+      $('#bd3d', back).onclick = function () { close(); view.mode = '3d'; render(); };
+      $('#bdAuto', back).onclick = function () { autoSize(); paint(); };
+      $$('[data-use]', back).forEach(function (b) { b.onclick = function () { o.use = b.getAttribute('data-use'); ['W', 'D', 'form'].forEach(function (k) { delete o[k]; }); o.secs = {}; upd(); }; });
+      $$('[data-form]', back).forEach(function (b) { b.onclick = function () { o.form = b.getAttribute('data-form'); delete o.panels; upd(); }; });
+      $$('[data-bk]', back).forEach(function (e) { e.onchange = function () { var k = e.getAttribute('data-bk'), v = e.value; if (v === '') delete o[k]; else o[k] = e.getAttribute('data-bool') ? v === 'true' : e.type === 'number' ? +v : v; upd(); }; });
+      $$('[data-bs]', back).forEach(function (e) { e.onchange = function () { var g = e.getAttribute('data-bs'), v = e.value.trim(); if (v && !Sections.get(v)) { log('✖ Unknown section ' + v); e.style.borderColor = 'var(--bad)'; return; } o.secs = o.secs || {}; if (v) o.secs[g] = v; else delete o.secs[g]; upd(); }; });
+      $$('[data-bo]', back).forEach(function (e) { e.onchange = function () { o.ori = o.ori || {}; o.ori[e.getAttribute('data-bo')] = e.value; upd(); }; });
+      if (window.SmartUI && SmartUI.decorate) SmartUI.decorate(back);
+    }
+    paint();
+    return { close: close };
   }
 
   /* ---------------- properties ---------------- */
@@ -318,8 +433,8 @@
     var p = $('#mProps'); if (!p) return;
     if (!sel.length) {
       p.innerHTML = '<h3>Model</h3><table><tr><td>Objects</td><td class="num">' + model.objects.length + '</td></tr><tr><td>Members</td><td class="num">' + B.members.length + '</td></tr><tr><td>Steel (approx.)</td><td class="num">' + fx(BOMR.total / 1000, 2) + ' t</td></tr><tr><td>Max utilisation</td><td class="num" style="color:' + (B.util > 1 ? 'var(--bad)' : 'inherit') + '">' + fx(B.util) + '</td></tr></table>' +
-        '<h4>Quick start</h4><ul class="small"><li>Pick a tool on the left, click on grid points (snaps to grids, member ends & mid-points).</li><li>Columns / ladders / stairs use the <b>From → To</b> levels.</li><li>Draw bracing in an <b>Elevation</b> view.</li><li>Select (Shift-click to add) → Move / Copy / Offset / Mirror / Delete.</li><li>Type commands below, e.g. <code>COPY 0,6000 3</code>.</li></ul><button class="small" id="mSample">Load sample structure</button> <button class="small" id="mSample2">Industrial sample (crane + equipment + BU + rods)</button> <button class="small" id="mNew">New empty model</button>';
-      $('#mSample').onclick = function () { runCmd('SAMPLE'); }; $('#mSample2').onclick = function () { runCmd('SAMPLE IND'); }; $('#mNew').onclick = function () { if (confirm('Start a new empty model?')) runCmd('NEW'); };
+        '<h4>Quick start</h4><ul class="small"><li>Pick a tool on the left, click on grid points (snaps to grids, member ends & mid-points).</li><li>Columns / ladders / stairs use the <b>From → To</b> levels.</li><li>Draw bracing in an <b>Elevation</b> view.</li><li>Select (Shift-click to add) → Move / Copy / Offset / Mirror / Delete.</li><li>Type commands below, e.g. <code>COPY 0,6000 3</code>.</li></ul><button class="small" id="mSample">Load sample structure</button> <button class="small" id="mSample2">Industrial sample (crane + equipment + BU + rods)</button> <button class="small" id="mSample3">Bridge sample (conveyor gallery + pipe bridge)</button> <button class="small" id="mNew">New empty model</button>';
+      $('#mSample').onclick = function () { runCmd('SAMPLE'); }; $('#mSample2').onclick = function () { runCmd('SAMPLE IND'); }; $('#mSample3').onclick = function () { runCmd('SAMPLE BRIDGE'); }; $('#mNew').onclick = function () { if (confirm('Start a new empty model?')) runCmd('NEW'); };
       return;
     }
     if (sel.length > 1) {
@@ -340,7 +455,8 @@
     }
     function pt(k, label) { if (!o[k]) return ''; return '<div class="field"><label>' + label + ' (x, y, z mm)</label><div class="row3">' + [0, 1, 2].map(function (i) { return '<input data-pp="' + k + '|' + i + '" type="number" value="' + Math.round(o[k][i]) + '">'; }).join('') + '</div></div>'; }
     var h = '<h3>' + esc(Modeller.TYPES[o.type].name) + ' #' + o.id + '</h3>' + secList();
-    if (o.type !== 'plate' && o.type !== 'ladder' && o.type !== 'equipment') h += f('sec', o.type === 'platform' ? 'Edge beam section' : o.type === 'walkway' || o.type === 'stair' ? 'Stringer section' : o.type === 'truss' || o.type === 'windgirder' ? 'Chord section' : o.type === 'crane' ? 'Runway girder section (rolled or BU d×bf×tf/tw)' : o.type === 'rod' ? 'Rod (ROD xx dia)' : 'Section (rolled, or BU d×bf×tf/tw built-up)', 'sec');
+    if (o.type === 'bridge') { var bg = Modeller.bridgeGeom(o); h += '<p class="small"><b>' + esc((Modeller.BRIDGE_USES[o.use || 'foot'] || {}).name || '') + '</b> · ' + esc(Modeller.BRIDGE_FORMS[bg.form].name) + ' · span ' + fx(bg.L / 1000, 2) + ' m · W ' + bg.W + ' · D ' + bg.D + ' · ' + bg.np + ' panels · ' + esc(o.support || 'bearing') + '</p><button class="primary" id="mpBridge">🌉 Open bridge / gallery designer</button>'; }
+    if (o.type !== 'plate' && o.type !== 'ladder' && o.type !== 'equipment' && o.type !== 'bridge') h += f('sec', o.type === 'platform' ? 'Edge beam section' : o.type === 'walkway' || o.type === 'stair' ? 'Stringer section' : o.type === 'truss' || o.type === 'windgirder' ? 'Chord section' : o.type === 'crane' ? 'Runway girder section (rolled or BU d×bf×tf/tw)' : o.type === 'rod' ? 'Rod (ROD xx dia)' : 'Section (rolled, or BU d×bf×tf/tw built-up)', 'sec');
     if (o.type === 'beam') h += f('role', 'Role', 'sel', ['floor', 'tie', 'wind', 'crossover', 'bracing', 'strut'].map(function (k) { return [k, Modeller.ROLES[k]]; }));
     if (o.type === 'column') h += f('rot', 'Web orientation (rotation °)', 'sel', [['0', '0° – strong axis resists X'], ['90', '90° – strong axis resists Y']]);
     if (o.type === 'rod') h += f('turnbuckle', 'Turnbuckle', 'sel', [['', 'auto (> 3 m)'], ['true', 'Yes'], ['false', 'No']]) + '<p class="small muted">Rods act in tension only: a rod that goes into compression under a wind / seismic / surge case is removed and that case re-solved.</p>';
@@ -380,6 +496,7 @@
     $$('#mProps [data-pk]').forEach(function (e) { e.onchange = function () { var k = e.getAttribute('data-pk'), v = e.value; o[k] = (e.type === 'number') ? (v === '' ? undefined : +v) : (v === 'true' ? true : v === 'false' ? false : v); if (k === 'sec' && !Sections.get(v)) { log('✖ Unknown section ' + v); return; } commit(); draw(); props(); }; });
     $$('#mProps [data-pp]').forEach(function (e) { e.onchange = function () { var q = e.getAttribute('data-pp').split('|'); o[q[0]][+q[1]] = +e.value; commit(); draw(); props(); }; });
     $('#mpDel').onclick = function () { runCmd('DEL'); };
+    if ($('#mpBridge')) $('#mpBridge').onclick = function () { bridgeDesigner(o); };
     if ($('#mpHr')) $('#mpHr').onclick = function () { var n = Modeller.handrailOnBeams(model, sel, hrStyle); log('✔ Handrail on ' + n + ' beam(s)'); commit(); draw(); props(); };
     $('#mpOff').onclick = function () { setTool('offset'); };
     $('#mpCopy').onclick = function () { var dy = model.grids.y[1] - model.grids.y[0] || 6000; runCmd('COPY 0,' + dy); };
@@ -477,6 +594,10 @@
   }
   function ubar(r) { var p = Math.min(r, 1.2) / 1.2 * 100; return '<div style="display:flex;gap:6px;align-items:center"><div class="ubar ' + (r > 1 ? 'over' : r > 0.9 ? 'hi' : '') + '" style="flex:1;min-width:70px"><i style="width:' + p + '%"></i></div><b style="min-width:34px;text-align:right">' + fx(r) + '</b></div>'; }
   function autoSize() {
+    var res0 = Modeller.autoSize(model, function () { recompute(); return B; });
+    hist.push(model); save(); render(); log('⚡ Auto-size: ' + res0.changed + ' section changes, max util now ' + fx(B.util));
+  }
+  function autoSizeOld() {
     var changed = 0;
     for (var it = 0; it < 40; it++) {
       var bad = {}; B.members.forEach(function (m) { if (m.res && m.res.util > 1) bad[m.obj] = m.role === 'joist' ? 'joistSec' : m.role === 'web' || m.role === 'strut' ? 'web' : 'sec'; });
@@ -598,5 +719,11 @@
   });
 
   window.ModellerUI = { init: function () { if (!inited) { inited = true; recompute(); } render(); },
+    TOOLS: TOOLS,
+    setTool: function (t) { setTool(t); },
+    cmd: function (line) { runCmd(line); },
+    selected: function () { return sel.length; },
+    openBridge: function () { var o = model.objects.filter(function (x) { return x.type === 'bridge' && sel.indexOf(x.id) >= 0; })[0] || model.objects.filter(function (x) { return x.type === 'bridge'; })[0]; if (!o) return false; sel = [o.id]; draw(); props(); bridgeDesigner(o); return true; },
+    applySection: function (name) { var n = 0; model.objects.forEach(function (o) { if (sel.indexOf(o.id) >= 0 && o.sec !== undefined) { o.sec = name; n++; } }); if (n) { commit(); render(); } return n; },
     snapshot: function () { if (!B) recompute(); var sh = SH; try { if (!sh || !sh.length) sh = sheets(); } catch (e) { sh = []; } return { model: model, B: B, BOMR: BOMR, SH: sh || [] }; } };
 })();

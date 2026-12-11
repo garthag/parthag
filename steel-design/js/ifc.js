@@ -69,11 +69,9 @@
     if (t === 'I') id = w.add('IFCISHAPEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.b) + ',' + r(s.h) + ',' + r(s.tw) + ',' + r(s.tf) + ',' + (s.r1 ? r(s.r1) : '$') + ',$,$)');
     else if (t === 'C' && !s.coldFormed) id = w.add('IFCUSHAPEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.h) + ',' + r(s.b) + ',' + r(s.tw) + ',' + r(s.tf) + ',$,$,$)');
     else if (t === 'L') id = w.add('IFCLSHAPEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.h) + ',' + r(s.b) + ',' + r(s.t || s.tf) + ',$,$,$)');
-    else if (t === '2L' && s.single) {
-      var one = s.single, g = s.gap || 10, dx = g / 2 + one.b / 2;
-      var l1 = w.add('IFCLSHAPEPROFILEDEF(.AREA.,' + str(one.name) + ',' + w.ax2([dx, 0]) + ',' + r(one.h) + ',' + r(one.b) + ',' + r(one.t || one.tf) + ',$,$,$)');
-      var l2 = w.add('IFCLSHAPEPROFILEDEF(.AREA.,' + str(one.name) + ',' + w.ax2([-dx, 0], [-1, 0]) + ',' + r(one.h) + ',' + r(one.b) + ',' + r(one.t || one.tf) + ',$,$,$)');
-      id = w.add('IFCCOMPOSITEPROFILEDEF(.AREA.,' + nm + ',(' + l1 + ',' + l2 + '),' + str('back-to-back, gap ' + g) + ')');
+    else if (t === '2L') { // back-to-back angles: two mirrored L outlines (a rotated IfcLShapeProfileDef cannot mirror)
+      var ol = S.outline(s), parts = ol.polys.map(function (pl, k) { return polyProfile(w, (s.single ? s.single.name : s.name) + (k ? ' (R)' : ' (L)'), pl); });
+      id = w.add('IFCCOMPOSITEPROFILEDEF(.AREA.,' + nm + ',(' + parts.join(',') + '),' + str('back-to-back, gap ' + (s.gap || 10)) + ')');
     }
     else if (t === 'ROD') id = w.add('IFCCIRCLEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r((s.d || s.h) / 2) + ')');
     else if (t === 'HOLLOW' && fam === 'CHS') id = w.add('IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.h / 2) + ',' + r(s.t) + ')');
@@ -205,18 +203,34 @@
     var CL = { column: ['column', 'COLUMN'], floor: ['beam', 'BEAM'], tie: ['beam', 'BEAM'], wind: ['beam', 'BEAM'], crossover: ['beam', 'BEAM'], joist: ['beam', 'JOIST'], runway: ['beam', 'USERDEFINED', 'CRANE RUNWAY GIRDER'],
       bracing: ['member', 'BRACE'], rod: ['member', 'USERDEFINED', 'TIE ROD'], strut: ['member', 'STRUT'], chord: ['member', 'CHORD'], web: ['member', 'MEMBER'], stringer: ['member', 'STRINGER'],
       handrail: ['railing', 'HANDRAIL'], hrpost: ['member', 'POST'], stile: ['member', 'MEMBER'], rung: ['member', 'MEMBER'], cage: ['member', 'MEMBER'], tread: ['member', 'MEMBER'] };
+    var MOD = node ? require('./modeller.js') : root.Modeller;
+    var GRP = { tc: ['member', 'CHORD', null, 'Top chord'], bc: ['member', 'CHORD', null, 'Bottom chord'], ep: ['member', 'POST', null, 'End post'], vt: ['member', 'POST', null, 'Vertical'], dg: ['member', 'BRACE', null, 'Diagonal'],
+      xb: ['beam', 'BEAM', null, 'Cross girder'], xt: ['member', 'STRUT', null, 'Top cross strut'], bb: ['member', 'BRACE', null, 'Plan bracing'], bt: ['member', 'BRACE', null, 'Plan bracing'], st: ['beam', 'JOIST', null, 'Deck stringer'], mg: ['beam', 'BEAM', null, 'Main girder'], tr: ['column', 'COLUMN', null, 'Trestle column'] };
     var marks = {}; (opts.marks || []).forEach(function (m) { marks[m.role + '|' + m.sec + '|' + m.L] = m.mark; });
     var els = [], hasD3Base = !!(B.d3 && B.d3.bases && B.d3.bases.length);
     function colRot(at) { var r0 = 0; model.objects.forEach(function (o) { if (o.type === 'column' && o.a && Math.abs(o.a[0] - at[0]) < 1 && Math.abs(o.a[1] - at[1]) < 1) r0 = o.rot || 0; }); return r0; }
     function plan(at, L, Bw) { return Math.abs(colRot(at) % 180) === 90 ? { L: Bw, B: L } : { L: L, B: Bw }; }
     B.members.forEach(function (m, i) {
-      var c = CL[m.role] || ['member', 'MEMBER'], o = objById[m.obj] || {}, mk = marks[m.role + '|' + m.sec + '|' + Math.round(m.L / 5) * 5] || '';
+      var c = (m.grp && GRP[m.grp]) || CL[m.role] || ['member', 'MEMBER'], o = objById[m.obj] || {}, mk = marks[(m.grp || m.role) + '|' + m.sec + '|' + Math.round(m.L / 5) * 5] || '';
       if (c[0] === 'railing') c = ['member', 'USERDEFINED', 'HANDRAIL'];
-      var s = S.get(m.sec);
-      els.push({ cls: c[0], ptype: c[1], otype: c[2], name: (mk ? mk + ' ' : '') + m.sec, tag: mk, key: 'm|' + m.obj + '|' + i + '|' + m.role, a: m.a, b: m.b, sec: m.sec, rot: o.rot,
-        props: { Mark: mk, Role: m.role, Section: m.sec, Grade: 'E250', 'Length mm': Math.round(m.L), 'Weight kg': +(m.wt || kgOf(s, m.L)).toFixed(1), Utilisation: m.res ? +m.res.util.toFixed(3) : null, GoverningCombination: m.res ? m.res.combo : null, Object: (o.type || '') + ' #' + m.obj } });
+      var s = S.get(m.sec), F = MOD.memberFrame(m), ph = MOD.memberPhys(m);
+      els.push({ cls: c[0], ptype: c[1], otype: c[2], name: (mk ? mk + ' ' : '') + m.sec, tag: mk, key: 'm|' + m.obj + '|' + i + '|' + (m.grp || m.role), a: ph.a, b: ph.b, sec: m.sec, xAxis: F.x,
+        props: { Mark: mk, Role: c[3] || m.role, Section: m.sec, Grade: 'E250', 'Length mm': Math.round(m.L), 'Weight kg': +(m.wt || kgOf(s, m.L)).toFixed(1), Utilisation: m.res ? +m.res.util.toFixed(3) : null, GoverningCombination: m.res ? m.res.combo : null, Object: (o.type || '') + ' #' + m.obj } });
     });
     (B.items || []).forEach(function (it, i) {
+      if (it.kind === 'bearing') {
+        els.push({ cls: 'proxy', ptype: 'USERDEFINED', otype: 'BEARING', name: it.desc, tag: 'BRG', key: 'brg|' + it.obj + '|' + i, a: [it.at[0], it.at[1], it.at[2] - 400], box: { L: 400, B: 300, H: 60 }, profName: 'bearing', props: { Type: it.desc } });
+        return;
+      }
+      if (it.kind === 'bridge' && it.geom) { // deck plate (grating) on the stringers / cross girders
+        var bo = objById[it.obj] || {}, G = it.geom, top = 0;
+        B.members.forEach(function (m) { if (m.obj !== it.obj || (m.grp !== 'st' && m.grp !== 'xb' && m.grp !== 'mg')) return; var ph2 = MOD.memberPhys(m), sx = S.get(m.sec), Fm = MOD.memberFrame(m); if (!sx) return; var ol = S.outline(sx); ol.polys.forEach(function (pl) { pl.forEach(function (p) { top = Math.max(top, ph2.a[2] - bo.a[2] + p[0] * Fm.x[2] + p[1] * Fm.y[2]); }); }); });
+        if ((bo.use || 'foot') !== 'pipe' || +bo.nStr > 0) {
+          var mid = [bo.a[0] + G.u[0] * G.L / 2, bo.a[1] + G.u[1] * G.L / 2, bo.a[2] + top];
+          els.push({ cls: 'plate', ptype: 'USERDEFINED', otype: 'GRATING', name: 'Deck grating', tag: 'GR', key: 'deck|' + it.obj, a: mid, box: { L: G.L, B: G.W, H: 30 }, xAxis: G.u, profName: 'grating', loadBearing: false, props: { 'Area m2': +(G.L * G.W / 1e6).toFixed(2), 'Thickness mm': 30 } });
+        }
+        return;
+      }
       if (it.kind === 'equip') {
         var o = objById[it.obj] || {};
         els.push({ cls: 'proxy', ptype: 'USERDEFINED', otype: 'EQUIPMENT', name: o.name || 'Equipment', tag: 'EQ' + it.obj, key: 'eq|' + it.obj, a: [it.at[0], it.at[1], it.at[2]], box: { L: it.L, B: it.B, H: it.H }, profName: 'footprint',

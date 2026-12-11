@@ -134,6 +134,86 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .hbfam{padding:5px 8px;border-radius:6px;cursor:pointer;margin:2px 0;font-size:13px}
 .hbfam:hover{background:#eef3fa}.hbfam.on{background:#0b5cad;color:#fff}.hbfam.on .muted{color:#dbe8f7}
 .hbt tr.sel td{background:#fff4d6}.hbt tr:hover td{background:#f3f7fc}
+/* ===== Smart UI: search palette, section picker, section card, start screen ===== */
+kbd{display:inline-block;font:11px/1.4 ui-monospace,Consolas,monospace;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:#f8fafc;color:var(--mute)}
+.ux-back{position:fixed;inset:0;background:rgba(10,22,40,.45);backdrop-filter:blur(2px);z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px 12px;animation:uxIn .12s ease-out}
+@keyframes uxIn{from{opacity:0}to{opacity:1}}
+.ux-modal{position:relative;background:var(--card);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(760px,100%);max-height:88vh;overflow:auto;padding:18px}
+.ux-modal.narrow{width:min(520px,100%)}.ux-modal.wide{width:min(1180px,100%);padding:0;overflow:hidden;display:flex;flex-direction:column}.ux-modal.pal{width:min(700px,100%);padding:0}
+.ux-x{position:absolute;right:10px;top:10px;border:none;background:none;font-size:18px;color:var(--mute);padding:4px 8px;z-index:2}
+.ux-card .ux-cardhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;padding-right:30px}
+.ux-secname{font-size:22px;font-weight:800;color:var(--acc)}
+.ux-cardbody{display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start}
+.ux-draw{background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;place-items:center}
+.ux-props{width:100%;border-collapse:collapse;font-size:13px}.ux-props td{padding:4px 6px;border-bottom:1px solid #eef1f5}.ux-props td:nth-child(2){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.ux-props td:nth-child(3){color:var(--mute);font-size:11px}
+.ux-caps{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfcfe}
+.ux-caphead{font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ux-caphead select{padding:2px 6px}
+.ux-capgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.ux-capgrid>div{background:#fff;border:1px solid #e6ebf2;border-radius:8px;padding:7px 9px;display:flex;flex-direction:column}.ux-capgrid span{font-size:11px;color:var(--mute)}.ux-capgrid b{font-size:17px}
+.ux-slider{grid-column:1/-1;display:grid;grid-template-columns:1fr 160px;align-items:center;gap:4px 12px;background:#fff;border:1px solid #e6ebf2;border-radius:8px;padding:7px 9px}
+.ux-slider label{font-size:12px;color:var(--mute);grid-column:1/-1}.ux-slider input{width:100%;accent-color:var(--acc)}.ux-slider output{font-weight:800;font-size:16px;text-align:right;color:var(--acc)}
+.ux-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.ux-fav{border:none;background:none;font-size:20px;color:#f2a900;padding:2px 6px}
+.ux-pk{display:flex;flex-direction:column;height:min(84vh,820px)}
+.ux-pkhead{display:flex;gap:10px;align-items:center;padding:12px 48px 8px 16px;border-bottom:1px solid var(--line)}
+.ux-pkhead input{flex:1;font-size:15px;padding:8px 12px;border:2px solid var(--acc2);border-radius:8px}.ux-pkhead input:focus{border-color:var(--acc);outline:none}
+.ux-chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line)}
+.ux-chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:4px 11px;font-size:12px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.ux-chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}.ux-chip svg{flex:none}
+.ux-pkbody{flex:1;display:grid;grid-template-columns:1fr 400px;min-height:0}
+.ux-list{overflow:auto;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;align-content:start}
+.ux-tile{position:relative;display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 8px;cursor:pointer;background:#fff;transition:transform .08s,box-shadow .08s}
+.ux-tile:hover{box-shadow:0 3px 10px rgba(15,42,74,.12);transform:translateY(-1px)}.ux-tile.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc2)}
+.ux-tile b{display:block;font-size:13px}.ux-tile span{font-size:11px;color:var(--mute)}.ux-tile i{position:absolute;right:6px;top:3px;color:#f2a900;font-style:normal}
+.ux-side{border-left:1px solid var(--line);overflow:auto;padding:14px;background:#fafbfd}.ux-side .ux-cardbody{grid-template-columns:1fr}
+.ux-tray{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 16px;border-top:1px solid var(--line);min-height:44px;background:#f7f9fc}
+.ux-pill{display:inline-flex;align-items:center;gap:4px;background:var(--acc2);color:var(--acc);border-radius:16px;padding:2px 4px 2px 10px;font-size:12px;font-weight:600}.ux-pill button{border:none;background:none;padding:0 4px}
+.ux-bu{grid-column:1/-1;padding:4px}.ux-bu .ux-slider{margin-bottom:6px}
+.ux-cmp{border-collapse:collapse;width:100%;font-size:13px}.ux-cmp th,.ux-cmp td{border:1px solid var(--line);padding:5px 8px;text-align:right}.ux-cmp th:first-child,.ux-cmp td:first-child{text-align:left;color:var(--mute)}.ux-cmp .ux-best{background:var(--okbg);color:var(--ok);font-weight:700}
+.ux-palin{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:18px}
+.ux-palin input{flex:1;border:none;font-size:17px;outline:none;background:none}
+.ux-res{max-height:60vh;overflow:auto;padding:6px}
+.ux-grp{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);padding:8px 10px 3px}
+.ux-item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer}
+.ux-item.on{background:var(--acc);color:#fff}.ux-item.on .ux-s{color:#dbe8ff}
+.ux-ico{width:26px;text-align:center;flex:none;font-size:16px;display:grid;place-items:center}.ux-t{font-weight:600;white-space:nowrap}.ux-s{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.ux-palfoot{display:flex;gap:14px;padding:8px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);flex-wrap:wrap}
+.ux-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f2a4a;color:#fff;padding:9px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:1100;transition:opacity .3s}.ux-toast.out{opacity:0}
+.ux-pkwrap{display:flex;gap:4px;align-items:stretch;width:100%}.ux-pkwrap>select,.ux-pkwrap>input{flex:1;min-width:0}
+.ux-pkbtn{padding:2px 7px;border-color:var(--line);background:var(--acc2);color:var(--acc)}.ux-pkbtn:hover{background:var(--acc);color:#fff}
+.ux-flash{animation:uxFlash 1.8s ease-out}@keyframes uxFlash{0%,40%{background:#ffe58a;box-shadow:0 0 0 4px #ffe58a}100%{background:transparent;box-shadow:none}}
+.ux-searchbtn{background:#fff!important;color:#0f2a4a!important;border-color:#fff!important;min-width:180px;justify-content:space-between}
+.ux-hero{text-align:center;padding:26px 12px 18px}.ux-hero h1{margin:0 0 4px;font-size:28px;color:#0f2a4a}.ux-hero p{margin:0 0 14px;color:var(--mute)}
+.ux-bigsearch{display:flex;align-items:center;gap:10px;width:min(680px,100%);margin:0 auto;font-size:17px;padding:13px 18px;border-radius:12px;border:2px solid var(--acc2);background:#fff;color:var(--mute);box-shadow:0 6px 20px rgba(15,42,74,.08);justify-content:flex-start}
+.ux-bigsearch{cursor:pointer}.ux-bigsearch:hover{border-color:var(--acc)}.ux-bigsearch kbd{margin-left:auto}
+.ux-quick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.ux-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.ux-tilebig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:transform .1s,box-shadow .1s,border-color .1s}
+.ux-tilebig:hover,.ux-tilebig:focus{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,42,74,.12);border-color:var(--acc);outline:none}
+.ux-tilebig svg{width:64px;height:56px;color:var(--acc)}.ux-tilebig b{font-size:15px}.ux-tilebig span{font-size:12px;color:var(--mute)}
+.ux-recent{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:860px){.ux-pkbody{grid-template-columns:1fr}.ux-side{display:none}.ux-cardbody{grid-template-columns:1fr}}
+/* ===== Bridge / gallery designer ===== */
+.bd-back{position:fixed;inset:0;background:rgba(10,22,40,.5);z-index:900;display:flex;align-items:center;justify-content:center;padding:12px}
+.bd-win{background:var(--card);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.4);width:min(1320px,100%);height:min(92vh,960px);display:flex;flex-direction:column;overflow:hidden}
+.bd-head{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#0f2a4a;color:#fff}.bd-head .muted{color:#b9c8dc}.bd-head button{background:#1d3f66;color:#fff;border-color:#2c5584}
+.bd-body{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:0}
+.bd-left{overflow:auto;padding:4px 16px 16px}.bd-right{overflow:auto;padding:4px 16px 16px;background:#f7f9fc;border-left:1px solid var(--line)}
+.bd-left h4,.bd-right h4{margin:14px 0 8px;color:#0f2a4a}
+.bd-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bd-card{flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px;border-radius:10px}.bd-card.on{border-color:var(--acc);background:var(--acc2);box-shadow:0 0 0 2px var(--acc)}
+.bd-ic{font-size:22px}
+.bd-forms{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.bd-form{flex-direction:column;padding:6px;border-radius:10px;color:#3b4a5e;font-size:12px}.bd-form svg{width:100%;height:52px}.bd-form.on{border-color:var(--acc);background:var(--acc2);color:var(--acc);box-shadow:0 0 0 2px var(--acc);font-weight:700}
+.bd-grp{width:100%;border-collapse:collapse;font-size:12.5px}.bd-grp th{text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line);padding:4px}.bd-grp td{border-bottom:1px solid #eef1f5;padding:4px;vertical-align:middle}
+.bd-grp input,.bd-grp select{width:100%;font-size:12.5px;padding:3px 5px}.bd-grp input.bd-def{color:var(--mute);font-style:italic}.bd-grp td:first-child{white-space:nowrap}
+.bd-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;border:1px solid rgba(0,0,0,.3)}
+.bd-bar{position:relative;width:74px;height:18px;background:#eef1f5;border-radius:4px;overflow:hidden}.bd-bar i{position:absolute;left:0;top:0;bottom:0}.bd-bar span{position:relative;font-size:11px;font-weight:700;padding-left:4px;line-height:18px}
+.bd-sec{width:100%;height:auto;max-height:52vh;border-radius:10px;border:1px solid #243149}
+.bd-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.bd-sum>div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 9px;display:flex;flex-direction:column}.bd-sum span{font-size:11px;color:var(--mute)}.bd-sum b{font-size:16px}
+@media (max-width:980px){.bd-body{grid-template-columns:1fr}.bd-cards{grid-template-columns:1fr}}
+.ux-pkhead>b{flex:none;max-width:220px}.ux-pkhead select{flex:none;width:auto}.ux-pkhead input{min-width:200px;width:auto}
+kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
 
 </style>
 </head>
@@ -550,13 +630,40 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   function fuOf(grade) { return (GRADES[grade] || GRADES.E250).fu; }
 
   function parseBU(n) { var m = /^BU (\d+)x(\d+)x(\d+)\/(\d+)/.exec(n); return m ? builtUp(+m[1], +m[2], +m[3], +m[4]) : undefined; }
+  /** Cross-section outline in profile coordinates (IFC convention): bounding box centred on the origin,
+   *  x = flange width b, y = depth h. Channels have the web at −x (toes +x); angles have the heel at
+   *  (−b/2, −h/2) with legs along +x and +y; double angles are back-to-back with the gap at x = 0 and
+   *  horizontal legs at −y (⊥⊥). Returns { polys: [[x,y]…], holes: […], cx, cy (centroid), kind }. */
+  function outline(s) {
+    var h = s.h || s.d || 50, b = s.b || h, tf = s.tf || s.t || 3, tw = s.tw || s.t || 3, t = s.t || tf, P = [], Hh = [], X = b / 2, Y = h / 2;
+    var circ = function (r, n) { var o = []; for (var i = 0; i < n; i++) o.push([r * Math.cos(2 * Math.PI * i / n), r * Math.sin(2 * Math.PI * i / n)]); return o; };
+    var rect = function (x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; };
+    var kind = s.type === 'HOLLOW' ? (s.family === 'CHS' ? 'CHS' : 'SHS') : s.type;
+    if (s.type === 'I') P.push([[-X, -Y], [X, -Y], [X, -Y + tf], [tw / 2, -Y + tf], [tw / 2, Y - tf], [X, Y - tf], [X, Y], [-X, Y], [-X, Y - tf], [-tw / 2, Y - tf], [-tw / 2, -Y + tf], [-X, -Y + tf]]);
+    else if (s.type === 'C') P.push([[-X, -Y], [X, -Y], [X, -Y + tf], [-X + tw, -Y + tf], [-X + tw, Y - tf], [X, Y - tf], [X, Y], [-X, Y]]);
+    else if (s.type === 'L') P.push([[-X, -Y], [X, -Y], [X, -Y + t], [-X + t, -Y + t], [-X + t, Y], [-X, Y]]);
+    else if (s.type === '2L') { var g = s.gap || 10; P.push([[-X, -Y], [-g / 2, -Y], [-g / 2, Y], [-g / 2 - t, Y], [-g / 2 - t, -Y + t], [-X, -Y + t]]); P.push([[X, -Y], [X, -Y + t], [g / 2 + t, -Y + t], [g / 2 + t, Y], [g / 2, Y], [g / 2, -Y]]); }
+    else if (s.type === 'ROD') P.push(circ(h / 2, 16));
+    else if (kind === 'CHS') { P.push(circ(h / 2, 20)); Hh.push(circ(h / 2 - t, 20)); }
+    else if (kind === 'SHS') { P.push(rect(-X, -Y, X, Y)); Hh.push(rect(-X + t, -Y + t, X - t, Y - t)); }
+    else if (s.type === 'CF') {
+      var lip = s.lip || 15;
+      if (/Z/.test(s.family || '')) { P.push(rect(-t / 2, -Y, t / 2, Y)); P.push(rect(-t / 2, Y - t, X, Y)); P.push(rect(-X, -Y, t / 2, -Y + t)); P.push(rect(X - t, Y - lip, X, Y)); P.push(rect(-X, -Y, -X + t, -Y + lip)); }
+      else { P.push(rect(-X, -Y, -X + t, Y)); P.push(rect(-X, Y - t, X, Y)); P.push(rect(-X, -Y, X, -Y + t)); P.push(rect(X - t, Y - lip, X, Y)); P.push(rect(X - t, -Y, X, -Y + lip)); }
+    }
+    else P.push(rect(-X, -Y, X, Y));
+    var A = 0, Sx = 0, Sy = 0;
+    var acc = function (pl, sg) { for (var i = 0; i < pl.length; i++) { var p = pl[i], q = pl[(i + 1) % pl.length], c = p[0] * q[1] - q[0] * p[1]; A += sg * c / 2; Sx += sg * (p[0] + q[0]) * c / 6; Sy += sg * (p[1] + q[1]) * c / 6; } };
+    P.forEach(function (pl) { acc(pl, 1); }); Hh.forEach(function (pl) { acc(pl, -1); });
+    return { polys: P, holes: Hh, cx: A ? Sx / A : 0, cy: A ? Sy / A : 0, kind: kind, h: h, b: b };
+  }
   var BY_NAME = {};
   LIB.forEach(function (s) { BY_NAME[s.name] = s; });
 
   var api = {
     LIB: LIB, FAMILIES: FAMILIES, GRADES: GRADES, BY_NAME: BY_NAME,
     get: function (n) { return BY_NAME[n] || (n && n.indexOf('BU ') === 0 ? parseBU(n) : undefined); },
-    builtUp: builtUp,
+    builtUp: builtUp, outline: outline,
     fyOf: fyOf, fuOf: fuOf, STEEL_DENSITY: STEEL_DENSITY,
     PLATES: [5, 6, 8, 10, 12, 16, 20, 25, 28, 32, 36, 40],
     BOLT_DIAS: [12, 16, 20, 24, 27, 30, 36]
@@ -4220,11 +4327,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     if (t === 'I') id = w.add('IFCISHAPEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.b) + ',' + r(s.h) + ',' + r(s.tw) + ',' + r(s.tf) + ',' + (s.r1 ? r(s.r1) : '$') + ',$,$)');
     else if (t === 'C' && !s.coldFormed) id = w.add('IFCUSHAPEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.h) + ',' + r(s.b) + ',' + r(s.tw) + ',' + r(s.tf) + ',$,$,$)');
     else if (t === 'L') id = w.add('IFCLSHAPEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.h) + ',' + r(s.b) + ',' + r(s.t || s.tf) + ',$,$,$)');
-    else if (t === '2L' && s.single) {
-      var one = s.single, g = s.gap || 10, dx = g / 2 + one.b / 2;
-      var l1 = w.add('IFCLSHAPEPROFILEDEF(.AREA.,' + str(one.name) + ',' + w.ax2([dx, 0]) + ',' + r(one.h) + ',' + r(one.b) + ',' + r(one.t || one.tf) + ',$,$,$)');
-      var l2 = w.add('IFCLSHAPEPROFILEDEF(.AREA.,' + str(one.name) + ',' + w.ax2([-dx, 0], [-1, 0]) + ',' + r(one.h) + ',' + r(one.b) + ',' + r(one.t || one.tf) + ',$,$,$)');
-      id = w.add('IFCCOMPOSITEPROFILEDEF(.AREA.,' + nm + ',(' + l1 + ',' + l2 + '),' + str('back-to-back, gap ' + g) + ')');
+    else if (t === '2L') { // back-to-back angles: two mirrored L outlines (a rotated IfcLShapeProfileDef cannot mirror)
+      var ol = S.outline(s), parts = ol.polys.map(function (pl, k) { return polyProfile(w, (s.single ? s.single.name : s.name) + (k ? ' (R)' : ' (L)'), pl); });
+      id = w.add('IFCCOMPOSITEPROFILEDEF(.AREA.,' + nm + ',(' + parts.join(',') + '),' + str('back-to-back, gap ' + (s.gap || 10)) + ')');
     }
     else if (t === 'ROD') id = w.add('IFCCIRCLEPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r((s.d || s.h) / 2) + ')');
     else if (t === 'HOLLOW' && fam === 'CHS') id = w.add('IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,' + nm + ',' + P() + ',' + r(s.h / 2) + ',' + r(s.t) + ')');
@@ -4356,18 +4461,34 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     var CL = { column: ['column', 'COLUMN'], floor: ['beam', 'BEAM'], tie: ['beam', 'BEAM'], wind: ['beam', 'BEAM'], crossover: ['beam', 'BEAM'], joist: ['beam', 'JOIST'], runway: ['beam', 'USERDEFINED', 'CRANE RUNWAY GIRDER'],
       bracing: ['member', 'BRACE'], rod: ['member', 'USERDEFINED', 'TIE ROD'], strut: ['member', 'STRUT'], chord: ['member', 'CHORD'], web: ['member', 'MEMBER'], stringer: ['member', 'STRINGER'],
       handrail: ['railing', 'HANDRAIL'], hrpost: ['member', 'POST'], stile: ['member', 'MEMBER'], rung: ['member', 'MEMBER'], cage: ['member', 'MEMBER'], tread: ['member', 'MEMBER'] };
+    var MOD = node ? require('./modeller.js') : root.Modeller;
+    var GRP = { tc: ['member', 'CHORD', null, 'Top chord'], bc: ['member', 'CHORD', null, 'Bottom chord'], ep: ['member', 'POST', null, 'End post'], vt: ['member', 'POST', null, 'Vertical'], dg: ['member', 'BRACE', null, 'Diagonal'],
+      xb: ['beam', 'BEAM', null, 'Cross girder'], xt: ['member', 'STRUT', null, 'Top cross strut'], bb: ['member', 'BRACE', null, 'Plan bracing'], bt: ['member', 'BRACE', null, 'Plan bracing'], st: ['beam', 'JOIST', null, 'Deck stringer'], mg: ['beam', 'BEAM', null, 'Main girder'], tr: ['column', 'COLUMN', null, 'Trestle column'] };
     var marks = {}; (opts.marks || []).forEach(function (m) { marks[m.role + '|' + m.sec + '|' + m.L] = m.mark; });
     var els = [], hasD3Base = !!(B.d3 && B.d3.bases && B.d3.bases.length);
     function colRot(at) { var r0 = 0; model.objects.forEach(function (o) { if (o.type === 'column' && o.a && Math.abs(o.a[0] - at[0]) < 1 && Math.abs(o.a[1] - at[1]) < 1) r0 = o.rot || 0; }); return r0; }
     function plan(at, L, Bw) { return Math.abs(colRot(at) % 180) === 90 ? { L: Bw, B: L } : { L: L, B: Bw }; }
     B.members.forEach(function (m, i) {
-      var c = CL[m.role] || ['member', 'MEMBER'], o = objById[m.obj] || {}, mk = marks[m.role + '|' + m.sec + '|' + Math.round(m.L / 5) * 5] || '';
+      var c = (m.grp && GRP[m.grp]) || CL[m.role] || ['member', 'MEMBER'], o = objById[m.obj] || {}, mk = marks[(m.grp || m.role) + '|' + m.sec + '|' + Math.round(m.L / 5) * 5] || '';
       if (c[0] === 'railing') c = ['member', 'USERDEFINED', 'HANDRAIL'];
-      var s = S.get(m.sec);
-      els.push({ cls: c[0], ptype: c[1], otype: c[2], name: (mk ? mk + ' ' : '') + m.sec, tag: mk, key: 'm|' + m.obj + '|' + i + '|' + m.role, a: m.a, b: m.b, sec: m.sec, rot: o.rot,
-        props: { Mark: mk, Role: m.role, Section: m.sec, Grade: 'E250', 'Length mm': Math.round(m.L), 'Weight kg': +(m.wt || kgOf(s, m.L)).toFixed(1), Utilisation: m.res ? +m.res.util.toFixed(3) : null, GoverningCombination: m.res ? m.res.combo : null, Object: (o.type || '') + ' #' + m.obj } });
+      var s = S.get(m.sec), F = MOD.memberFrame(m), ph = MOD.memberPhys(m);
+      els.push({ cls: c[0], ptype: c[1], otype: c[2], name: (mk ? mk + ' ' : '') + m.sec, tag: mk, key: 'm|' + m.obj + '|' + i + '|' + (m.grp || m.role), a: ph.a, b: ph.b, sec: m.sec, xAxis: F.x,
+        props: { Mark: mk, Role: c[3] || m.role, Section: m.sec, Grade: 'E250', 'Length mm': Math.round(m.L), 'Weight kg': +(m.wt || kgOf(s, m.L)).toFixed(1), Utilisation: m.res ? +m.res.util.toFixed(3) : null, GoverningCombination: m.res ? m.res.combo : null, Object: (o.type || '') + ' #' + m.obj } });
     });
     (B.items || []).forEach(function (it, i) {
+      if (it.kind === 'bearing') {
+        els.push({ cls: 'proxy', ptype: 'USERDEFINED', otype: 'BEARING', name: it.desc, tag: 'BRG', key: 'brg|' + it.obj + '|' + i, a: [it.at[0], it.at[1], it.at[2] - 400], box: { L: 400, B: 300, H: 60 }, profName: 'bearing', props: { Type: it.desc } });
+        return;
+      }
+      if (it.kind === 'bridge' && it.geom) { // deck plate (grating) on the stringers / cross girders
+        var bo = objById[it.obj] || {}, G = it.geom, top = 0;
+        B.members.forEach(function (m) { if (m.obj !== it.obj || (m.grp !== 'st' && m.grp !== 'xb' && m.grp !== 'mg')) return; var ph2 = MOD.memberPhys(m), sx = S.get(m.sec), Fm = MOD.memberFrame(m); if (!sx) return; var ol = S.outline(sx); ol.polys.forEach(function (pl) { pl.forEach(function (p) { top = Math.max(top, ph2.a[2] - bo.a[2] + p[0] * Fm.x[2] + p[1] * Fm.y[2]); }); }); });
+        if ((bo.use || 'foot') !== 'pipe' || +bo.nStr > 0) {
+          var mid = [bo.a[0] + G.u[0] * G.L / 2, bo.a[1] + G.u[1] * G.L / 2, bo.a[2] + top];
+          els.push({ cls: 'plate', ptype: 'USERDEFINED', otype: 'GRATING', name: 'Deck grating', tag: 'GR', key: 'deck|' + it.obj, a: mid, box: { L: G.L, B: G.W, H: 30 }, xAxis: G.u, profName: 'grating', loadBearing: false, props: { 'Area m2': +(G.L * G.W / 1e6).toFixed(2), 'Thickness mm': 30 } });
+        }
+        return;
+      }
       if (it.kind === 'equip') {
         var o = objById[it.obj] || {};
         els.push({ cls: 'proxy', ptype: 'USERDEFINED', otype: 'EQUIPMENT', name: o.name || 'Equipment', tag: 'EQ' + it.obj, key: 'eq|' + it.obj, a: [it.at[0], it.at[1], it.at[2]], box: { L: it.L, B: it.B, H: it.H }, profName: 'footprint',
@@ -4632,12 +4753,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   function View3D(canvas, segs, opts) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.opts = opts || {};
     this.yaw = -0.6; this.pitch = 0.35; this.zoom = 1; this.pan = [0, 0];
+    this.polys = this.opts.polys || [];
     this.set(segs); this.bind(); this.draw();
   }
-  View3D.prototype.set = function (segs) {
-    this.segs = segs || [];
-    var mn = [1e18, 1e18, 1e18], mx = [-1e18, -1e18, -1e18];
-    this.segs.forEach(function (s) { [s.a, s.b].forEach(function (p) { for (var k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); } }); });
+  View3D.prototype.set = function (segs, polys) {
+    this.segs = segs || []; if (polys !== undefined) this.polys = polys || [];
+    var mn = [1e18, 1e18, 1e18], mx = [-1e18, -1e18, -1e18], grow = function (p) { for (var k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); } };
+    this.segs.forEach(function (s) { grow(s.a); grow(s.b); });
+    (this.polys || []).forEach(function (f) { f.p.forEach(grow); });
     this.c = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
     this.r = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2], 1) / 2;
   };
@@ -4656,6 +4779,25 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     var g = ctx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#24324a'); g.addColorStop(1, '#0d1219');
     ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+    // solid faces (extruded section shapes): painter's algorithm, Lambert shading, light from the viewer's upper left
+    if (this.polys && this.polys.length) {
+      var cyv = Math.cos(this.yaw), syv = Math.sin(this.yaw), cpv = Math.cos(this.pitch), spv = Math.sin(this.pitch);
+      var lit = [-0.35, 0.75, 0.56];
+      var faces = this.polys.map(function (f) {
+        var P = f.p.map(function (q) { return self.proj(q); }), z = 0; P.forEach(function (q) { z += q[2]; });
+        var n = f.n, x1 = n[0] * cyv + n[2] * syv, z1 = -n[0] * syv + n[2] * cyv, y2 = n[1] * cpv - z1 * spv, z2 = n[1] * spv + z1 * cpv;
+        var d = Math.abs(x1 * lit[0] + y2 * lit[1] + z2 * lit[2]);
+        return { P: P, z: z / P.length, k: 0.38 + 0.62 * d, c: f.c };
+      });
+      faces.sort(function (p, q) { return p.z - q.z; });
+      ctx.lineJoin = 'round'; ctx.lineWidth = 0.6 * dpr;
+      faces.forEach(function (f) {
+        var c = f.c || '#9fc3ff', r = parseInt(c.slice(1, 3), 16), gg = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+        ctx.fillStyle = 'rgb(' + Math.round(r * f.k) + ',' + Math.round(gg * f.k) + ',' + Math.round(b * f.k) + ')';
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); f.P.forEach(function (q, i) { if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); ctx.stroke();
+      });
+    }
     var list = this.segs.map(function (s) { var a = self.proj(s.a), b = self.proj(s.b); return { a: a, b: b, z: (a[2] + b[2]) / 2, s: s }; });
     list.sort(function (p, q) { return p.z - q.z; });
     ctx.lineCap = 'round';
@@ -4690,6 +4832,22 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   };
 
   /** 3D segments of the designed building (m) */
+  /** faces of a member drawn with its true section: outline (profile coords) swept from pa to pb along frame F.
+   *  map(p) converts a model point [x, y, z] (z up) to viewer coordinates. */
+  function memberFaces(outline, F, pa, pb, colour, map) {
+    var out = [];
+    outline.polys.forEach(function (pl) {
+      var A = pl.map(function (q) { return map([pa[0] + q[0] * F.x[0] + q[1] * F.y[0], pa[1] + q[0] * F.x[1] + q[1] * F.y[1], pa[2] + q[0] * F.x[2] + q[1] * F.y[2]]); });
+      var Bq = pl.map(function (q) { return map([pb[0] + q[0] * F.x[0] + q[1] * F.y[0], pb[1] + q[0] * F.x[1] + q[1] * F.y[1], pb[2] + q[0] * F.x[2] + q[1] * F.y[2]]); });
+      for (var i = 0; i < pl.length; i++) {
+        var j = (i + 1) % pl.length, ex = [pl[j][0] - pl[i][0], pl[j][1] - pl[i][1]], nl = [ex[1], -ex[0]], ln = Math.hypot(nl[0], nl[1]) || 1;
+        var ng = [(nl[0] * F.x[0] + nl[1] * F.y[0]) / ln, (nl[0] * F.x[1] + nl[1] * F.y[1]) / ln, (nl[0] * F.x[2] + nl[1] * F.y[2]) / ln];
+        out.push({ p: [A[i], A[j], Bq[j], Bq[i]], n: map(ng, true), c: colour });
+      }
+      var nz = map(F.z, true); out.push({ p: A, n: nz, c: colour }); out.push({ p: Bq, n: nz, c: colour });
+    });
+    return out;
+  }
   function buildingSegments(R) {
     var g = R.geom, fr = R.frame, segs = [], nodes = fr.model.nodes;
     for (var f = 0; f < g.nFrames; f++) {
@@ -4715,7 +4873,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     return segs;
   }
 
-  root.View3D = View3D; root.View3D.buildingSegments = buildingSegments;
+  root.View3D = View3D; root.View3D.buildingSegments = buildingSegments; root.View3D.memberFaces = memberFaces;
 })(this);
 
 </script>
@@ -7631,7 +7789,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   }
   function dl(name, text, type) { var bl = new Blob([text], { type: type }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
 
-  window.GirderUI = { init: function () { render(); run(); }, snapshot: function () { if (!R) { try { R = MOD().eng.run(inp); SH = MOD().drw.sheets(R); } catch (e) { } } return { mode: mode, inp: inp, R: R, SH: SH, state: { mode: mode, g: gInp, c: cInp, y: yInp } }; }, refresh: function () { if ($('#tab-girder') && $('#tab-girder').innerHTML) run(); } };
+  window.GirderUI = { init: function () { render(); run(); }, LIB: LIB,
+    pick: function (cat, i) { libCat = cat; render(); var c = document.querySelector('#tab-girder [data-lib="' + cat + '|' + i + '"]'); if (c) c.click(); }, snapshot: function () { if (!R) { try { R = MOD().eng.run(inp); SH = MOD().drw.sheets(R); } catch (e) { } } return { mode: mode, inp: inp, R: R, SH: SH, state: { mode: mode, g: gInp, c: cInp, y: yInp } }; }, refresh: function () { if ($('#tab-girder') && $('#tab-girder').innerHTML) run(); } };
 })();
 
 </script>
@@ -7656,9 +7815,11 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   /** local axes: x along member; for non-vertical members local y is the
    *  vertical component (major-axis bending under gravity); for vertical
    *  members local y = global X rotated by `rot` (radians) about Z. */
-  function axes(a, b, rot) {
+  function axes(a, b, rot, yref) {
     var x = norm(sub(b, a)), y;
-    if (Math.abs(x[2]) > 0.999) y = [Math.cos(rot || 0), Math.sin(rot || 0), 0];
+    if (yref) { var dd = dot(yref, x); y = [yref[0] - dd * x[0], yref[1] - dd * x[1], yref[2] - dd * x[2]]; if (Math.sqrt(dot(y, y)) < 1e-6) yref = null; else y = norm(y); }
+    if (yref) { /* given section depth direction */ }
+    else if (Math.abs(x[2]) > 0.999) y = [Math.cos(rot || 0), Math.sin(rot || 0), 0];
     else { var Z = [0, 0, 1], d = dot(Z, x); y = norm([Z[0] - d * x[0], Z[1] - d * x[1], Z[2] - d * x[2]]); }
     var z = cross(x, y);
     y = cross(z, x);
@@ -7675,14 +7836,39 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     [[1, 1, a], [1, 5, b], [1, 7, -a], [1, 11, b], [5, 5, c], [5, 7, -b], [5, 11, d], [7, 7, a], [7, 11, -b], [11, 11, c]].forEach(function (t) { k[t[0]][t[1]] = t[2]; k[t[1]][t[0]] = t[2]; });
     a = 12 * E * Iy / Math.pow(L, 3); b = 6 * E * Iy / (L * L); c = 4 * E * Iy / L; d = 2 * E * Iy / L;      // bending in x-z (about y): w, θy
     [[2, 2, a], [2, 4, -b], [2, 8, -a], [2, 10, -b], [4, 4, c], [4, 8, b], [4, 10, d], [8, 8, a], [8, 10, b], [10, 10, c]].forEach(function (t) { k[t[0]][t[1]] = t[2]; k[t[1]][t[0]] = t[2]; });
-    return k;
+    return release(el, k);
+  }
+  /** moment releases (hinges) at end i and/or j: static condensation of the bending rotations
+   *  k* = Kaa − Kar Krr⁻¹ Kra ; equivalent loads are condensed the same way (condFe). */
+  function release(el, k) {
+    var r = []; if (el.rel && el.rel.i) r.push(4, 5); if (el.rel && el.rel.j) r.push(10, 11);
+    if (!r.length) return k;
+    var m = r.length, Krr = r.map(function (p) { return r.map(function (q) { return k[p][q]; }); }), inv = r.map(function (p, i) { return r.map(function (q, j) { return i === j ? 1 : 0; }); });
+    for (var c = 0; c < m; c++) { // Gauss–Jordan
+      var piv = Krr[c][c]; if (Math.abs(piv) < 1e-12) return k;
+      for (var j = 0; j < m; j++) { Krr[c][j] /= piv; inv[c][j] /= piv; }
+      for (var i = 0; i < m; i++) if (i !== c) { var f = Krr[i][c]; for (j = 0; j < m; j++) { Krr[i][j] -= f * Krr[c][j]; inv[i][j] -= f * inv[c][j]; } }
+    }
+    var C = []; // C = Kar Krr⁻¹  (12 × m)
+    for (var p = 0; p < 12; p++) { var row = []; for (var b2 = 0; b2 < m; b2++) { var s = 0; for (var a2 = 0; a2 < m; a2++) s += k[p][r[a2]] * inv[a2][b2]; row.push(s); } C.push(row); }
+    var ks = [];
+    for (p = 0; p < 12; p++) { ks.push(new Array(12).fill(0)); for (var q = 0; q < 12; q++) { var t = k[p][q]; for (var a3 = 0; a3 < m; a3++) t -= C[p][a3] * k[r[a3]][q]; ks[p][q] = t; } }
+    r.forEach(function (p2) { for (var q2 = 0; q2 < 12; q2++) { ks[p2][q2] = 0; ks[q2][p2] = 0; } });
+    el.cond = { r: r, C: C };
+    return ks;
+  }
+  function condFe(el, f) {
+    if (!el.cond) return f; var r = el.cond.r, C = el.cond.C, g = f.slice();
+    for (var p = 0; p < 12; p++) { var s = 0; for (var a = 0; a < r.length; a++) s += C[p][a] * f[r[a]]; g[p] -= s; }
+    r.forEach(function (p2) { g[p2] = 0; });
+    return g;
   }
   /** equivalent nodal loads (local) for a uniform local load q = [qx, qy, qz] (N/mm) */
   function feq(el, q) {
     var L = el.L, f = new Array(12).fill(0);
     f[0] = f[6] = q[0] * L / 2; f[1] = f[7] = q[1] * L / 2; f[2] = f[8] = q[2] * L / 2;
     if (!el.pin) { f[5] = q[1] * L * L / 12; f[11] = -q[1] * L * L / 12; f[4] = -q[2] * L * L / 12; f[10] = q[2] * L * L / 12; }
-    return f;
+    return condFe(el, f);
   }
   /** equivalent nodal loads (local) for a concentrated local force p = [px, py, pz] (N) at distance a from end i */
   function feqP(el, p, a) {
@@ -7692,7 +7878,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     var L3 = L * L * L, L2 = L * L;
     f[1] = p[1] * b * b * (3 * a + b) / L3; f[7] = p[1] * a * a * (a + 3 * b) / L3; f[5] = p[1] * a * b * b / L2; f[11] = -p[1] * a * a * b / L2;
     f[2] = p[2] * b * b * (3 * a + b) / L3; f[8] = p[2] * a * a * (a + 3 * b) / L3; f[4] = -p[2] * a * b * b / L2; f[10] = p[2] * a * a * b / L2;
-    return f;
+    return condFe(el, f);
   }
   function toLocal(T, v) { return [dot(T[0], v), dot(T[1], v), dot(T[2], v)]; }
 
@@ -7719,7 +7905,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     for (i = 0; i < nN; i++) adj.push([]);
     var hasRot = new Array(nN).fill(false);
     model.elems.forEach(function (el) {
-      var a = model.nodes[el.i], b = model.nodes[el.j]; el.L = Math.sqrt(dot(sub(b, a), sub(b, a))); el.T = axes(a, b, el.rot); el.k = kLocal(el);
+      var a = model.nodes[el.i], b = model.nodes[el.j]; el.L = Math.sqrt(dot(sub(b, a), sub(b, a))); el.T = axes(a, b, el.rot, el.yref); el.k = kLocal(el);
       adj[el.i].push(el.j); adj[el.j].push(el.i); if (!el.pin) { hasRot[el.i] = true; hasRot[el.j] = true; }
     });
     var pos = rcm(nN, adj), n = nN * 6, dofOf = function (node, d) { return pos[node] * 6 + d; };
@@ -7741,6 +7927,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       for (p = 0; p < 12; p++) for (q = 0; q < 12; q++) { if (dofs[q] < dofs[p]) continue; s = 0; for (var m2 = 0; m2 < 12; m2++) s += R[m2][p] * kR[m2][q]; if (s) addK(dofs[p], dofs[q], s); }
       el.dofs = dofs;
     });
+    // rotations with no stiffness at all (only hinged / pinned members meet there): restrain them
+    for (i = 0; i < nN; i++) for (var d4 = 3; d4 < 6; d4++) { var q4 = dofOf(i, d4); if (!fixed[q4] && Math.abs(K[q4][0]) < 1e-6) fixed[q4] = true; }
     // impose supports: zero rows/cols, unit diagonal
     for (i = 0; i < n; i++) if (fixed[i]) { for (var j = 0; j < bw; j++) K[i][j] = 0; for (var r2 = Math.max(0, i - bw + 1); r2 < i; r2++) K[r2][i - r2] = 0; K[i][0] = 1; }
     // LDLᵀ (banded, in place: K[i][0] = D, K[i][j-i] = L(j,i) stored by row i)
@@ -7847,7 +8035,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     handrail: { name: 'Handrail', color: '#9be15d', sec: 'CHS 42.4x3.2' },
     rod: { name: 'Tie / sag rod', color: '#ff5d8f', sec: 'ROD 20 dia' },
     equipment: { name: 'Equipment', color: '#8fd3ff', sec: '' },
-    crane: { name: 'Crane runway (EOT)', color: '#ffa94d', sec: 'ISMB 500' }
+    crane: { name: 'Crane runway (EOT)', color: '#ffa94d', sec: 'ISMB 500' },
+    bridge: { name: 'Bridge / gallery', color: '#7fd1b9', sec: '' }
   };
   /* EOT crane data (typical Indian EOT, IS 807 / IS 875-2). W = capacity; bridge & crab weights per maker if known. */
   function craneData(o) {
@@ -7868,6 +8057,241 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     if (cuts.length === 2 && +o.bay > 0) for (var t2 = +o.bay; t2 < L - 50; t2 += +o.bay) cuts.push(t2);
     cuts.sort(function (p, q) { return p - q; });
     return { L: L, u: u, n: nrm, span: sp, cuts: cuts, A: o.a, B: [o.a[0] + nrm[0] * sp, o.a[1] + nrm[1] * sp, o.a[2]] };
+  }
+  /* ================= steel bridges & galleries ================= */
+  var BRIDGE_USES = {
+    foot: { name: 'Foot bridge (pedestrian)', W: 2500, D: 2700, form: 'WARREN_V', ll: 5, roof: false, clad: false, nStr: 2, nConv: 0, conv: 0, convLL: 0, pipeB: 0, pipeT: 0, hr: true,
+      secs: { tc: 'ISMC 200', bc: 'ISMC 200', ep: 'ISMC 200', vt: 'ISA 75x75x8', dg: 'ISA 90x90x8', xb: 'ISMB 200', xt: 'ISMC 125', bb: 'ISA 65x65x6', bt: 'ISA 65x65x6', st: 'ISMC 125', mg: 'ISMB 500', tr: 'ISHB 250' } },
+    conveyor: { name: 'Conveyor gallery', W: 3500, D: 3000, form: 'WARREN_V', ll: 3, roof: true, clad: true, nStr: 2, nConv: 1, conv: 2.0, convLL: 3.0, pipeB: 0, pipeT: 0, hr: true,
+      secs: { tc: 'ISHB 250', bc: 'ISHB 250', ep: 'ISHB 250', vt: 'ISA 100x100x10', dg: 'ISHB 200', xb: 'ISMB 300', xt: 'ISMC 150', bb: 'ISA 75x75x6', bt: 'ISA 75x75x6', st: 'ISMC 150', mg: 'ISMB 600', tr: 'ISHB 300' } },
+    pipe: { name: 'Pipe bridge', W: 2000, D: 2000, form: 'PRATT', ll: 0, roof: false, clad: false, nStr: 0, nConv: 0, conv: 0, convLL: 0, pipeB: 12, pipeT: 8, hr: false,
+      secs: { tc: 'ISMC 250', bc: 'ISMC 250', ep: 'ISMC 250', vt: 'ISA 75x75x8', dg: 'ISA 90x90x8', xb: 'ISMB 250', xt: 'ISMC 150', bb: 'ISA 65x65x6', bt: 'ISA 65x65x6', st: 'ISMC 125', mg: 'ISMB 500', tr: 'ISHB 250' } }
+  };
+  var BRIDGE_FORMS = {
+    WARREN: { name: 'Warren', ico: 'M4 50 H76 M10 22 H70 M4 50 L10 22 L16 50 L22 22 L28 50 L34 22 L40 50 L46 22 L52 50 L58 22 L64 50 L70 22 L76 50' },
+    WARREN_V: { name: 'Warren + verticals', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 50 L16 22 L28 50 L40 22 L52 50 L64 22 L76 50' },
+    PRATT: { name: 'Pratt (N-truss)', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 22 L16 50 M16 22 L28 50 M28 22 L40 50 M52 50 L40 22 M64 50 L52 22 M76 50 L64 22' },
+    HOWE: { name: 'Howe', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 50 L16 22 M16 50 L28 22 M28 50 L40 22 M52 22 L40 50 M64 22 L52 50 M76 22 L64 50' },
+    K: { name: 'K-truss', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 22 L16 36 L4 50 M16 22 L28 36 L16 50 M28 22 L40 36 L28 50 M52 22 L40 36 L52 50 M64 22 L52 36 L64 50 M76 22 L64 36 L76 50' },
+    VIERENDEEL: { name: 'Vierendeel (no diagonals)', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M17 22 V50 M30 22 V50 M43 22 V50 M56 22 V50 M69 22 V50 M76 22 V50' },
+    GIRDER: { name: 'Plate / rolled girder', ico: 'M4 30 H76 M4 46 H76 M4 30 V46 M76 30 V46 M4 30 V46 M8 32 H72 M8 44 H72' }
+  };
+  /* member groups: [key, label, design role] */
+  var BRIDGE_GROUPS = [['tc', 'Top chord', 'chord'], ['bc', 'Bottom chord', 'chord'], ['ep', 'End posts (portal)', 'chord'], ['vt', 'Verticals', 'web'], ['dg', 'Diagonals', 'web'], ['xb', 'Cross girders (deck)', 'floor'],
+    ['xt', 'Top cross struts', 'strut'], ['bb', 'Bottom plan bracing', 'bracing'], ['bt', 'Top plan bracing', 'bracing'], ['st', 'Deck stringers', 'joist'], ['mg', 'Main girders', 'floor'], ['tr', 'Trestle columns', 'column']];
+  var GROUP_ROLE = {}; BRIDGE_GROUPS.forEach(function (g) { GROUP_ROLE[g[0]] = g[2]; });
+  function secKind(s) { if (!s) return 'SYM'; if (s.type === 'I') return 'I'; if (s.type === 'C') return 'C'; if (s.type === 'CF') return /Z/.test(s.family || '') ? 'Z' : 'C'; if (s.type === 'L') return 'L'; if (s.type === '2L') return '2L'; return 'SYM'; }
+  /** orientation choices for a member group and section shape – the first one is the standard practice */
+  function oriOptions(grp, sec, form) {
+    var k = secKind(typeof sec === 'string' ? S.get(sec) : sec), ch = grp === 'tc' || grp === 'bc', web = grp === 'vt' || grp === 'dg' || grp === 'ep';
+    if (k === 'SYM') return [['std', 'Symmetric section – no orientation']];
+    if (ch) {
+      if (k === 'I') return form === 'VIERENDEEL' ? [['web', 'Web vertical – bending in the frame plane (standard for Vierendeel)'], ['flv', 'Flanges vertical, web horizontal']] : [['flv', 'Flanges vertical, web horizontal (standard truss chord – gussets on flanges)'], ['web', 'Web vertical (beam orientation)']];
+      if (k === 'C' || k === 'Z') return [['out', 'Web in truss plane, toes outward (standard)'], ['in', 'Web in truss plane, toes inward']];
+      if (k === 'L') return grp === 'tc' ? [['out', 'Heel at top, horizontal leg outward (standard)'], ['in', 'Heel at top, horizontal leg inward']] : [['in', 'Heel at bottom, horizontal leg inward – seats the deck (standard)'], ['out', 'Heel at bottom, horizontal leg outward']];
+      if (k === '2L') return grp === 'tc' ? [['std', 'Back-to-back, legs ⊤ – gusset below (standard)'], ['rev', 'Legs ⊥']] : [['std', 'Back-to-back, legs ⊥ – gusset above (standard)'], ['rev', 'Legs ⊤']];
+    }
+    if (web) {
+      if (k === 'I') return form === 'VIERENDEEL' ? [['web', 'Web in the frame plane – rigid bending member (standard for Vierendeel)'], ['flp', 'Flanges parallel to truss plane']] : [['flp', 'Flanges parallel to truss plane (standard, between chord flanges)'], ['web', 'Web in truss plane']];
+      if (k === 'C' || k === 'Z') return [['out', 'Web on gusset, toes outward (standard)'], ['in', 'Web on gusset, toes inward']];
+      if (k === 'L') return [['out', 'One leg on gusset, outstand outward (standard)'], ['in', 'One leg on gusset, outstand inward']];
+      if (k === '2L') return [['std', 'Back-to-back on the gusset (standard)']];
+    }
+    if (grp === 'bb' || grp === 'bt') {
+      if (k === 'L') return [['flat', 'Horizontal leg on top, flat on the gusset (standard)'], ['up', 'Horizontal leg at the bottom']];
+      if (k === '2L') return [['std', 'Back-to-back, vertical gusset']];
+    }
+    if (grp === 'tr') return [['long', 'Strong axis along the bridge (standard)'], ['across', 'Strong axis across the bridge']];
+    if (k === 'I') return [['web', 'Web vertical (standard)'], ['flat', 'Web horizontal']];
+    return [['pos', 'Web vertical, toes forward (standard)'], ['neg', 'Web vertical, toes back']];
+  }
+  function v3(a) { return a; } // readability
+  function sub3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function crs3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  function nrm3(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+  function scl3(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+  /** local frame of a member's section: z along the member, y = section depth direction, x = width (toes / legs) */
+  function memberFrame(m) {
+    var z = nrm3(sub3(m.b, m.a)), vert = Math.abs(z[2]) > 0.999, rot = (m.rot || 0) * Math.PI / 180;
+    var yv = m.yv || (vert ? [Math.cos(rot), Math.sin(rot), 0] : [0, 0, 1]);
+    var y = sub3(yv, scl3(z, dot3(yv, z)));
+    if (Math.hypot(y[0], y[1], y[2]) < 1e-6) y = vert ? [1, 0, 0] : [0, 0, 1];
+    y = nrm3(y);
+    return { x: crs3(y, z), y: y, z: z };
+  }
+  /** physical (as-built) end points – work line plus the member's offset */
+  function memberPhys(m) { var o = m.off || [0, 0, 0]; return { a: [m.a[0] + o[0], m.a[1] + o[1], m.a[2] + o[2]], b: [m.b[0] + o[0], m.b[1] + o[1], m.b[2] + o[2]] }; }
+  /** extent of a section above its work line along a global direction (after centroid shift) */
+  function secExtent(s, F, dir, shift) {
+    var ol = S.outline(s), mx = -1e9, sx = shift ? shift[0] : -ol.cx, sy = shift ? shift[1] : -ol.cy;
+    var gx = dot3(F.x, dir), gy = dot3(F.y, dir);
+    ol.polys.forEach(function (pl) { pl.forEach(function (p) { mx = Math.max(mx, (p[0] + sx) * gx + (p[1] + sy) * gy); }); });
+    return mx;
+  }
+  /** centroid shift (profile coords) that puts the centroid on the work line */
+  function centroidShift(s) {
+    if (!s) return [0, 0];
+    var ol = S.outline(s), k = secKind(s);
+    if (k === 'I' || k === 'SYM' || k === 'Z') return [0, 0];
+    if (s.type === 'C' && s.cy) return [s.b / 2 - s.cy, 0];
+    return [-ol.cx, -ol.cy];
+  }
+  function bridgeDefaults(o) { var u = BRIDGE_USES[o.use] || BRIDGE_USES.foot; return u; }
+  function bridgeSec(o, g) {
+    var u = bridgeDefaults(o), f = o.form || u.form;
+    if (o.secs && o.secs[g]) return o.secs[g];
+    if (g === 'vt' && f === 'VIERENDEEL') return u.secs.tc;                 // Vierendeel: verticals carry the shear by bending
+    if (g === 'mg') { var L = o.a && o.b ? dist(o.a, o.b) : 15000, h = Math.max(500, Math.min(2000, Math.round(L / 18 / 50) * 50)); return 'BU ' + h + 'x' + Math.max(250, Math.round(h / 3 / 25) * 25) + 'x' + (h >= 1000 ? 25 : 20) + '/' + (h >= 1000 ? 12 : 10); }
+    return u.secs[g];
+  }
+  function bridgeGeom(o) {
+    var u0 = bridgeDefaults(o), d = sub3(o.b, o.a), L = Math.hypot(d[0], d[1], d[2]) || 1, u = scl3(d, 1 / L);
+    var h = Math.hypot(u[0], u[1]) || 1, n = [-u[1] / h, u[0] / h, 0];
+    var W = +o.W || u0.W, D = +o.D || u0.D, form = o.form || u0.form;
+    var np = +o.panels > 0 ? Math.round(+o.panels) : Math.max(2, Math.round(L / Math.max(1500, Math.min(D * (form === 'WARREN' ? 1.15 : 1), 4500))));
+    if (form !== 'VIERENDEEL' && form !== 'GIRDER' && np % 2) np++;
+    return { L: L, u: u, n: n, W: W, D: D, form: form, np: np, p: L / np, z0: o.a[2] };
+  }
+  /** orientation vectors {yv, xv} for a member of group grp */
+  function oriVec(grp, s, key, c) {
+    var k = secKind(s), Z = [0, 0, 1], z = c.z, out = c.out || c.n, hz = nrm3(crs3(Z, z)), pin = nrm3(crs3(out, z));
+    if (Math.hypot(hz[0], hz[1], hz[2]) < 1e-6 || isNaN(hz[0])) hz = c.n;
+    var opts = oriOptions(grp, s, c.form); if (!opts.some(function (x) { return x[0] === key; })) key = opts[0][0];
+    if (k === 'SYM') return { yv: Math.abs(z[2]) > 0.99 ? c.u : (grp === 'vt' || grp === 'dg' || grp === 'ep' ? pin : Z) };
+    if (grp === 'tc' || grp === 'bc') {
+      if (k === 'I') return key === 'web' ? { yv: Z } : { yv: out };
+      if (k === 'C' || k === 'Z') return { yv: Z, xv: key === 'in' ? scl3(out, -1) : out };
+      if (k === 'L') return { yv: grp === 'tc' ? [0, 0, -1] : Z, xv: key === 'in' ? scl3(out, -1) : out };
+      if (k === '2L') return { yv: (grp === 'tc') === (key !== 'rev') ? [0, 0, -1] : Z };
+    }
+    if (grp === 'vt' || grp === 'dg' || grp === 'ep') {
+      if (k === 'I') return key === 'web' ? { yv: pin } : { yv: out };
+      return { yv: pin, xv: key === 'in' ? scl3(out, -1) : out };
+    }
+    if (grp === 'bb' || grp === 'bt') { if (k === 'L') return { yv: key === 'up' ? Z : [0, 0, -1], xv: hz }; return { yv: Z }; }
+    if (grp === 'tr') return { yv: key === 'across' ? c.n : c.u };
+    if (k === 'I') return key === 'flat' ? { yv: hz } : { yv: Z };
+    return { yv: Z, xv: key === 'neg' ? scl3(hz, -1) : hz };
+  }
+  function expandBridge(o, M, items) {
+    var G = bridgeGeom(o), u0 = bridgeDefaults(o), u = G.u, n = G.n, W = G.W, D = G.D, np = G.np, p = G.p, Z = [0, 0, 1], ori = o.ori || {};
+    var form = G.form, girder = form === 'GIRDER', topBr = !girder && o.topBr !== false;
+    var SEC = {}; BRIDGE_GROUPS.forEach(function (g) { SEC[g[0]] = S.get(bridgeSec(o, g[0])); });
+    function P(s, side, hgt) { return [o.a[0] + u[0] * s + n[0] * side * W / 2, o.a[1] + u[1] * s + n[1] * side * W / 2, o.a[2] + u[2] * s + hgt]; }
+    function P2(s, y, hgt) { return [o.a[0] + u[0] * s + n[0] * y, o.a[1] + u[1] * s + n[1] * y, o.a[2] + u[2] * s + hgt]; }
+    var made = [];
+    function bm(a, b, grp, side, extra) {
+      var name = bridgeSec(o, grp), s = SEC[grp], out = side ? scl3(n, side) : n;
+      var z = nrm3(sub3(b, a)), ov = oriVec(grp, s, ori[grp], { z: z, out: out, n: n, u: u, form: form });
+      var role = GROUP_ROLE[grp];
+      if (grp === 'xt') role = 'chord';                       // top struts carry roof / pipe loads: beam-column
+      if (grp === 'xb' && (o.use || 'foot') === 'pipe' && !(+o.nStr > 0)) role = 'chord'; // no deck to restrain the flange
+      if ((grp === 'vt' || grp === 'dg' || grp === 'ep') && extra && extra.pin === false) role = 'chord'; // end posts / Vierendeel: bending
+      var mm = { a: a, b: b, sec: name, role: role, grp: grp, obj: o.id, yv: ov.yv, side: side || 0 };
+      if (grp === 'st') mm.pin = true;                         // stringers simply supported between cross girders
+      if (ov.xv && s) { var F = memberFrame(mm); if (dot3(F.x, ov.xv) < 0) { mm.a = b; mm.b = a; } }
+      if (extra) Object.keys(extra).forEach(function (k) { mm[k] = extra[k]; });
+      if (mm.a !== a && (mm.relA || mm.relB)) { var t0 = mm.relA; mm.relA = mm.relB; mm.relB = t0; }
+      M.push(mm); made.push(mm); return mm;
+    }
+    var sides = [1, -1], T = {}, Bn = {}, Mid = {};
+    // ---- main trusses / girders ----
+    sides.forEach(function (sd) {
+      var B = [], Tp = [], Md = [];
+      for (var i = 0; i <= np; i++) B.push(P(i * p, sd, 0));
+      if (girder) { for (i = 0; i < np; i++) bm(B[i], B[i + 1], 'mg', sd); Bn[sd] = B; return; }
+      if (form === 'WARREN') for (i = 0; i < np; i++) Tp.push(P((i + 0.5) * p, sd, D));
+      else for (i = 0; i <= np; i++) Tp.push(P(i * p, sd, D));
+      for (i = 0; i < np; i++) bm(B[i], B[i + 1], 'bc', sd);
+      for (i = 0; i < Tp.length - 1; i++) bm(Tp[i], Tp[i + 1], 'tc', sd, topBr ? null : { klOut: 2.5 }); // pony truss: top chord restrained only by U-frames
+      if (form === 'WARREN') {
+        for (i = 0; i < np; i++) { bm(B[i], Tp[i], i === 0 ? 'ep' : 'dg', sd, i === 0 ? { pin: false, endPost: true } : null); bm(Tp[i], B[i + 1], i === np - 1 ? 'ep' : 'dg', sd, i === np - 1 ? { pin: false, endPost: true } : null); }
+      } else {
+        for (i = 0; i <= np; i++) {
+          var endv = i === 0 || i === np;
+          if (form === 'K' && !endv) { Md[i] = P(i * p, sd, D / 2); bm(B[i], Md[i], 'vt', sd, { pin: false }); bm(Md[i], Tp[i], 'vt', sd, { pin: false }); } // continuous through the K node (out-of-plane stability)
+          else bm(B[i], Tp[i], endv ? 'ep' : 'vt', sd, endv || form === 'VIERENDEEL' ? { pin: false, endPost: endv } : null);
+        }
+        for (i = 0; i < np; i++) {
+          var left = i < np / 2;
+          if (form === 'WARREN_V') { if (i % 2 === 0) bm(B[i], Tp[i + 1], 'dg', sd); else bm(Tp[i], B[i + 1], 'dg', sd); }
+          else if (form === 'PRATT') { if (left) bm(Tp[i], B[i + 1], 'dg', sd); else bm(B[i], Tp[i + 1], 'dg', sd); }
+          else if (form === 'HOWE') { if (left) bm(B[i], Tp[i + 1], 'dg', sd); else bm(Tp[i], B[i + 1], 'dg', sd); }
+          else if (form === 'K') { if (left) { bm(Tp[i], Md[i + 1], 'dg', sd); bm(B[i], Md[i + 1], 'dg', sd); } else { bm(Md[i], Tp[i + 1], 'dg', sd); bm(Md[i], B[i + 1], 'dg', sd); } }
+        }
+      }
+      Bn[sd] = B; T[sd] = Tp; Mid[sd] = Md;
+    });
+    // ---- deck: cross girders, stringers, bottom plan bracing ----
+    var B1 = Bn[1], B2 = Bn[-1];
+    for (var i = 0; i <= np; i++) bm(B1[i], B2[i], 'xb', 0);
+    var nStr = o.nStr !== undefined && o.nStr !== '' ? +o.nStr : u0.nStr;
+    for (var k = 1; k <= nStr; k++) { var y = W / 2 - k * W / (nStr + 1); for (i = 0; i < np; i++) bm(P2(i * p, y, 0), P2((i + 1) * p, y, 0), 'st', 0); }
+    for (i = 0; i < np; i++) { if (i % 2 === 0) bm(B1[i], B2[i + 1], 'bb', 0); else bm(B2[i], B1[i + 1], 'bb', 0); }
+    // ---- top struts & top plan bracing (through truss) ----
+    if (!girder && topBr) {
+      var T1 = T[1], T2 = T[-1];
+      for (i = 0; i < T1.length; i++) bm(T1[i], T2[i], 'xt', 0, i === 0 || i === T1.length - 1 ? { pin: false } : null);
+      for (i = 0; i < T1.length - 1; i++) { if (i % 2 === 0) bm(T1[i], T2[i + 1], 'bt', 0); else bm(T2[i], T1[i + 1], 'bt', 0); }
+      // end portals: knee braces end post → top strut
+      if (form !== 'WARREN') [0, np].forEach(function (ie) {
+        sides.forEach(function (sd) { var s0 = ie * p; bm(P(s0, sd, D * 0.72), P2(s0, sd * W / 4, D), 'bt', 0, { knee: true }); });
+      });
+    }
+    // ---- supports ----
+    var sup = o.support || 'bearing', zg = o.gl !== undefined && o.gl !== '' ? +o.gl : (modelRef && modelRef.levels.length ? Math.min.apply(null, modelRef.levels.map(function (l) { return l.z; })) : 0);
+    if (sup === 'trestle' && o.a[2] - zg > 500) {
+      [0, np].forEach(function (ie, e) {
+        var tops = [Bn[1][ie], Bn[-1][ie]], bots = tops.map(function (q) { return [q[0], q[1], zg]; });
+        // the bridge sits on the trestle cap through bearings: no moment transfer at the column top
+        tops.forEach(function (q, j) { bm(bots[j], q, 'tr', 0, { relB: true }); items.push({ kind: 'base', obj: o.id, at: bots[j], desc: 'Trestle base plate', auto: true }); });
+        var H = o.a[2] - zg, nb = Math.max(1, Math.round(H / Math.max(W, 2500)));
+        for (var q = 0; q < nb; q++) {
+          var za = zg + H * q / nb, zb = zg + H * (q + 1) / nb, A1 = [bots[0][0], bots[0][1], za], A2 = [bots[1][0], bots[1][1], za], C1 = [bots[0][0], bots[0][1], zb], C2 = [bots[1][0], bots[1][1], zb];
+          bm(A1, C2, 'bb', 0, { trestle: true }); bm(A2, C1, 'bb', 0, { trestle: true });
+          if (q < nb - 1) bm(C1, C2, 'xt', 0, { trestle: true });
+        }
+      });
+    } else {
+      [[0, 1, [1, 1, 1]], [0, -1, [1, 0, 1]], [np, 1, [0, 1, 1]], [np, -1, [0, 0, 1]]].forEach(function (q) {
+        // fix in global terms: along-bridge restraint uses u, transverse uses n
+        items.push({ kind: 'bearing', obj: o.id, at: Bn[q[1]][q[0]], along: q[2][0], across: q[2][1], desc: (q[2][0] && q[2][1] ? 'Fixed (pinned) bearing' : q[2][0] || q[2][1] ? 'Guided sliding bearing' : 'Free sliding bearing') });
+      });
+    }
+    // ---- physical positions (Tekla-style offsets from the analytical work lines) ----
+    var ext = function (mm, dir) { var s = S.get(mm.sec); if (!s) return 0; return secExtent(s, memberFrame(mm), dir, centroidShift(s)); };
+    var bcTop = 0, tcTop = 0, xbTop = 0, xtTopDz = 0;
+    made.forEach(function (mm) {
+      var s = S.get(mm.sec); if (!s) return;
+      var F = memberFrame(mm), cs = centroidShift(s), off = [F.x[0] * cs[0] + F.y[0] * cs[1], F.x[1] * cs[0] + F.y[1] * cs[1], F.x[2] * cs[0] + F.y[2] * cs[1]];
+      mm.off = off;
+      if (mm.grp === 'bc' || mm.grp === 'mg') bcTop = Math.max(bcTop, ext(mm, Z));
+      if (mm.grp === 'tc') tcTop = Math.max(tcTop, ext(mm, Z));
+    });
+    var xbM = made.filter(function (mm) { return mm.grp === 'xb'; })[0], xtM = made.filter(function (mm) { return mm.grp === 'xt' && !mm.trestle; })[0];
+    var dzXb = xbM ? bcTop - ext(xbM, Z) : 0, dzXt = xtM ? tcTop - ext(xtM, Z) : 0;
+    xbTop = bcTop; // top of cross girders flush with the top of the bottom chord / main girder
+    var stDz = 0, stM = made.filter(function (mm) { return mm.grp === 'st'; })[0];
+    if (stM) stDz = xbTop + ext(stM, [0, 0, -1]); // stringers seated on the cross girders
+    var xbTf = xbM && SEC.xb ? (SEC.xb.tf || 10) : 10, xtTf = xtM && SEC.xt ? (SEC.xt.tf || SEC.xt.t || 8) : 8;
+    made.forEach(function (mm) {
+      if (!mm.off) return; var dz = 0;
+      if (mm.grp === 'xb') dz = dzXb;
+      else if (mm.grp === 'st') dz = stDz;
+      else if (mm.grp === 'xt' && !mm.trestle) dz = dzXt;
+      else if (mm.grp === 'bb' && !mm.trestle) dz = xbTop - xbTf - ext(mm, Z);
+      else if (mm.grp === 'bt' && !mm.knee) dz = tcTop - xtTf - 12 - ext(mm, Z);
+      mm.off = [mm.off[0], mm.off[1], mm.off[2] + dz];
+    });
+    // ---- misc items ----
+    var deckOn = nStr > 0 || (o.use || 'foot') !== 'pipe';
+    items.push({ kind: 'gusset', obj: o.id, n: girder ? 0 : 2 * (np + 1) * 2, desc: 'Truss gusset plates PL12' });
+    if (deckOn) items.push({ kind: 'grating', obj: o.id, area: W * G.L / 1e6, desc: 'Deck grating / chequered plate' });
+    if ((o.hr !== undefined ? o.hr : u0.hr) && !girder) items.push({ kind: 'hr', obj: o.id, len: 2 * G.L / 1000, posts: 2 * (Math.ceil(G.L / 1500) + 1), desc: 'Walkway handrail both sides' });
+    var clad = o.clad !== undefined ? o.clad : u0.clad;
+    if (clad) items.push({ kind: 'sheet', obj: o.id, area: (W + 2 * D) * G.L / 1e6, desc: 'Gallery sheeting (roof + sides)' });
+    items.push({ kind: 'bridge', obj: o.id, desc: (BRIDGE_USES[o.use] || BRIDGE_USES.foot).name + ' ' + (G.L / 1000).toFixed(1) + ' m, ' + BRIDGE_FORMS[form].name, geom: G });
   }
   var ROLES = { runway: 'Crane runway girder', rod: 'Tie / sag rod', floor: 'Floor beam', tie: 'Tie beam', wind: 'Wind girder beam', crossover: 'Cross-over beam', bracing: 'Bracing', strut: 'Strut', joist: 'Joist', stringer: 'Stringer', handrail: 'Handrail', chord: 'Chord', web: 'Web' };
   var PLATES = { base: 'Base plate', cap: 'Cap plate', gusset: 'Gusset plate', stiffener: 'Stiffener', spacer: 'Spacer / packing plate', end: 'End plate', splice: 'Splice plate', fin: 'Fin / cleat plate' };
@@ -7891,8 +8315,9 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     function m(a, b, s, role) { M.push({ a: a, b: b, sec: s, role: role || o.role || o.type, obj: o.id }); }
     var i, n;
     switch (o.type) {
+      case 'bridge': expandBridge(o, M, items); break;
       case 'column':
-        m(o.a, o.b, sec, 'column');
+        m(o.a, o.b, sec, 'column'); M[M.length - 1].rot = o.rot || 0;
         if (o.base !== false) items.push({ kind: 'base', obj: o.id, at: o.a, desc: 'Base plate', auto: true });
         break;
       case 'beam': m(o.a, o.b, sec, o.role || 'floor'); break;
@@ -8115,11 +8540,11 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     B.members.forEach(function (m) {
       var k = m.sec; if (!bySec[k]) bySec[k] = { sec: k, n: 0, len: 0, wt: 0 };
       bySec[k].n++; bySec[k].len += m.L / 1000; bySec[k].wt += m.wt;
-      var mk = m.role + '|' + m.sec + '|' + Math.round(m.L / 5) * 5;
-      if (!marks[mk]) marks[mk] = { role: m.role, sec: m.sec, L: Math.round(m.L / 5) * 5, qty: 0, wt: m.wt };
+      var mk = (m.grp || m.role) + '|' + m.sec + '|' + Math.round(m.L / 5) * 5;
+      if (!marks[mk]) marks[mk] = { role: m.grp || m.role, sec: m.sec, L: Math.round(m.L / 5) * 5, qty: 0, wt: m.wt };
       marks[mk].qty++;
     });
-    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', hrpost: 'HP', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR', runway: 'GG', rod: 'RD' }, cnt = {};
+    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', hrpost: 'HP', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR', runway: 'GG', rod: 'RD', tc: 'TC', bc: 'BC', ep: 'EP', vt: 'V', dg: 'D', xb: 'XG', xt: 'XS', bb: 'BB', bt: 'TB', st: 'SR', mg: 'MG', tr: 'TR' }, cnt = {};
     var mlist = Object.keys(marks).map(function (k) { return marks[k]; }).sort(function (a, b) { return a.role < b.role ? -1 : a.role > b.role ? 1 : b.L - a.L; });
     mlist.forEach(function (x) { var p = pref[x.role] || 'M'; cnt[p] = (cnt[p] || 0) + 1; x.mark = p + cnt[p]; });
     B.items.forEach(function (it) {
@@ -8132,11 +8557,13 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       else if (it.kind === 'turnbuckle') misc.turnbuckles = (misc.turnbuckles || 0) + it.n;
       else if (it.kind === 'rail') { misc.rail = (misc.rail || 0) + it.len; misc.railKg = (misc.railKg || 0) + it.len * it.railKg; }
       else if (it.kind === 'stopper') misc.stoppers = (misc.stoppers || 0) + it.n;
-      else if (it.kind === 'equip' || it.kind === 'crane') { (misc.equipment = misc.equipment || []).push(it.desc); }
+      else if (it.kind === 'bearing') misc.bearings = (misc.bearings || 0) + 1;
+      else if (it.kind === 'sheet') misc.sheeting = (misc.sheeting || 0) + it.area;
+      else if (it.kind === 'equip' || it.kind === 'crane' || it.kind === 'bridge') { (misc.equipment = misc.equipment || []).push(it.desc); }
       else plates.push({ desc: it.desc, L: it.L, B: it.B, t: it.t, wt: (it.L || 0) * (it.B || 0) * (it.t || 0) * 7.85e-6 });
     });
     var secs = Object.keys(bySec).map(function (k) { return bySec[k]; }).sort(function (a, b) { return b.wt - a.wt; });
-    var total = secs.reduce(function (a, s) { return a + s.wt; }, 0) + plates.reduce(function (a, p) { return a + p.wt; }, 0) + (misc.grating || 0) * 35 + (misc.toe || 0) * 4.71 + (misc.hoops || 0) * 5.2 + (misc.treads || 0) * 9 + (misc.gussets || 0) * 6 + (misc.turnbuckles || 0) * 2.5 + (misc.stoppers || 0) * 40;
+    var total = secs.reduce(function (a, s) { return a + s.wt; }, 0) + plates.reduce(function (a, p) { return a + p.wt; }, 0) + (misc.grating || 0) * 35 + (misc.toe || 0) * 4.71 + (misc.hoops || 0) * 5.2 + (misc.treads || 0) * 9 + (misc.gussets || 0) * 6 + (misc.turnbuckles || 0) * 2.5 + (misc.stoppers || 0) * 40 + (misc.bearings || 0) * 60;
     return { sections: secs, marks: mlist, plates: plates, misc: misc, total: total };
   }
 
@@ -8240,12 +8667,20 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
         ec[2] = ze; var eo = addObj(model, { type: 'equipment', a: ec, L: +tk[3] || 2000, B: +tk[4] || 1500, H: +tk[5] || 1500, W: +tk[6] || 20, Wop: +tk[7] || 0, dyn: +tk[8] || 1, name: 'Equipment', support: 'legs4' });
         return '✔ Equipment ' + eo.id + ' (' + eo.W + ' + ' + eo.Wop + ' kN)';
       }
+      case 'BRIDGE': case 'GALLERY': { // BRIDGE <start> <end> <level|z> [FOOT|CONVEYOR|PIPE] [WARREN|WARREN_V|PRATT|HOWE|K|VIERENDEEL|GIRDER] [W] [D]
+        var zb = levelZ(model, tk[3]); if (zb === null) zb = 0; var b1 = P(1, zb), b2 = P(2, zb);
+        if (!b1 || !b2) return '✖ BRIDGE <start> <end> <level|z> [FOOT|CONVEYOR|PIPE] [form] [W mm] [D mm]';
+        b1[2] = b2[2] = zb; var rest = tk.slice(4), use = 'foot', form = null, nums = [];
+        rest.forEach(function (t) { var T = String(t).toUpperCase(); if (/^(FOOT|CONVEYOR|PIPE)/.test(T)) use = T.indexOf('CONV') === 0 ? 'conveyor' : T.indexOf('PIPE') === 0 ? 'pipe' : 'foot'; else if (BRIDGE_FORMS[T]) form = T; else if (!isNaN(+t)) nums.push(+t); });
+        var bo = addObj(model, { type: 'bridge', a: b1, b: b2, use: use, form: form || BRIDGE_USES[use].form, W: nums[0] || BRIDGE_USES[use].W, D: nums[1] || BRIDGE_USES[use].D, support: 'bearing' });
+        return '✔ ' + BRIDGE_USES[use].name + ' ' + bo.id + ' – ' + BRIDGE_FORMS[bo.form].name + ', ' + (dist(b1, b2) / 1000).toFixed(1) + ' m span';
+      }
       case 'CRANE': { // CRANE <rail A start> <rail A end> <level|z> span cap [section]
         var zc = levelZ(model, tk[3]), c1 = P(1, zc || 0), c2 = P(2, zc || 0); if (!c1 || !c2 || zc === null) return '✖ CRANE <railA start> <railA end> <rail level|z> <span mm> <capacity t> [section]';
         c1[2] = c2[2] = zc; var co = addObj(model, { type: 'crane', a: c1, b: c2, span: +tk[4] || 15000, cap: +tk[5] || 10, wheelBase: 3500, hook: 1000, railKg: 30, sec: sec || 'ISMB 500' });
         return '✔ Crane runway ' + co.id + ' – ' + co.cap + ' t, span ' + co.span;
       }
-      case 'HELP': case '?': return 'ROD, EQUIP, CRANE, COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, HANDRAIL (styles ' + Object.keys(HR_STYLES).join('/') + '), PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
+      case 'HELP': case '?': return 'BRIDGE, ROD, EQUIP, CRANE, COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, HANDRAIL (styles ' + Object.keys(HR_STYLES).join('/') + '), PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
     }
     return '✖ Unknown command "' + cmd + '" – type HELP';
   }
@@ -8269,6 +8704,44 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   }
 
   /** sample: industrial crane bay (built-up columns, EOT runway, rod bracing) + equipment platform */
+  /** auto-size failing members: lightest heavier section of the same family (then the next family up);
+   *  bridge objects are sized per member group (top chord, diagonals …). analyseFn(model) → B */
+  var NEXT_FAM = { ISWB: 'WPB', NPB: 'WPB', ISMC: 'ISMB', ISA: '2ISA', ISMB: 'ISWB', ISHB: 'WPB', ISLB: 'ISMB', ISJB: 'ISMB', ISLC: 'ISMC', ISJC: 'ISMC', ISUA: '2ISA', SHS: 'RHS' };
+  function autoSize(model, analyseFn, maxIt) {
+    var changed = 0, B = analyseFn(model);
+    for (var it = 0; it < (maxIt || 40); it++) {
+      var bad = {};
+      B.members.forEach(function (m) {
+        if (!m.res || m.res.util <= 1) return;
+        var o = model.objects.filter(function (x) { return x.id === m.obj; })[0]; if (!o) return;
+        if (o.type === 'bridge') bad[m.obj + '|g|' + m.grp] = 1;
+        else bad[m.obj + '|' + (m.role === 'joist' ? 'joistSec' : m.role === 'web' || m.role === 'strut' ? 'web' : 'sec')] = 1;
+      });
+      var keys = Object.keys(bad); if (!keys.length) break;
+      keys.forEach(function (key) {
+        var p = key.split('|'), o = model.objects.filter(function (x) { return x.id === +p[0]; })[0];
+        var curName = p[1] === 'g' ? bridgeSec(o, p[2]) : (o[p[1]] || o.sec), cur = S.get(curName); if (!cur) return;
+        var list = S.LIB.filter(function (s) { return s.family === cur.family && s.w > cur.w; }).sort(function (a, b) { return a.w - b.w; });
+        if (cur.family === 'BU') { var bh = Math.min(3000, cur.h + 100), btf = Math.min(40, cur.tf + 2), bb2 = Math.min(800, cur.b + 25), btw = Math.max(cur.tw, Math.ceil(bh / 150)); list = [S.get('BU ' + bh + 'x' + bb2 + 'x' + btf + '/' + btw)].filter(Boolean); }
+        if (!list.length && NEXT_FAM[cur.family]) list = S.LIB.filter(function (s) { return s.family === NEXT_FAM[cur.family] && s.w > cur.w * 0.9; }).sort(function (a, b) { return a.w - b.w; });
+        if (!list.length) return;
+        if (p[1] === 'g') { o.secs = o.secs || {}; o.secs[p[2]] = list[0].name; } else o[p[1]] = list[0].name;
+        changed++;
+      });
+      B = analyseFn(model);
+    }
+    return { changed: changed, B: B };
+  }
+  function sampleBridge() {
+    var m = newModel();
+    m.name = 'Conveyor gallery on trestles + pipe bridge';
+    m.grids = { x: [0, 30000], y: [0, 16000], lx: ['1', '2'], ly: ['A', 'B'] };
+    m.levels = [{ name: 'GL', z: 0 }, { name: 'PB', z: 7000 }, { name: 'CG', z: 9000 }];
+    m.settings = { wind: { mode: 'open' } };
+    addObj(m, { type: 'bridge', a: [0, 0, 9000], b: [30000, 0, 9000], use: 'conveyor', form: 'WARREN_V', W: 3500, D: 3000, support: 'trestle', gl: 0 });
+    addObj(m, { type: 'bridge', a: [0, 16000, 7000], b: [18000, 16000, 7000], use: 'pipe', form: 'PRATT', W: 2000, D: 2000, support: 'bearing' });
+    return m;
+  }
   function sampleIndustrial() {
     var m = newModel();
     m.name = 'Industrial crane bay + equipment platform';
@@ -8299,7 +8772,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     ids.forEach(function (id) { var o = model.objects.filter(function (x) { return x.id === id; })[0]; if (!o || o.type !== 'beam') return; addObj(model, { type: 'handrail', a: o.a.slice(), b: o.b.slice(), pts: [o.a.slice(), o.b.slice()], hrStyle: style || 'pipe2', sec: 'CHS 42.4x3.2' }); made++; });
     return made;
   }
-  var api = { sampleIndustrial: sampleIndustrial, craneData: craneData, craneRails: craneRails, equipLegs: equipLegs, beamUnder: beamUnder, runwayDefl: runwayDefl, HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
+  var api = { autoSize: autoSize, sampleBridge: sampleBridge, BRIDGE_USES: BRIDGE_USES, BRIDGE_FORMS: BRIDGE_FORMS, BRIDGE_GROUPS: BRIDGE_GROUPS, oriOptions: oriOptions, memberFrame: memberFrame, memberPhys: memberPhys, centroidShift: centroidShift, bridgeGeom: bridgeGeom, bridgeSec: bridgeSec, secKind: secKind, sampleIndustrial: sampleIndustrial, craneData: craneData, craneRails: craneRails, equipLegs: equipLegs, beamUnder: beamUnder, runwayDefl: runwayDefl, HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
     addObj: addObj, moveObj: moveObj, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
   if (node) module.exports = api; else root.Modeller = api;
 })(this);
@@ -8344,6 +8817,23 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     return { d: Math.hypot(c1[0] - c2[0], c1[1] - c2[1], c1[2] - c2[2]), s: s, t: t, p: c1 };
   }
 
+  /* ---- bridge / gallery loads per member (kN/m = N/mm) ---- */
+  function bridgeClad(o) { var u = MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot; return o.clad !== undefined ? !!o.clad : u.clad; }
+  function bridgeVal(o, k) { var u = MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot; return o[k] !== undefined && o[k] !== '' ? +o[k] : u[k]; }
+  function bridgeLoad(o, m) {
+    var G = MOD.bridgeGeom(o), W = G.W / 1000, p = G.p / 1000, D = G.D / 1000, nStr = bridgeVal(o, 'nStr'), dl = 0, ll = 0;
+    var deck = (o.use || 'foot') === 'pipe' && !nStr ? 0 : 0.6;               // grating / chequered plate + fixings, kN/m²
+    var LLq = bridgeVal(o, 'll'), conv = bridgeVal(o, 'nConv') * bridgeVal(o, 'conv'), convLL = bridgeVal(o, 'nConv') * bridgeVal(o, 'convLL');
+    var roof = o.roof !== undefined ? !!o.roof : (MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot).roof, clad = bridgeClad(o);
+    if (m.trestle || m.grp === 'tr') return { dl: 0, ll: 0 };
+    if (m.grp === 'st') { var tr = W / nStr; dl = deck * tr + conv / nStr; ll = LLq * tr + convLL / nStr; }
+    else if (m.grp === 'xb') { if (!nStr) { dl = deck * p + conv * p / W; ll = LLq * p + convLL * p / W; } dl += bridgeVal(o, 'pipeB') * p / W; }
+    else if (m.grp === 'xt') { if (roof || clad) { dl = 0.15 * p; ll = 0.75 * p; } dl += bridgeVal(o, 'pipeT') * p / W; }
+    else if (m.grp === 'tc' || m.grp === 'bc') { if (clad) dl = 0.15 * D / 2; if (m.grp === 'bc' && (o.hr !== undefined ? o.hr : (MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot).hr)) dl += 0.25; }
+    else if (m.grp === 'mg') { var half = W / 2; dl = deck * half + conv / 2; ll = LLq * half + convLL / 2; dl += bridgeVal(o, 'pipeB') / 2; }
+    return { dl: dl, ll: ll };
+  }
+
   function analyse3d(model) {
     var st = settings(model), B = MOD.analyse(model), Lds = model.loads, warn = [];
     var objById = {}; model.objects.forEach(function (o) { objById[o.id] = o; });
@@ -8358,17 +8848,26 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       nodes.forEach(function (p, ni) { if (ni === m.ni || ni === m.nj) return; var t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy + (p[2] - a[2]) * uz; if (t <= 1 || t >= L - 1) return; var d = Math.hypot(a[0] + ux * t - p[0], a[1] + uy * t - p[1], a[2] + uz * t - p[2]); if (d < 2) ts.push([t, ni]); });
       ts.sort(function (x, y) { return x[0] - y[0]; });
       var chain = [m.ni].concat(ts.map(function (x) { return x[1]; }), [m.nj]), s = S.get(m.sec), o = objById[m.obj] || {};
-      var pin = m.role === 'bracing' || m.role === 'web' || m.role === 'rod' || m.role === 'runway' || (st.joints === 'pinned' && BEAMS[m.role]);
+      var pin = m.pin !== undefined ? m.pin : (m.role === 'bracing' || m.role === 'web' || m.role === 'rod' || m.role === 'runway' || (st.joints === 'pinned' && BEAMS[m.role]));
+      var yref = (m.yv || o.type === 'bridge') ? MOD.memberFrame(m).y : null;
       m.elems = [];
       for (var i = 0; i < chain.length - 1; i++) {
-        elems.push({ i: chain[i], j: chain[i + 1], A: s.A, Iz: s.Iz, Iy: s.Iy || s.Iz, J: s.It || s.A * Math.pow(s.tf || 5, 2) / 3, rot: (o.rot || 0) * Math.PI / 180, pin: pin, mem: m });
+        var rel = (m.relA && i === 0) || (m.relB && i === chain.length - 2) ? { i: !!(m.relA && i === 0), j: !!(m.relB && i === chain.length - 2) } : null;
+        elems.push({ rel: rel, i: chain[i], j: chain[i + 1], A: s.A, Iz: s.Iz, Iy: s.Iy || s.Iz, J: s.It || s.A * Math.pow(s.tf || 5, 2) / 3, rot: (o.rot || 0) * Math.PI / 180, yref: yref, pin: pin, mem: m });
         m.elems.push(elems.length - 1);
       }
     });
     // supports: lowest end of every column at the lowest level of that column stack
     var fix = {}, zmin = Math.min.apply(null, nodes.map(function (p) { return p[2]; }));
     sm.forEach(function (m) { if (m.role !== 'column') return; var lo = m.a[2] <= m.b[2] ? m.ni : m.nj; if (Math.abs(nodes[lo][2] - zmin) < 1 || !elems.some(function (e) { return e.mem.role === 'column' && (e.j === lo || e.i === lo) && e.mem !== m; })) fix[lo] = st.base === 'fixed' ? [1, 1, 1, 1, 1, 1] : [1, 1, 1, 0, 0, 0]; });
-    if (!Object.keys(fix).length) throw new Error('No column bases found – add columns.');
+    var bearings = [];
+    B.items.forEach(function (it) {
+      if (it.kind !== 'bearing') return; var ni = key[Math.round(it.at[0]) + ',' + Math.round(it.at[1]) + ',' + Math.round(it.at[2])]; if (ni === undefined) return;
+      var G = MOD.bridgeGeom(objById[it.obj]), ux = Math.abs(G.u[0]) >= Math.abs(G.u[1]);
+      var fx = [0, 0, 1, 0, 0, 0]; if (it.along) fx[ux ? 0 : 1] = 1; if (it.across) fx[ux ? 1 : 0] = 1;
+      fix[ni] = fx; bearings.push({ obj: it.obj, node: ni, desc: it.desc });
+    });
+    if (!Object.keys(fix).length) throw new Error('No column bases or bearings found – add columns.');
     // connected components without supports (free-standing stairs, walkways…): support them so the model solves
     var adjN = nodes.map(function () { return []; }); elems.forEach(function (e) { adjN[e.i].push(e.j); adjN[e.j].push(e.i); });
     var comp = new Array(nodes.length).fill(-1), nc = 0;
@@ -8410,6 +8909,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       else if (m.role === 'floor' || m.role === 'joist') { var tr = o.type === 'platform' ? (o.joist || 1000) / 1000 : 2.0; dl = Lds.floorDL * tr; ll = Lds.floorLL * tr; }
       else if (m.role === 'stringer') { var wd = (o.width || 1000) / 2000; ll = (o.type === 'stair' ? Lds.stairLL : Lds.walkLL) * wd; dl = 0.5; }
       if (m.role === 'runway') dl = ((+o.railKg || 30) * 9.81e-3) + 0.3; // rail + clips/walkway allowance, kN/m
+      if (o.type === 'bridge') { var bl = bridgeLoad(o, m); dl = bl.dl; ll = bl.ll; }
       cases.DL.udl.push({ e: ei, q: [0, 0, -(sw + dl)] });
       if (ll) cases.LL.udl.push({ e: ei, q: [0, 0, -ll] });
       el.dl = sw + dl; el.ll = ll;
@@ -8417,7 +8917,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       var Wt = (sw + dl + frac * ll) * Lm / 1000; // kN
       if (m.role === 'column') { addW(a[2], Wt / 2); addW(b[2], Wt / 2); } else addW((a[2] + b[2]) / 2, Wt);
       // wind (open frame: force coefficient on projected depth)
-      if (st.wind.on && st.wind.mode === 'open') {
+      if (st.wind.on && st.wind.mode === 'open' && !(o.type === 'bridge' && bridgeClad(o) && !m.trestle)) {
         var zc = (a[2] + b[2]) / 2, vz = st.wind.Vb * k2(zc, st.wind.terrain), pz = 0.6 * vz * vz / 1e6; // N/mm²
         var dproj = Math.max(s.h || 50, s.b || 50), ux = (b[0] - a[0]) / Lm, uy = (b[1] - a[1]) / Lm;
         var qx = st.wind.Cf * st.wind.shield * pz * dproj * Math.sqrt(Math.max(0, 1 - ux * ux)), qy = st.wind.Cf * st.wind.shield * pz * dproj * Math.sqrt(Math.max(0, 1 - uy * uy));
@@ -8437,6 +8937,20 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
         if (Math.abs(p[1] - Y1) < 5) cases.WY.udl.push({ e: ei, q: [0, 0.5 * pz * trib(xs, p[0]), 0] });
       });
     }
+    // ---- enclosed galleries: wind on the sheeting (force coefficient 1.3 on the projected depth) ----
+    var bridges = model.objects.filter(function (o) { return o.type === 'bridge'; });
+    if (st.wind.on) bridges.forEach(function (o) {
+      if (!bridgeClad(o)) return; var G = MOD.bridgeGeom(o), Dtot = G.D + 400;
+      ['WX', 'WY'].forEach(function (wc) {
+        var dvec = wc === 'WX' ? [1, 0, 0] : [0, 1, 0], c = G.n[0] * dvec[0] + G.n[1] * dvec[1]; if (Math.abs(c) < 0.1) return;
+        var sdW = c > 0 ? -1 : 1; // windward truss
+        elems.forEach(function (el, ei) {
+          var m = el.mem; if (m.obj !== o.id || (m.grp !== 'tc' && m.grp !== 'bc') || m.side !== sdW) return;
+          var zc = (nodes[el.i][2] + nodes[el.j][2]) / 2, vz = st.wind.Vb * k2(zc, st.wind.terrain), pz = 0.6 * vz * vz / 1e6, q = 1.3 * pz * Dtot / 2 * c;
+          cases[wc].udl.push({ e: ei, q: [G.n[0] * q, G.n[1] * q, 0] });
+        });
+      });
+    });
     // ---- equipment: legs on beams (DL = empty, LL = contents + dynamic increment), wind on the vessel/skid ----
     var equip = [];
     B.items.forEach(function (it) {
@@ -8552,6 +9066,19 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     var colAtNode0 = {}; sm.forEach(function (m) { if (m.role === 'column') m.elems.forEach(function (ei) { colAtNode0[elems[ei].i] = 1; colAtNode0[elems[ei].j] = 1; }); });
     var ptAt = {}; Object.keys(cases).forEach(function (c) { (cases[c].point || []).forEach(function (p) { var l = ptAt[p.e] = ptAt[p.e] || []; if (l.indexOf(p.a) < 0) l.push(p.a); }); });
     function elemForces(ei, x) { var o = {}; Object.keys(cases).forEach(function (c) { o[c] = A3.forcesAt(res[c].elems[ei], elems[ei], x); }); return o; }
+    // ---- bridge / gallery: overall deflection of the bottom chord (or main girders) under live load ----
+    var bridgeRes = {};
+    bridges.forEach(function (o) {
+      var G = MOD.bridgeGeom(o), rows = [];
+      sm.forEach(function (m) { if (m.obj !== o.id || (m.grp !== 'bc' && m.grp !== 'mg')) return; [m.ni, m.nj].forEach(function (ni) { var p = nodes[ni], s0 = (p[0] - o.a[0]) * G.u[0] + (p[1] - o.a[1]) * G.u[1]; rows.push({ s: s0, ni: ni, side: m.side }); }); });
+      var dmax = 0, dmaxT = 0;
+      [1, -1].forEach(function (sd) {
+        var r = rows.filter(function (x) { return x.side === sd; }).sort(function (a, b) { return a.s - b.s; }); if (r.length < 2) return;
+        var a0 = r[0], a1 = r[r.length - 1], zA = res.LL.disp[a0.ni][2], zB = res.LL.disp[a1.ni][2], tA = res.DL.disp[a0.ni][2] + res.LL.disp[a0.ni][2], tB = res.DL.disp[a1.ni][2] + res.LL.disp[a1.ni][2];
+        r.forEach(function (x) { var f = (x.s - a0.s) / ((a1.s - a0.s) || 1); dmax = Math.max(dmax, Math.abs(res.LL.disp[x.ni][2] - (zA + (zB - zA) * f))); dmaxT = Math.max(dmaxT, Math.abs(res.DL.disp[x.ni][2] + res.LL.disp[x.ni][2] - (tA + (tB - tA) * f))); });
+      });
+      bridgeRes[o.id] = { obj: o.id, use: o.use || 'foot', form: G.form, L: G.L, W: G.W, D: G.D, panels: G.np, dLL: dmax, dTot: dmaxT, lim: G.L / 600, camber: Math.round(dmaxT - dmax) };
+    });
     sm.forEach(function (m) {
       var s = S.get(m.sec), worst = null, st5 = [];
       m.elems.forEach(function (ei) { var L = res.DL.elems[ei].L; [0, 0.25, 0.5, 0.75, 1].forEach(function (t) { st5.push({ ei: ei, f: elemForces(ei, L * t) }); }); (ptAt[ei] || []).forEach(function (a) { st5.push({ ei: ei, f: elemForces(ei, a) }); }); });
@@ -8566,7 +9093,9 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
           var col = m.role === 'column', KL = col ? st.K * segL : segL, LLT = col || m.role === 'runway' ? segL : (m.role === 'floor' || m.role === 'joist' || m.role === 'stringer' ? 0 : segL);
           var Ndes = (N < -1 ? N : Nt) / 1e3, incidental = !col && (BEAMS[m.role] || m.role === 'runway') && Ndes < 0 && -Ndes < 0.04 * s.A * 250 / 1.1 / 1e3;
           // beams: small frame-action axial (< 4 % of squash load) does not make them struts – designed for bending (axial added to section check margin)
-          r = DS.beamColumn(s, 'E250', { N: incidental ? 0.0001 : Ndes, Mz: Mz / 1e6 * (incidental ? 1 + (-Ndes) / (s.A * 250 / 1.1 / 1e3) : 1), My: My / 1e6, V: V / 1e3 }, { KLz: KL, KLy: KL, LLT: LLT, slLimit: col ? 180 : (m.role === 'tie' ? 350 : 0) });
+          var KLz2 = KL, KLy2 = KL;
+          if (m.klOut) { var Fm = MOD.memberFrame(m), Gb = MOD.bridgeGeom(objById[m.obj]); if (Math.abs(Fm.y[0] * Gb.n[0] + Fm.y[1] * Gb.n[1]) > 0.7) KLz2 = KL * m.klOut; else KLy2 = KL * m.klOut; }
+          r = DS.beamColumn(s, 'E250', { N: incidental ? 0.0001 : Ndes, Mz: Mz / 1e6 * (incidental ? 1 + (-Ndes) / (s.A * 250 / 1.1 / 1e3) : 1), My: My / 1e6, V: V / 1e3 }, { KLz: KLz2, KLy: KLy2, LLT: LLT, slLimit: col ? 180 : (m.role === 'tie' ? 350 : 0) });
           if (incidental) r.checks.push({ name: 'Axial (incidental, < 4 % Nd)', clause: 'cl 9.3.1', demand: -Ndes, capacity: s.A * 250 / 1.1 / 1e3, unit: 'kN', ratio: -Ndes / (s.A * 250 / 1.1 / 1e3), note: 'bending moment increased by P/Nd' });
           r.forces = { N: Ndes, Mz: Mz / 1e6, My: My / 1e6, V: V / 1e3 };
         }
@@ -8591,6 +9120,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
         worst.util = Math.max(worst.util, dmax / lim);
       }
       if (m.role === 'runway' && s.Iz) { var cdx = (cranes.filter(function (c) { return c.obj === m.obj; })[0] || {}).data; if (cdx) { var dv = MOD.runwayDefl(cdx.Pmax, cdx.c, m.L, s.Iz), lv = m.L / 750; worst.checks.push({ name: 'Deflection L/750 (crane wheels, service)', clause: 'Table 6', demand: dv, capacity: lv, unit: 'mm', ratio: dv / lv, note: 'two wheels symmetric about mid-span' }); worst.util = Math.max(worst.util, dv / lv); } }
+      if ((m.grp === 'bc' || m.grp === 'mg') && bridgeRes[m.obj]) { var br = bridgeRes[m.obj]; worst.checks.push({ name: 'Bridge deflection LL (span/600)', clause: 'IS 800 Table 6 / practice', demand: br.dLL, capacity: br.lim, unit: 'mm', ratio: br.dLL / br.lim, note: 'overall truss/girder sag under live load, span ' + Math.round(br.L) + ' mm' }); worst.util = Math.max(worst.util, br.dLL / br.lim); }
       m.res = worst; m.Mu = worst.forces ? worst.forces.Mz : 0; m.Vu = worst.forces ? worst.forces.V : 0; m.udl = elems[m.elems[0]].dl + elems[m.elems[0]].ll; m.span = m.L;
       if (m.role === 'column') m.P = worst.forces ? Math.abs(Math.min(worst.forces.N, 0)) : 0;
     });
@@ -8646,7 +9176,9 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       clashes.push({ a: A, b: Bm, d: sd2.d, at: sd2.p });
       if (clashes.length > 200) break;
     }
-    B.d3 = { cranes: cranes, crCases: crCases, equipment: equip.map(function (q) { return { obj: q.it.obj, legsOnBeams: q.hits.filter(Boolean).length, legs: q.it.legs.length, W: q.it.W, Wop: q.it.Wop, dyn: q.it.dyn }; }), rodsOff: rodOff, settings: st, nodes: nodes.length, elems: elems.length, combos: combos, pdelta: pdelta, drift: drift, bases: bases, joints: joints, jointTypes: jointTypes, clashes: clashes,
+    if (bridges.some(function (o) { return o.topBr === false && o.form !== 'GIRDER'; })) warn.push('Open-top (pony) truss: top chord out-of-plane buckling length taken as 2.5 × panel (U-frame restraint by cross girders and verticals) – check the U-frame stiffness.');
+    Object.defineProperty(B, '_fe', { value: { res: res, elems: elems, nodes: nodes, cases: cases, fix: fix }, enumerable: false });
+    B.d3 = { bridges: Object.keys(bridgeRes).map(function (k) { return bridgeRes[k]; }), bearings: bearings, cranes: cranes, crCases: crCases, equipment: equip.map(function (q) { return { obj: q.it.obj, legsOnBeams: q.hits.filter(Boolean).length, legs: q.it.legs.length, W: q.it.W, Wop: q.it.Wop, dyn: q.it.dyn }; }), rodsOff: rodOff, settings: st, nodes: nodes.length, elems: elems.length, combos: combos, pdelta: pdelta, drift: drift, bases: bases, joints: joints, jointTypes: jointTypes, clashes: clashes,
       seismic: { Ah: Ah, T: Tn, W: Wtot, VB: VB, Q: Q }, warnings: warn, bandwidth: res._bw, dof: res._n };
     B.util = Math.max(0, Math.max.apply(null, B.members.filter(function (m) { return m.res; }).map(function (m) { return m.res.util; }).concat([0])));
     return B;
@@ -8674,14 +9206,14 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   var TOOLS = [
     ['select', '⬚', 'Select (click, Shift = add)'], ['column', '▮', 'Column'], ['beam', '━', 'Floor beam'], ['tie', '┅', 'Tie beam'], ['crossover', '⤫', 'Cross-over beam'], ['bracing', '╲', 'Bracing (draw in elevation)'],
     ['truss', '△', 'Truss'], ['windgirder', '⧖', 'Wind girder'], ['platform', '▦', 'Platform (2 corners)'], ['walkway', '═', 'Walkway'], ['stair', '⫽', 'Staircase (bottom → top)'], ['ladder', '☰', 'Cage ladder'], ['handrail', '╤', 'Handrail (click points, double-click / Enter to finish)'], ['plate', '▭', 'Plate (base / gusset / spacer / stiffener…)'],
-    ['rod', '⟋', 'Tie / sag / bracing rod (tension only)'], ['equipment', '⬛', 'Equipment on beams (click centre at support level)'], ['crane', '⇶', 'EOT crane runway (rail A start → end, at the To level)'],
+    ['rod', '⟋', 'Tie / sag / bracing rod (tension only)'], ['equipment', '⬛', 'Equipment on beams (click centre at support level)'], ['crane', '⇶', 'EOT crane runway (rail A start → end, at the To level)'], ['bridge', '🌉', 'Bridge / gallery (support A → support B, at the To level)'],
     ['move', '✥', 'Move (base point → destination)'], ['copy', '⧉', 'Copy (base point → destination, repeat)'], ['offset', '⇉', 'Offset selected beam'], ['mirror', '⇋', 'Mirror selected about a grid line'], ['delete', '✖', 'Delete selected']
   ];
-  var CLICKS = { rod: 2, equipment: 1, crane: 2, column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
+  var CLICKS = { bridge: 2, rod: 2, equipment: 1, crane: 2, column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
 
   var model = load(), hist = new Modeller.History(model), sel = [], tool = 'select', picks = [], B = null, BOMR = null, SH = [], curSheet = 0;
   var hrStyle = 'pipe2', ortho = false, lastMouse = null;
-  var view = { mode: 'plan', level: 1, axis: 'y', gi: 0, from: 0, to: 1 }, vb = null, colourUtil = false, out = 'res', cmdHist = [], hidx = -1, v3 = null, inited = false;
+  var view = { mode: 'plan', level: 1, axis: 'y', gi: 0, from: 0, to: 1 }, vb = null, colourUtil = false, out = 'res', cmdHist = [], hidx = -1, v3 = null, inited = false, solid = localStorage.getItem('is-mod-solid') !== '0';
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.objects) return s; } catch (e) { } return Modeller.sample(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(model)); } catch (e) { } }
   function commit() { hist.push(model); save(); recompute(); }
@@ -8757,6 +9289,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     var U = line.trim().toUpperCase();
     if (U === 'UNDO' || U === 'U') { undo(); return; } if (U === 'REDO') { redo(); return; }
     if (U === 'SAMPLE IND' || U === 'SAMPLE2') { model = Modeller.sampleIndustrial(); sel = []; vb = null; commit(); render(); log('✔ Industrial sample loaded: crane bay with built-up columns, EOT runway, rod bracing, equipment platform'); return; }
+    if (U === 'SAMPLE BRIDGE' || U === 'SAMPLE3') { model = Modeller.sampleBridge(); sel = []; vb = null; var rz = Modeller.autoSize(model, function () { recompute(); return B; }); commit(); render(); log('✔ Bridge sample loaded and auto-sized (' + rz.changed + ' section changes, max util ' + fx(B.util) + '): 30 m conveyor gallery on trestles + 18 m pipe bridge on bearings. Select one and open the designer.'); return; }
     if (U === 'SAMPLE') { model = Modeller.sample(); sel = []; commit(); render(); log('✔ Sample structure loaded'); return; }
     if (U === 'NEW') { model = Modeller.newModel(); sel = []; commit(); render(); return; }
     var last = picks.length ? picks[picks.length - 1] : null;
@@ -8798,9 +9331,18 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   function draw() {
     var host = $('#mView'); if (!host) return;
     if (view.mode === '3d') {
-      host.innerHTML = '<div class="cadbar" style="border-radius:0"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Side</button><button class="small primary" id="m3Ifc" title="IFC4 BIM model">⬇ IFC (BIM)</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · selected objects in cyan</span></div><canvas id="m3d" class="c3d" style="height:560px"></canvas>';
+      host.innerHTML = '<div class="cadbar" style="border-radius:0"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Side</button><label class="small" title="Draw members with their true section shape, orientation and offsets (like Tekla rendered view)"><input type="checkbox" id="m3Solid"' + (solid ? ' checked' : '') + '> Solid sections</label><button class="small primary" id="m3Ifc" title="IFC4 BIM model">⬇ IFC (BIM)</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · selected objects in cyan</span></div><canvas id="m3d" class="c3d" style="height:560px"></canvas>';
       if ($('#m3Ifc')) $('#m3Ifc').onclick = exportIfc;
-      var segs = B.members.map(function (m) { var on = sel.indexOf(m.obj) >= 0; return { a: [m.a[0], m.a[2], m.a[1]], b: [m.b[0], m.b[2], m.b[1]], c: on ? '#00e5ff' : colourUtil && m.res ? ucol(m.res.util) : (ROLECOL[m.role] || '#9fc3ff'), w: m.role === 'column' || m.role === 'floor' ? 2.5 : 1.3 }; });
+      if ($('#m3Solid')) $('#m3Solid').onchange = function () { solid = this.checked; localStorage.setItem('is-mod-solid', solid ? '1' : '0'); var st = v3 && { yaw: v3.yaw, pitch: v3.pitch, zoom: v3.zoom, pan: v3.pan }; draw(); if (st && v3) { v3.yaw = st.yaw; v3.pitch = st.pitch; v3.zoom = st.zoom; v3.pan = st.pan; v3.draw(); } };
+      var segs = [], polys = [], vmap = function (p) { return [p[0], p[2], p[1]]; };
+      B.members.forEach(function (m) {
+        var on = sel.indexOf(m.obj) >= 0, col = on ? '#00e5ff' : colourUtil && m.res ? ucol(m.res.util) : (ROLECOL[m.role] || '#9fc3ff');
+        var sx = solid && window.Sections && Sections.get(m.sec), done = false;
+        if (sx && Modeller.memberFrame && View3D.memberFaces) {
+          try { var ol = Sections.outline(sx), F = Modeller.memberFrame(m), ph = Modeller.memberPhys(m); if (ol && ol.polys && ol.polys.length) { Array.prototype.push.apply(polys, View3D.memberFaces(ol, F, ph.a, ph.b, col, vmap)); done = true; } } catch (e) { done = false; }
+        }
+        if (!done) segs.push({ a: [m.a[0], m.a[2], m.a[1]], b: [m.b[0], m.b[2], m.b[1]], c: col, w: m.role === 'column' || m.role === 'floor' ? 2.5 : 1.3 });
+      });
       B.items.forEach(function (it) {
         var on = sel.indexOf(it.obj) >= 0;
         if (it.kind === 'equip') {
@@ -8818,7 +9360,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
           var hk = pt(sm, cr); segs.push({ a: hk, b: [hk[0], hk[1] - 2500, hk[2]], c: '#ff6b6b', w: 1 });
         }
       });
-      v3 = new View3D($('#m3d'), segs, { label: model.name + ' – ' + B.members.length + ' members, ' + fx(BOMR.total / 1000, 2) + ' t' });
+      v3 = new View3D($('#m3d'), segs, { polys: polys, label: model.name + ' – ' + B.members.length + ' members, ' + fx(BOMR.total / 1000, 2) + ' t' });
       $$('#mView [data-p]').forEach(function (x) { x.onclick = function () { v3.preset(x.getAttribute('data-p')); }; });
       return;
     }
@@ -8961,6 +9503,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       case 'rod': o = { type: 'rod', a: a, b: b, sec: 'ROD 20 dia' }; break;
       case 'equipment': o = { type: 'equipment', a: [a[0], a[1], view.mode === 'plan' ? lvl(view.level).z : a[2]], L: 2000, B: 1500, H: 1500, W: 20, Wop: 10, dyn: 1, name: 'Equipment', support: 'legs4' }; break;
       case 'crane': { var zr = view.mode === 'plan' ? zt : a[2]; o = { type: 'crane', a: [a[0], a[1], zr], b: [b[0], b[1], zr], span: 15000, cap: 10, wheelBase: 3500, hook: 1000, railKg: 30, sec: 'ISMB 500' }; break; }
+      case 'bridge': { var zb = view.mode === 'plan' ? zt : a[2], zb2 = view.mode === 'plan' ? zt : b[2]; o = { type: 'bridge', a: [a[0], a[1], zb], b: [b[0], b[1], zb2], use: 'foot', support: 'bearing', secs: {}, ori: {} }; break; }
       case 'handrail': o = { type: 'handrail', a: picks[0], b: picks[picks.length - 1], pts: picks.slice(), hrStyle: hrStyle }; break;
       case 'move': case 'copy': {
         var d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -8969,7 +9512,111 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
         log('✔ ' + tool + ' by ' + d.map(Math.round).join(', ')); commit(); draw(); props(); return;
       }
     }
-    if (o) { Modeller.addObj(model, o); sel = [o.id]; log('✔ ' + Modeller.TYPES[o.type].name + ' ' + o.id + ' placed'); commit(); draw(); props(); }
+    if (o) { Modeller.addObj(model, o); sel = [o.id]; log('✔ ' + Modeller.TYPES[o.type].name + ' ' + o.id + ' placed'); commit(); draw(); props(); if (o.type === 'bridge') bridgeDesigner(o); }
+  }
+
+  /* ---------------- bridge / gallery designer ---------------- */
+  function hull2(P) {
+    P = P.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    if (P.length < 3) return P;
+    var cr = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }, lo = [], up = [];
+    P.forEach(function (p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+    for (var i = P.length - 1; i >= 0; i--) { var p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    up.pop(); lo.pop(); return lo.concat(up);
+  }
+  var GRPCOL = { tc: '#ffd166', bc: '#ffd166', ep: '#f4a261', vt: '#ffe8a3', dg: '#ffe8a3', xb: '#ffb347', xt: '#c38bff', bb: '#ff5d8f', bt: '#ff5d8f', st: '#ff9f43', mg: '#ffb347', tr: '#5aa9ff' };
+  /** true-to-scale end view (cross-section) of a bridge at mid-span: cut members drawn with their real profile, in-plane members as silhouettes */
+  function bridgeSection(o) {
+    var G = Modeller.bridgeGeom(o), np = G.np, sc = Math.round(np / 2) * G.p, u = G.u, n = G.n, polys = [], tol = Math.max(5, G.p * 0.02);
+    var org = [o.a[0] + u[0] * sc, o.a[1] + u[1] * sc, o.a[2] + u[2] * sc];
+    var pr = function (P) { var d = [P[0] - org[0], P[1] - org[1], P[2] - org[2]]; return [d[0] * n[0] + d[1] * n[1], d[2]]; };
+    var st = function (P) { return (P[0] - o.a[0]) * u[0] + (P[1] - o.a[1]) * u[1] + (P[2] - o.a[2]) * u[2]; };
+    B.members.filter(function (m) { return m.obj === o.id && !m.trestle && m.grp !== 'tr'; }).forEach(function (m) {
+      var s = Sections.get(m.sec); if (!s) return;
+      var ol = Sections.outline(s), F = Modeller.memberFrame(m), ph = Modeller.memberPhys(m), along = Math.abs(F.z[0] * u[0] + F.z[1] * u[1] + F.z[2] * u[2]);
+      var sa = st(ph.a), sb = st(ph.b), lo = Math.min(sa, sb), hi = Math.max(sa, sb), col = GRPCOL[m.grp] || '#9fc3ff';
+      var at = function (base, q) { return [base[0] + q[0] * F.x[0] + q[1] * F.y[0], base[1] + q[0] * F.x[1] + q[1] * F.y[1], base[2] + q[0] * F.x[2] + q[1] * F.y[2]]; };
+      if (along > 0.95) {
+        if (!(lo <= sc + 0.5 && hi > sc + 0.5)) return;                                  // longitudinal member cut by the section plane
+        var t = (sc - sa) / ((sb - sa) || 1), base = [ph.a[0] + (ph.b[0] - ph.a[0]) * t, ph.a[1] + (ph.b[1] - ph.a[1]) * t, ph.a[2] + (ph.b[2] - ph.a[2]) * t];
+        ol.polys.forEach(function (pl) { polys.push({ pts: pl.map(function (q) { return pr(at(base, q)); }), c: col, cut: true, g: m.grp, sec: m.sec }); });
+      } else if (along < 0.2 && Math.abs((sa + sb) / 2 - sc) < tol + 400) {             // member lying in the section plane: silhouette
+        ol.polys.forEach(function (pl) { var P = []; pl.forEach(function (q) { P.push(pr(at(ph.a, q))); P.push(pr(at(ph.b, q))); }); polys.push({ pts: hull2(P), c: col, cut: false, g: m.grp, sec: m.sec }); });
+      }
+    });
+    if (!polys.length) return '<p class="muted small">No section to draw.</p>';
+    var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+    polys.forEach(function (p) { p.pts.forEach(function (q) { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); }); });
+    var deckTop = -1e9; polys.forEach(function (p) { if (p.g === 'st' || p.g === 'xb' || p.g === 'mg') p.pts.forEach(function (q) { if (Math.abs(q[0]) < G.W / 2 - 50 || p.g === 'st') deckTop = Math.max(deckTop, q[1]); }); });
+    var useD = Modeller.BRIDGE_USES[o.use || 'foot'] || Modeller.BRIDGE_USES.foot, hr = o.hr !== undefined ? o.hr : useD.hr, roof = o.roof !== undefined ? o.roof : useD.roof, clad = o.clad !== undefined ? o.clad : useD.clad;
+    if (hr && G.form !== 'GIRDER') mxy = Math.max(mxy, deckTop + 1100);
+    var pad = Math.max(mxx - mnx, mxy - mny) * 0.16 + 300, vx = mnx - pad, vy = -(mxy + pad), vw = mxx - mnx + 2 * pad, vh = mxy - mny + 2 * pad, fs = Math.max(vw, vh) / 42;
+    var h = ['<svg class="bd-sec" viewBox="' + [vx, vy, vw, vh].map(Math.round).join(' ') + '" xmlns="http://www.w3.org/2000/svg"><rect x="' + vx + '" y="' + vy + '" width="' + vw + '" height="' + vh + '" fill="#0d1218"/>'];
+    h.push('<line x1="' + vx + '" y1="0" x2="' + (vx + vw) + '" y2="0" stroke="#2f6b5a" stroke-dasharray="' + fs + ' ' + fs / 2 + '" vector-effect="non-scaling-stroke"/><line x1="0" y1="' + vy + '" x2="0" y2="' + (vy + vh) + '" stroke="#7a2a3a" stroke-dasharray="' + fs * 1.5 + ' ' + fs / 3 + ' ' + fs / 4 + ' ' + fs / 3 + '" vector-effect="non-scaling-stroke"/>');
+    polys.sort(function (a, b) { return (a.cut ? 1 : 0) - (b.cut ? 1 : 0); }).forEach(function (p) {
+      h.push('<polygon points="' + p.pts.map(function (q) { return q[0].toFixed(1) + ',' + (-q[1]).toFixed(1); }).join(' ') + '" fill="' + (p.cut ? p.c : p.c + '40') + '" stroke="' + p.c + '" stroke-width="1" vector-effect="non-scaling-stroke"><title>' + esc(p.g + ' – ' + p.sec) + '</title></polygon>');
+    });
+    if (deckTop > -1e8 && ((o.use || 'foot') !== 'pipe' || +o.nStr > 0)) { h.push('<rect x="' + (-G.W / 2 + 80) + '" y="' + (-deckTop - 30) + '" width="' + (G.W - 160) + '" height="30" fill="#6b7280" stroke="#9aa3ad" vector-effect="non-scaling-stroke"><title>Grating / deck 30</title></rect>'); }
+    if (hr && G.form !== 'GIRDER') [-1, 1].forEach(function (sd) { var x = sd * (G.W / 2 - 120); h.push('<path d="M' + x + ' ' + (-deckTop) + ' V' + (-deckTop - 1100) + ' M' + (x - sd * 60) + ' ' + (-deckTop - 1100) + ' H' + (x + sd * 0) + ' M' + x + ' ' + (-deckTop - 550) + ' h' + (-sd * 40) + '" stroke="#9be15d" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"><title>Handrail 1100 (IS 3696)</title></path>'); });
+    if ((roof || clad) && G.form !== 'GIRDER') h.push('<path d="M' + (-G.W / 2 - 150) + ' ' + (-G.D - 250) + ' L0 ' + (-G.D - 250 - G.W * 0.05) + ' L' + (G.W / 2 + 150) + ' ' + (-G.D - 250) + '" stroke="#8fd3ff" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"><title>Roof sheeting</title></path>');
+    if (clad && G.form !== 'GIRDER') [-1, 1].forEach(function (sd) { var x = sd * (Math.max(mxx, -mnx) + 40); h.push('<line x1="' + x + '" y1="' + (-G.D - 250) + '" x2="' + x + '" y2="' + (-mny + 0) + '" stroke="#8fd3ff" stroke-dasharray="' + fs / 2 + ' ' + fs / 3 + '" vector-effect="non-scaling-stroke"><title>Side cladding</title></line>'); });
+    // dimensions: W (work lines) and D
+    var dy = -(mny - pad * 0.45), tk = fs * 0.4;
+    h.push('<g stroke="#ffb3c0" fill="#ffb3c0" font-size="' + fs + '" text-anchor="middle"><line x1="' + (-G.W / 2) + '" y1="' + dy + '" x2="' + (G.W / 2) + '" y2="' + dy + '" vector-effect="non-scaling-stroke"/>' +
+      [-G.W / 2, G.W / 2].map(function (x) { return '<line x1="' + (x - tk) + '" y1="' + (dy + tk) + '" x2="' + (x + tk) + '" y2="' + (dy - tk) + '" vector-effect="non-scaling-stroke"/>'; }).join('') +
+      '<text x="0" y="' + (dy + fs * 1.2) + '" stroke="none">W = ' + Math.round(G.W) + ' (work lines)</text>');
+    if (G.form !== 'GIRDER') { var dx = mxx + pad * 0.45; h.push('<line x1="' + dx + '" y1="0" x2="' + dx + '" y2="' + (-G.D) + '" vector-effect="non-scaling-stroke"/>' + [0, -G.D].map(function (y) { return '<line x1="' + (dx - tk) + '" y1="' + (y + tk) + '" x2="' + (dx + tk) + '" y2="' + (y - tk) + '" vector-effect="non-scaling-stroke"/>'; }).join('') + '<text x="' + (dx + fs * 0.4) + '" y="' + (-G.D / 2) + '" stroke="none" transform="rotate(-90 ' + (dx + fs * 0.4) + ' ' + (-G.D / 2) + ')">D = ' + Math.round(G.D) + '</text>'); }
+    h.push('</g><text x="' + (vx + fs * 0.5) + '" y="' + (vy + fs * 1.3) + '" font-size="' + fs * 0.9 + '" fill="#9fb0c3">Section at mid-span (s = ' + Math.round(sc) + ') · looking along the bridge · cut members solid</text></svg>');
+    return h.join('');
+  }
+  function bridgeDesigner(o) {
+    var old = document.getElementById('bdBack'); if (old && old.parentNode) old.parentNode.removeChild(old);
+    var back = document.createElement('div'); back.id = 'bdBack'; back.className = 'bd-back';
+    document.body.appendChild(back);
+    back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+    function close() { if (back.parentNode) back.parentNode.removeChild(back); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape' && !document.querySelector('.ux-back')) close(); }
+    document.addEventListener('keydown', onKey);
+    function upd() { commit(); draw(); props(); paint(); }
+    function paint() {
+      o = model.objects.filter(function (x) { return x.id === o.id; })[0] || o;
+      var U = Modeller.BRIDGE_USES, FM = Modeller.BRIDGE_FORMS, use = o.use || 'foot', ud = U[use] || U.foot, G = Modeller.bridgeGeom(o);
+      var mems = B.members.filter(function (m) { return m.obj === o.id; }), br = B.d3 && B.d3.bridges ? B.d3.bridges.filter(function (q) { return q.obj === o.id; })[0] : null;
+      var wt = mems.reduce(function (a, m) { return a + (m.wt || 0); }, 0), worst = mems.reduce(function (a, m) { return Math.max(a, m.res ? m.res.util : 0); }, 0);
+      var ph = function (k) { return ud[k] !== undefined && typeof ud[k] !== 'object' ? String(ud[k]) : ''; };
+      var num = function (k, label, unit) { return '<div class="field"><label>' + label + (unit ? ' <span class="muted">(' + unit + ')</span>' : '') + '</label><input type="number" data-bk="' + k + '" value="' + (o[k] === undefined ? '' : esc(o[k])) + '" placeholder="' + esc(ph(k)) + '"></div>'; };
+      var yn = function (k, label) { var v = o[k] === undefined ? '' : String(!!o[k]); return '<div class="field"><label>' + label + '</label><select data-bk="' + k + '" data-bool="1"><option value=""' + (v === '' ? ' selected' : '') + '>default (' + (ud[k] ? 'yes' : 'no') + ')</option><option value="true"' + (v === 'true' ? ' selected' : '') + '>Yes</option><option value="false"' + (v === 'false' ? ' selected' : '') + '>No</option></select></div>'; };
+      var h = '<div class="bd-win" role="dialog" aria-label="Bridge / gallery designer"><div class="bd-head"><b>🌉 Bridge / gallery designer</b> <span class="muted">#' + o.id + ' · span ' + fx(G.L / 1000, 2) + ' m · ' + G.np + ' panels @ ' + Math.round(G.p) + '</span><span style="flex:1"></span><button class="small" id="bdAuto" title="Analyse and size every member group to IS 800">⚡ Auto-size</button><button class="small" id="bd3d">View 3D</button><button class="small" id="bdX" title="Close (Esc)">✕</button></div><div class="bd-body"><div class="bd-left">';
+      h += '<h4>1 · Use</h4><div class="bd-cards">' + Object.keys(U).map(function (k) { var ic = k === 'foot' ? '🚶' : k === 'conveyor' ? '⛓' : '🛢'; return '<button class="bd-card' + (k === use ? ' on' : '') + '" data-use="' + k + '"><span class="bd-ic">' + ic + '</span><b>' + esc(U[k].name) + '</b><span class="small muted">' + (U[k].W / 1000) + ' × ' + (U[k].D / 1000) + ' m · LL ' + U[k].ll + ' kN/m²' + (U[k].clad ? ' · clad' : '') + '</span></button>'; }).join('') + '</div>';
+      h += '<h4>2 · Type</h4><div class="bd-forms">' + Object.keys(FM).map(function (k) { return '<button class="bd-form' + (k === G.form ? ' on' : '') + '" data-form="' + k + '" title="' + esc(FM[k].name) + '"><svg viewBox="0 0 80 60"><path d="' + FM[k].ico + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>' + esc(FM[k].name) + '</span></button>'; }).join('') + '</div>';
+      h += '<h4>3 · Geometry & supports</h4><div class="row3">' + num('W', 'Width W', 'mm') + num('D', 'Depth D', 'mm') + '<div class="field"><label>Panels <span class="muted">(blank = auto ' + G.np + ')</span></label><input type="number" data-bk="panels" value="' + (o.panels || '') + '"></div></div>' +
+        '<div class="row3"><div class="field"><label>Supports</label><select data-bk="support"><option value="bearing"' + ((o.support || 'bearing') === 'bearing' ? ' selected' : '') + '>Bearings (fixed + sliding)</option><option value="trestle"' + (o.support === 'trestle' ? ' selected' : '') + '>Trestles (2 columns per end)</option></select></div>' + (o.support === 'trestle' ? num('gl', 'Trestle base level', 'mm') : '<div></div>') + num('nStr', 'Deck stringers', 'no.') + '</div>' +
+        '<div class="row3">' + yn('topBr', 'Top plan bracing') .replace('default (no)', 'default (yes)') + yn('roof', 'Roof') + yn('clad', 'Side cladding') + '</div><div class="row3">' + yn('hr', 'Handrail') + '<div></div><div></div></div>';
+      h += '<h4>4 · Loads</h4><div class="row3">' + num('ll', 'Walkway LL', 'kN/m²') + num('nConv', 'Conveyors', 'no.') + num('conv', 'Conveyor DL', 'kN/m each') + '</div><div class="row3">' + num('convLL', 'Material LL', 'kN/m each') + num('pipeB', 'Pipes on bottom tier', 'kN/m') + num('pipeT', 'Pipes on top tier', 'kN/m') + '</div>';
+      h += '<h4>5 · Member groups – section & orientation</h4>' + secList() + '<table class="bd-grp"><thead><tr><th>Group</th><th>Section</th><th>Orientation (first = standard)</th><th class="num">No.</th><th class="num">kg</th><th>Util</th></tr></thead><tbody>';
+      Modeller.BRIDGE_GROUPS.forEach(function (g) {
+        var gm = mems.filter(function (m) { return m.grp === g[0]; }); if (!gm.length) return;
+        var sec = Modeller.bridgeSec(o, g[0]), opts = Modeller.oriOptions(g[0], sec, G.form), cur = (o.ori || {})[g[0]] || opts[0][0];
+        var ut = gm.reduce(function (a, m) { return Math.max(a, m.res ? m.res.util : 0); }, 0), kg = gm.reduce(function (a, m) { return a + (m.wt || 0); }, 0);
+        h += '<tr><td><span class="bd-sw" style="background:' + (GRPCOL[g[0]] || '#9fc3ff') + '"></span>' + esc(g[1]) + '</td><td><input data-bs="' + g[0] + '" list="mSecs" value="' + esc(sec) + '"' + ((o.secs || {})[g[0]] ? '' : ' class="bd-def" title="default for this use – type to override"') + '></td><td><select data-bo="' + g[0] + '"' + (opts.length < 2 ? ' disabled' : '') + '>' + opts.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === cur ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select></td><td class="num">' + gm.length + '</td><td class="num">' + fx(kg, 0) + '</td><td><div class="bd-bar" title="' + fx(ut) + '"><i style="width:' + Math.min(100, ut * 100) + '%;background:' + ucol(ut) + '"></i><span>' + (ut ? fx(ut) : '–') + '</span></div></td></tr>';
+      });
+      h += '</tbody></table></div><div class="bd-right"><h4>Cross-section (true profiles & positions)</h4>' + bridgeSection(o) +
+        '<div class="bd-sum"><div><span>Steel</span><b>' + fx(wt / 1000, 2) + ' t</b></div><div><span>Max util</span><b style="color:' + ucol(worst) + '">' + fx(worst) + '</b></div>' +
+        (br ? '<div><span>LL deflection</span><b style="color:' + (br.dLL > br.lim ? 'var(--bad)' : 'inherit') + '">' + fx(br.dLL, 1) + ' / ' + fx(br.lim, 1) + ' mm</b></div><div><span>Camber (DL+LL)</span><b>' + br.camber + ' mm</b></div>' : '<div><span>3D analysis</span><b class="muted">off</b></div>') + '</div>' +
+        '<p class="small muted">Work lines pass through the section centroids. Cross girders sit flush with the bottom-chord top, stringers are seated on the cross girders, top struts are flush with the top-chord top and plan bracing is fixed under the flanges. Channels and angles face outward as standard; change the orientation per group on the left. Checks: IS 800 member design, LL deflection L/600, pony-truss U-frame (KL = 2.5 panel), gallery wind IS 875-3.</p></div></div></div>';
+      back.innerHTML = h;
+      $('#bdX', back).onclick = close;
+      $('#bd3d', back).onclick = function () { close(); view.mode = '3d'; render(); };
+      $('#bdAuto', back).onclick = function () { autoSize(); paint(); };
+      $$('[data-use]', back).forEach(function (b) { b.onclick = function () { o.use = b.getAttribute('data-use'); ['W', 'D', 'form'].forEach(function (k) { delete o[k]; }); o.secs = {}; upd(); }; });
+      $$('[data-form]', back).forEach(function (b) { b.onclick = function () { o.form = b.getAttribute('data-form'); delete o.panels; upd(); }; });
+      $$('[data-bk]', back).forEach(function (e) { e.onchange = function () { var k = e.getAttribute('data-bk'), v = e.value; if (v === '') delete o[k]; else o[k] = e.getAttribute('data-bool') ? v === 'true' : e.type === 'number' ? +v : v; upd(); }; });
+      $$('[data-bs]', back).forEach(function (e) { e.onchange = function () { var g = e.getAttribute('data-bs'), v = e.value.trim(); if (v && !Sections.get(v)) { log('✖ Unknown section ' + v); e.style.borderColor = 'var(--bad)'; return; } o.secs = o.secs || {}; if (v) o.secs[g] = v; else delete o.secs[g]; upd(); }; });
+      $$('[data-bo]', back).forEach(function (e) { e.onchange = function () { o.ori = o.ori || {}; o.ori[e.getAttribute('data-bo')] = e.value; upd(); }; });
+      if (window.SmartUI && SmartUI.decorate) SmartUI.decorate(back);
+    }
+    paint();
+    return { close: close };
   }
 
   /* ---------------- properties ---------------- */
@@ -8978,8 +9625,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     var p = $('#mProps'); if (!p) return;
     if (!sel.length) {
       p.innerHTML = '<h3>Model</h3><table><tr><td>Objects</td><td class="num">' + model.objects.length + '</td></tr><tr><td>Members</td><td class="num">' + B.members.length + '</td></tr><tr><td>Steel (approx.)</td><td class="num">' + fx(BOMR.total / 1000, 2) + ' t</td></tr><tr><td>Max utilisation</td><td class="num" style="color:' + (B.util > 1 ? 'var(--bad)' : 'inherit') + '">' + fx(B.util) + '</td></tr></table>' +
-        '<h4>Quick start</h4><ul class="small"><li>Pick a tool on the left, click on grid points (snaps to grids, member ends & mid-points).</li><li>Columns / ladders / stairs use the <b>From → To</b> levels.</li><li>Draw bracing in an <b>Elevation</b> view.</li><li>Select (Shift-click to add) → Move / Copy / Offset / Mirror / Delete.</li><li>Type commands below, e.g. <code>COPY 0,6000 3</code>.</li></ul><button class="small" id="mSample">Load sample structure</button> <button class="small" id="mSample2">Industrial sample (crane + equipment + BU + rods)</button> <button class="small" id="mNew">New empty model</button>';
-      $('#mSample').onclick = function () { runCmd('SAMPLE'); }; $('#mSample2').onclick = function () { runCmd('SAMPLE IND'); }; $('#mNew').onclick = function () { if (confirm('Start a new empty model?')) runCmd('NEW'); };
+        '<h4>Quick start</h4><ul class="small"><li>Pick a tool on the left, click on grid points (snaps to grids, member ends & mid-points).</li><li>Columns / ladders / stairs use the <b>From → To</b> levels.</li><li>Draw bracing in an <b>Elevation</b> view.</li><li>Select (Shift-click to add) → Move / Copy / Offset / Mirror / Delete.</li><li>Type commands below, e.g. <code>COPY 0,6000 3</code>.</li></ul><button class="small" id="mSample">Load sample structure</button> <button class="small" id="mSample2">Industrial sample (crane + equipment + BU + rods)</button> <button class="small" id="mSample3">Bridge sample (conveyor gallery + pipe bridge)</button> <button class="small" id="mNew">New empty model</button>';
+      $('#mSample').onclick = function () { runCmd('SAMPLE'); }; $('#mSample2').onclick = function () { runCmd('SAMPLE IND'); }; $('#mSample3').onclick = function () { runCmd('SAMPLE BRIDGE'); }; $('#mNew').onclick = function () { if (confirm('Start a new empty model?')) runCmd('NEW'); };
       return;
     }
     if (sel.length > 1) {
@@ -9000,7 +9647,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     }
     function pt(k, label) { if (!o[k]) return ''; return '<div class="field"><label>' + label + ' (x, y, z mm)</label><div class="row3">' + [0, 1, 2].map(function (i) { return '<input data-pp="' + k + '|' + i + '" type="number" value="' + Math.round(o[k][i]) + '">'; }).join('') + '</div></div>'; }
     var h = '<h3>' + esc(Modeller.TYPES[o.type].name) + ' #' + o.id + '</h3>' + secList();
-    if (o.type !== 'plate' && o.type !== 'ladder' && o.type !== 'equipment') h += f('sec', o.type === 'platform' ? 'Edge beam section' : o.type === 'walkway' || o.type === 'stair' ? 'Stringer section' : o.type === 'truss' || o.type === 'windgirder' ? 'Chord section' : o.type === 'crane' ? 'Runway girder section (rolled or BU d×bf×tf/tw)' : o.type === 'rod' ? 'Rod (ROD xx dia)' : 'Section (rolled, or BU d×bf×tf/tw built-up)', 'sec');
+    if (o.type === 'bridge') { var bg = Modeller.bridgeGeom(o); h += '<p class="small"><b>' + esc((Modeller.BRIDGE_USES[o.use || 'foot'] || {}).name || '') + '</b> · ' + esc(Modeller.BRIDGE_FORMS[bg.form].name) + ' · span ' + fx(bg.L / 1000, 2) + ' m · W ' + bg.W + ' · D ' + bg.D + ' · ' + bg.np + ' panels · ' + esc(o.support || 'bearing') + '</p><button class="primary" id="mpBridge">🌉 Open bridge / gallery designer</button>'; }
+    if (o.type !== 'plate' && o.type !== 'ladder' && o.type !== 'equipment' && o.type !== 'bridge') h += f('sec', o.type === 'platform' ? 'Edge beam section' : o.type === 'walkway' || o.type === 'stair' ? 'Stringer section' : o.type === 'truss' || o.type === 'windgirder' ? 'Chord section' : o.type === 'crane' ? 'Runway girder section (rolled or BU d×bf×tf/tw)' : o.type === 'rod' ? 'Rod (ROD xx dia)' : 'Section (rolled, or BU d×bf×tf/tw built-up)', 'sec');
     if (o.type === 'beam') h += f('role', 'Role', 'sel', ['floor', 'tie', 'wind', 'crossover', 'bracing', 'strut'].map(function (k) { return [k, Modeller.ROLES[k]]; }));
     if (o.type === 'column') h += f('rot', 'Web orientation (rotation °)', 'sel', [['0', '0° – strong axis resists X'], ['90', '90° – strong axis resists Y']]);
     if (o.type === 'rod') h += f('turnbuckle', 'Turnbuckle', 'sel', [['', 'auto (> 3 m)'], ['true', 'Yes'], ['false', 'No']]) + '<p class="small muted">Rods act in tension only: a rod that goes into compression under a wind / seismic / surge case is removed and that case re-solved.</p>';
@@ -9040,6 +9688,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     $$('#mProps [data-pk]').forEach(function (e) { e.onchange = function () { var k = e.getAttribute('data-pk'), v = e.value; o[k] = (e.type === 'number') ? (v === '' ? undefined : +v) : (v === 'true' ? true : v === 'false' ? false : v); if (k === 'sec' && !Sections.get(v)) { log('✖ Unknown section ' + v); return; } commit(); draw(); props(); }; });
     $$('#mProps [data-pp]').forEach(function (e) { e.onchange = function () { var q = e.getAttribute('data-pp').split('|'); o[q[0]][+q[1]] = +e.value; commit(); draw(); props(); }; });
     $('#mpDel').onclick = function () { runCmd('DEL'); };
+    if ($('#mpBridge')) $('#mpBridge').onclick = function () { bridgeDesigner(o); };
     if ($('#mpHr')) $('#mpHr').onclick = function () { var n = Modeller.handrailOnBeams(model, sel, hrStyle); log('✔ Handrail on ' + n + ' beam(s)'); commit(); draw(); props(); };
     $('#mpOff').onclick = function () { setTool('offset'); };
     $('#mpCopy').onclick = function () { var dy = model.grids.y[1] - model.grids.y[0] || 6000; runCmd('COPY 0,' + dy); };
@@ -9137,6 +9786,10 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   }
   function ubar(r) { var p = Math.min(r, 1.2) / 1.2 * 100; return '<div style="display:flex;gap:6px;align-items:center"><div class="ubar ' + (r > 1 ? 'over' : r > 0.9 ? 'hi' : '') + '" style="flex:1;min-width:70px"><i style="width:' + p + '%"></i></div><b style="min-width:34px;text-align:right">' + fx(r) + '</b></div>'; }
   function autoSize() {
+    var res0 = Modeller.autoSize(model, function () { recompute(); return B; });
+    hist.push(model); save(); render(); log('⚡ Auto-size: ' + res0.changed + ' section changes, max util now ' + fx(B.util));
+  }
+  function autoSizeOld() {
     var changed = 0;
     for (var it = 0; it < 40; it++) {
       var bad = {}; B.members.forEach(function (m) { if (m.res && m.res.util > 1) bad[m.obj] = m.role === 'joist' ? 'joistSec' : m.role === 'web' || m.role === 'strut' ? 'web' : 'sec'; });
@@ -9258,6 +9911,12 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   });
 
   window.ModellerUI = { init: function () { if (!inited) { inited = true; recompute(); } render(); },
+    TOOLS: TOOLS,
+    setTool: function (t) { setTool(t); },
+    cmd: function (line) { runCmd(line); },
+    selected: function () { return sel.length; },
+    openBridge: function () { var o = model.objects.filter(function (x) { return x.type === 'bridge' && sel.indexOf(x.id) >= 0; })[0] || model.objects.filter(function (x) { return x.type === 'bridge'; })[0]; if (!o) return false; sel = [o.id]; draw(); props(); bridgeDesigner(o); return true; },
+    applySection: function (name) { var n = 0; model.objects.forEach(function (o) { if (sel.indexOf(o.id) >= 0 && o.sec !== undefined) { o.sec = name; n++; } }); if (n) { commit(); render(); } return n; },
     snapshot: function () { if (!B) recompute(); var sh = SH; try { if (!sh || !sh.length) sh = sheets(); } catch (e) { sh = []; } return { model: model, B: B, BOMR: BOMR, SH: sh || [] }; } };
 })();
 
@@ -9833,7 +10492,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       if (tb === 'db') renderDB();
       if (tb === 'handbook') HandbookUI.init();
       if (tb === 'model3d') { if (m3dDirty || !v3) render3D(); else v3.draw(); }
-      $('#status').style.display = tb === 'girder' || tb === 'modeller' || tb === 'handbook' ? 'none' : '';
+      $('#status').style.display = tb === 'girder' || tb === 'modeller' || tb === 'handbook' || tb === 'home' ? 'none' : '';
     });
   });
   $('#btnRun').onclick = run;
@@ -9936,11 +10595,485 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     $('#coClear').onclick = function () { localStorage.removeItem(CKEY); if (window.SteelDB && SteelDB.isReady()) SteelDB.setting('company', null); loadCo(); m.hidden = true; run(); };
     $('#coSave').onclick = function () { var o = {}; $$('#projModal [data-co]').forEach(function (e) { if (e.value.trim()) o[e.getAttribute('data-co')] = e.value.trim(); }); localStorage.setItem(CKEY, JSON.stringify(o)); if (window.SteelDB && SteelDB.isReady()) SteelDB.setting('company', JSON.stringify(o)); loadCo(); m.hidden = true; run(); if (window.GirderUI && GirderUI.refresh) GirderUI.refresh(); };
   };
-  window.AppAPI = { selectTruss: function (tt) {
+  window.AppAPI = { setInputs: function (o) { Object.keys(o).forEach(function (k) { state.inp[k] = o[k]; }); state.override = {}; save(); renderInput(); renderStock(); run(); },
+    selectTruss: function (tt) {
     state.inp.system = 'TRUSS'; state.inp.trussType = tt; state.override = {}; state.inp.slopeRatio = tt === 'PARALLEL' ? 10 : 4;
     save(); renderInput(); renderStock(); run(); var b = document.querySelector('#tabs button[data-tab=input]'); if (b) b.click(); window.scrollTo(0, 0);
   } };
   renderInput(); renderStock(); renderCodes(); run();
+})();
+
+</script>
+<script>
+/* Smart UI layer – search, click and design.
+ *
+ *   • Global search palette (Ctrl+K or "/"): modules, actions, model library, building systems,
+ *     modeller tools & templates, every IS section, input fields on screen and IS codes –
+ *     type a few letters, press Enter or click.
+ *   • Visual section picker: shape filters with drawings (I, BU, channel, angle, double angle,
+ *     CHS, SHS/RHS, rod, cold-formed Z/C), search, sort, favourites, recent – attached
+ *     automatically to every section field in the app (🔍 button next to it).
+ *   • Section card: scaled drawing with dimensions, properties, IS 800 class and live
+ *     capacities (axial vs KL, moment vs unbraced length, safe UDL vs span – sliders).
+ *   • Built-up (BU) section builder with sliders, compare up to 4 sections side by side.
+ *   • Start screen with "What do you want to design?" tiles and keyboard shortcuts (?).
+ */
+(function () {
+  'use strict';
+  var S = window.Sections, H = window.Handbook, DS = window.Design;
+  function $(q, el) { return (el || document).querySelector(q); }
+  function $$(q, el) { return Array.prototype.slice.call((el || document).querySelectorAll(q)); }
+  function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fx(v, d) { return v === null || v === undefined || isNaN(v) ? '–' : (+v).toFixed(d === undefined ? 1 : d); }
+  var LS = { get: function (k, d) { try { var v = JSON.parse(localStorage.getItem('is-ui-' + k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem('is-ui-' + k, JSON.stringify(v)); } catch (e) { } } };
+
+  /* ================= shapes ================= */
+  var KINDS = [
+    ['all', 'All', null], ['I', 'Beams (I)', 'I'], ['H', 'Columns (H / WPB)', 'H'], ['BU', 'Built-up I', 'BU'], ['C', 'Channels', 'C'], ['L', 'Angles', 'L'], ['2L', 'Double angles', '2L'],
+    ['CHS', 'Pipes (CHS)', 'CHS'], ['SHS', 'SHS / RHS', 'SHS'], ['ROD', 'Rods', 'ROD'], ['CF', 'Cold-formed Z / C', 'CFZ'], ['fav', '★ Favourites', null], ['recent', '🕘 Recent', null]];
+  function kindOf(s) {
+    if (!s) return 'I';
+    if (s.family === 'BU') return 'BU';
+    if (s.type === 'I') return /ISHB|WPB/.test(s.family) ? 'H' : 'I';
+    if (s.type === 'C') return 'C';
+    if (s.type === 'L') return 'L';
+    if (s.type === '2L') return '2L';
+    if (s.type === 'ROD') return 'ROD';
+    if (s.type === 'HOLLOW') return s.family === 'CHS' ? 'CHS' : 'SHS';
+    if (s.type === 'CF') return 'CF';
+    return 'I';
+  }
+  var ICON = { // generic 24×24 icons
+    I: 'M5 4h14M5 20h14M12 4v16', H: 'M4 4h16M4 20h16M12 4v16M4 7h16M4 17h16', BU: 'M4 4h16M4 20h16M12 4v16M4 5h16M4 19h16', C: 'M18 4H7v16h11', L: 'M6 4v16h14', '2L': 'M10 4v16H3M14 4v16h7',
+    CHS: 'M12 3a9 9 0 1 0 .01 0M12 6a6 6 0 1 0 .01 0', SHS: 'M4 4h16v16H4zM7 7h10v10H7z', ROD: 'M12 4a8 8 0 1 0 .01 0', CF: 'M8 3h-3M8 3v18h9v-3M5 3v3', CFZ: 'M3 6V3h8v18h9v-3'
+  };
+  function icon(k, sz) { var p = ICON[k] || ICON.I; return '<svg class="ico" width="' + (sz || 18) + '" height="' + (sz || 18) + '" viewBox="0 0 24 24"><path d="' + p + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'; }
+
+  /** scaled cross-section drawing; opts.dims adds dimension lines */
+  function shapeSVG(s, px, opts) {
+    opts = opts || {};
+    var h = s.h || s.d || 50, b = s.b || h, tf = s.tf || s.t || 3, tw = s.tw || s.t || 3, t = s.t || tf, k = kindOf(s);
+    var pad = opts.dims ? 0.32 : 0.1, W = Math.max(h, b) * (1 + 2 * pad), ox = (W - b) / 2, oy = (W - h) / 2, P = [], f = 'var(--shape,#0b5cad)';
+    var poly = function (pts) { return '<path d="M' + pts.map(function (p) { return (ox + p[0]).toFixed(2) + ' ' + (oy + p[1]).toFixed(2); }).join('L') + 'Z" fill="' + f + '" fill-opacity=".85" stroke="#06325f" stroke-width="' + (W / 250).toFixed(2) + '"/>'; };
+    if (k === 'I' || k === 'H' || k === 'BU') P.push(poly([[0, 0], [b, 0], [b, tf], [b / 2 + tw / 2, tf], [b / 2 + tw / 2, h - tf], [b, h - tf], [b, h], [0, h], [0, h - tf], [b / 2 - tw / 2, h - tf], [b / 2 - tw / 2, tf], [0, tf]]));
+    else if (k === 'C') P.push(poly([[0, 0], [b, 0], [b, tf], [tw, tf], [tw, h - tf], [b, h - tf], [b, h], [0, h]]));
+    else if (k === 'L') P.push(poly([[0, 0], [t, 0], [t, h - t], [b, h - t], [b, h], [0, h]]));
+    else if (k === '2L') { var one = (b - (s.gap || 10)) / 2; P.push(poly([[0, h - t], [one - t, h - t], [one - t, 0], [one, 0], [one, h], [0, h]])); P.push(poly([[b - one, 0], [b - one + t, 0], [b - one + t, h - t], [b, h - t], [b, h], [b - one, h]])); }
+    else if (k === 'CHS' || k === 'ROD') { var r = h / 2; P.push('<circle cx="' + (ox + b / 2) + '" cy="' + (oy + h / 2) + '" r="' + (k === 'ROD' ? r : r - t / 2) + '" fill="' + (k === 'ROD' ? f : 'none') + '" fill-opacity=".85" stroke="' + (k === 'ROD' ? '#06325f' : f) + '" stroke-width="' + (k === 'ROD' ? W / 250 : t) + '"/>'); }
+    else if (k === 'SHS') P.push('<path d="M' + ox + ' ' + oy + 'h' + b + 'v' + h + 'h' + (-b) + 'Z M' + (ox + t) + ' ' + (oy + t) + 'v' + (h - 2 * t) + 'h' + (b - 2 * t) + 'v' + (-(h - 2 * t)) + 'Z" fill="' + f + '" fill-opacity=".85" fill-rule="evenodd" stroke="#06325f" stroke-width="' + (W / 250).toFixed(2) + '"/>');
+    else if (k === 'CF') {
+      var lip = s.lip || 15, z = /Z/.test(s.family);
+      var pts = z ? [[b, h - lip], [b, h], [b / 2, h], [b / 2, 0], [0, 0], [0, lip]] : [[b, lip], [b, 0], [t, 0], [t, h], [b, h], [b, h - lip]];
+      if (z) pts = [[0, lip], [0, 0], [b / 2, 0], [b / 2, h], [b, h], [b, h - lip]];
+      P.push('<path d="M' + pts.map(function (p) { return (ox + p[0]) + ' ' + (oy + p[1]); }).join('L') + '" fill="none" stroke="' + f + '" stroke-width="' + Math.max(t, W / 120) + '" stroke-linejoin="miter"/>');
+    }
+    var D = '';
+    if (opts.dims) {
+      var fs = W / 22, sw = W / 400, c = '#5b6778', g = W * 0.06;
+      var dim = function (x1, y1, x2, y2, txt, vert) {
+        var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + c + '" stroke-width="' + sw + '" marker-start="url(#ar)" marker-end="url(#ar)"/>' +
+          '<text x="' + (vert ? mx - fs * 0.5 : mx) + '" y="' + (vert ? my : my - fs * 0.4) + '" font-size="' + fs + '" fill="#16202e" text-anchor="middle"' + (vert ? ' transform="rotate(-90 ' + (mx - fs * 0.5) + ' ' + my + ')"' : '') + '>' + txt + '</text>';
+      };
+      D += '<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="' + c + '"/></marker></defs>';
+      D += dim(ox - g, oy, ox - g, oy + h, (k === 'ROD' ? 'Ø ' : 'h ') + fx(h, 1), true);
+      if (k !== 'ROD' && k !== 'CHS') D += dim(ox, oy + h + g, ox + b, oy + h + g, 'b ' + fx(b, 1));
+      if (k === 'I' || k === 'H' || k === 'BU' || k === 'C') D += '<text x="' + (ox + b + g * 0.4) + '" y="' + (oy + tf + fs * 0.3) + '" font-size="' + fs + '" fill="#16202e">tf ' + fx(tf, 1) + '</text><text x="' + (ox + (k === 'C' ? tw : b / 2 + tw / 2) + g * 0.3) + '" y="' + (oy + h / 2) + '" font-size="' + fs + '" fill="#16202e">tw ' + fx(tw, 1) + '</text>';
+      else if (k !== 'ROD') D += '<text x="' + (ox + b + g * 0.3) + '" y="' + (oy + h / 2) + '" font-size="' + fs + '" fill="#16202e">t ' + fx(t, 1) + '</text>';
+    }
+    return '<svg viewBox="0 0 ' + W.toFixed(1) + ' ' + W.toFixed(1) + '" width="' + px + '" height="' + px + '" class="shape">' + D + P.join('') + '</svg>';
+  }
+
+  /* ================= capacities ================= */
+  function interp(rows, x, key, get) { var v = null; for (var i = 0; i < rows.length; i++) { var a = rows[i], b = rows[i + 1]; if (x <= a[key]) return get(a); if (b && x <= b[key]) { var ga = get(a), gb = get(b); if (ga === null || gb === null) return null; return ga + (gb - ga) * (x - a[key]) / (b[key] - a[key]); } v = get(a); } return v; }
+  function caps(s, grade) { try { return H.capacity(s, grade || 'E250', 'LSM'); } catch (e) { return null; } }
+  function Pd(c, KL) { return interp(c.P, KL, 'KL', function (r) { var m = null; c.axes.forEach(function (a) { if (r[a] === null) m = null; else if (m === null || r[a] < m) m = r[a]; }); c.axes.forEach(function (a) { if (r[a] === null) m = null; }); return m; }); }
+  function Md(c, L) { return c.MLT ? interp(c.MLT, L, 'L', function (r) { return r.M; }) : c.Mz; }
+  function UDL(c, L) { return c.UDL ? interp(c.UDL, L, 'L', function (r) { return r.safe; }) : null; }
+
+  /* ================= modal ================= */
+  function modal(html, cls) {
+    closeModal();
+    var m = document.createElement('div'); m.className = 'ux-back'; m.id = 'uxModal';
+    m.innerHTML = '<div class="ux-modal ' + (cls || '') + '">' + html + '</div>';
+    m.addEventListener('mousedown', function (e) { if (e.target === m) closeModal(); });
+    document.body.appendChild(m);
+    return m.firstChild;
+  }
+  function closeModal() { var m = $('#uxModal'); if (m) m.parentNode.removeChild(m); }
+  function toast(msg) {
+    var t = document.createElement('div'); t.className = 'ux-toast'; t.textContent = msg; document.body.appendChild(t);
+    setTimeout(function () { t.classList.add('out'); }, 2200); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2700);
+  }
+
+  /* ================= section card ================= */
+  var cmp = LS.get('compare', []), favs = LS.get('favs', []), recent = LS.get('recentSecs', []);
+  function addRecent(n) { recent = [n].concat(recent.filter(function (x) { return x !== n; })).slice(0, 16); LS.set('recentSecs', recent); }
+  function cardHTML(s, opt) {
+    opt = opt || {};
+    var grade = LS.get('grade', 'E250'), c = caps(s, grade), fy = S.fyOf(grade, Math.max(s.tf || s.t || 0, s.tw || 0)), cls = c ? c.cls : '';
+    var KL = LS.get('KL', 3), Lb = LS.get('Lb', 3), Sp = LS.get('Sp', 6), fav = favs.indexOf(s.name) >= 0, inCmp = cmp.indexOf(s.name) >= 0;
+    var row = function (a, b, u) { return '<tr><td>' + a + '</td><td class="num"><b>' + b + '</b> <span class="muted">' + (u || '') + '</span></td></tr>'; };
+    var h = '<div class="ux-card" data-sec="' + esc(s.name) + '">' +
+      '<div class="ux-cardhead"><div><div class="ux-secname">' + esc(s.name) + '</div><div class="muted small">' + esc((S.FAMILIES.filter(function (f) { return f.id === s.family; })[0] || { label: s.family === 'BU' ? 'Built-up welded I-section' : s.family }).label) + '</div></div>' +
+      '<button class="small ux-fav' + (fav ? ' on' : '') + '" data-ux="fav" title="Favourite">' + (fav ? '★' : '☆') + '</button></div>' +
+      '<div class="ux-cardbody"><div class="ux-draw">' + shapeSVG(s, 200, { dims: true }) + '</div><table class="ux-props">' +
+      row('Weight', fx(s.w, 2), 'kg/m') + row('Area A', fx(s.A / 100, 2), 'cm²') + row('I<sub>z</sub> / I<sub>y</sub>', fx(s.Iz / 1e4, 0) + ' / ' + fx(s.Iy / 1e4, 0), 'cm⁴') +
+      row('Z<sub>e,z</sub> / Z<sub>p,z</sub>', fx((s.Zez || 0) / 1e3, 1) + ' / ' + fx((s.Zpz || 0) / 1e3, 1), 'cm³') + row('r<sub>z</sub> / r<sub>y</sub>', fx(s.rz, 1) + ' / ' + fx(s.ry, 1), 'mm') +
+      row('Class (IS 800 Table 2)', esc(cls || '–'), 'fy ' + fy) + '</table></div>';
+    if (c) {
+      h += '<div class="ux-caps"><div class="ux-caphead">IS 800:2007 design capacity <select data-ux="grade">' + Object.keys(S.GRADES).map(function (g) { return '<option' + (g === grade ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select> <span class="muted small">limit state, γm0 1.10</span></div>' +
+        '<div class="ux-capgrid"><div><span>Tension T<sub>dg</sub></span><b>' + fx(c.T, 0) + ' kN</b></div>' + (c.V ? '<div><span>Shear V<sub>d</sub></span><b>' + fx(c.V, 0) + ' kN</b></div>' : '') + (c.Mz ? '<div><span>Moment M<sub>dz</sub> (restrained)</span><b>' + fx(c.Mz, 1) + ' kNm</b></div>' : '') + '</div>' +
+        slider('KL', 'Compression P<sub>d</sub> at KL', KL, 0.5, 12, 0.5, 'm', fx(Pd(c, KL), 0) + ' kN') +
+        (c.MLT ? slider('Lb', 'Moment M<sub>d</sub> unbraced length', Lb, 0.5, 12, 0.5, 'm', fx(Md(c, Lb), 1) + ' kNm') : '') +
+        (c.UDL ? slider('Sp', 'Safe UDL (service) on simple span', Sp, 1, 12, 0.5, 'm', fx(UDL(c, Sp), 1) + ' kN/m') : '') + '</div>';
+    }
+    h += '<div class="ux-actions">' + (opt.use ? '<button class="primary" data-ux="use">✔ Use ' + esc(s.name) + '</button>' : '') +
+      (window.ModellerUI && ModellerUI.selected && ModellerUI.selected() ? '<button data-ux="apply">Apply to ' + ModellerUI.selected() + ' selected member(s)</button>' : '') +
+      '<button data-ux="cmp">' + (inCmp ? '✓ In compare' : '＋ Compare') + '</button><button data-ux="hb">📘 Handbook tables</button><button data-ux="copy">⧉ Copy name</button></div></div>';
+    return h;
+  }
+  function slider(k, label, v, mn, mx, st, u, out) { return '<div class="ux-slider"><label>' + label + ' <b data-out="' + k + '">' + v + ' ' + u + '</b></label><input type="range" data-sl="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + v + '"><output data-res="' + k + '">' + out + '</output></div>'; }
+  function wireCard(host, s, onUse, rerender) {
+    var c = caps(s, LS.get('grade', 'E250'));
+    $$('[data-sl]', host).forEach(function (r) {
+      r.oninput = function () {
+        var k = r.getAttribute('data-sl'), v = +r.value; LS.set(k, v);
+        $('[data-out="' + k + '"]', host).textContent = v + ' m';
+        $('[data-res="' + k + '"]', host).textContent = k === 'KL' ? fx(Pd(c, v), 0) + ' kN' : k === 'Lb' ? fx(Md(c, v), 1) + ' kNm' : fx(UDL(c, v), 1) + ' kN/m';
+      };
+    });
+    var on = function (a, f) { var b = $('[data-ux="' + a + '"]', host); if (b) b.onclick = f; };
+    var g = $('[data-ux="grade"]', host); if (g) g.onchange = function () { LS.set('grade', g.value); rerender(); };
+    on('use', function () { addRecent(s.name); onUse(s.name); });
+    on('apply', function () { var n = ModellerUI.applySection(s.name); addRecent(s.name); toast(s.name + ' applied to ' + n + ' member(s)'); rerender(); });
+    on('fav', function () { var i = favs.indexOf(s.name); if (i >= 0) favs.splice(i, 1); else favs.push(s.name); LS.set('favs', favs); rerender(); });
+    on('cmp', function () { var i = cmp.indexOf(s.name); if (i >= 0) cmp.splice(i, 1); else { cmp.push(s.name); if (cmp.length > 4) cmp.shift(); } LS.set('compare', cmp); rerender(); updateTray(); });
+    on('copy', function () { try { navigator.clipboard.writeText(s.name); } catch (e) { } toast('Copied ' + s.name); });
+    on('hb', function () { closeModal(); goTab('handbook'); setTimeout(function () { var q = $('#hbQ'); if (q) { q.value = s.name; q.dispatchEvent(new Event('input', { bubbles: true })); q.dispatchEvent(new Event('change', { bubbles: true })); } }, 150); });
+  }
+  function openCard(name) {
+    var s = S.get(name); if (!s) { toast('Unknown section ' + name); return; }
+    addRecent(s.name);
+    var render = function () { var m = modal('<button class="ux-x" data-ux="close">✕</button>' + cardHTML(s), 'narrow'); $('[data-ux="close"]', m).onclick = closeModal; wireCard(m, s, function () { }, render); };
+    render();
+  }
+
+  /* ================= section picker ================= */
+  /** opts: { value, allowed: [names] | null, onPick(name), title } */
+  function picker(opts) {
+    opts = opts || {};
+    var allowed = opts.allowed, st = { kind: LS.get('pkKind', 'all'), q: '', sort: LS.get('pkSort', 'w'), sel: opts.value && S.get(opts.value) ? S.get(opts.value).name : null };
+    var base = allowed ? allowed.map(function (n) { return S.get(n); }).filter(Boolean) : S.LIB.slice();
+    if (allowed && st.kind !== 'all' && !base.some(function (s) { return kindOf(s) === st.kind; })) st.kind = 'all';
+    var bu = LS.get('bu', { h: 600, b: 250, tf: 16, tw: 10 });
+    var m = modal('<div class="ux-pk"><div class="ux-pkhead"><b>' + esc(opts.title || 'Choose a section') + '</b><input id="uxQ" placeholder="Search: ISMB 3, 75x50, pipe, 2-ISA, 600x…" autocomplete="off"><select id="uxSort"><option value="w">Sort: lightest first</option><option value="h">Sort: depth</option><option value="Iz">Sort: stiffness Iz</option><option value="name">Sort: name</option></select><button class="ux-x" data-ux="close">✕</button></div>' +
+      '<div class="ux-chips" id="uxChips"></div><div class="ux-pkbody"><div class="ux-list" id="uxList"></div><div class="ux-side" id="uxSide"></div></div><div class="ux-tray" id="uxTray"></div></div>', 'wide');
+    $('[data-ux="close"]', m).onclick = closeModal;
+    $('#uxSort').value = st.sort;
+    function chips() {
+      $('#uxChips').innerHTML = KINDS.filter(function (k) { return k[0] === 'all' || k[0] === 'fav' || k[0] === 'recent' || (k[0] === 'BU' && !allowed) || base.some(function (s) { return kindOf(s) === k[0]; }); })
+        .map(function (k) { return '<button class="ux-chip' + (st.kind === k[0] ? ' on' : '') + '" data-k="' + k[0] + '">' + (k[2] ? icon(k[2], 16) : '') + esc(k[1]) + '</button>'; }).join('');
+      $$('#uxChips [data-k]').forEach(function (b) { b.onclick = function () { st.kind = b.getAttribute('data-k'); LS.set('pkKind', st.kind); chips(); list(); }; });
+    }
+    function match(s, q) {
+      if (!q) return true;
+      var n = s.name.toUpperCase(), words = q.toUpperCase().replace(/PIPE|TUBE/, 'CHS').replace(/BOX/, 'SHS').split(/\s+/).filter(Boolean);
+      return words.every(function (w) { return n.indexOf(w) >= 0 || (/^\d+$/.test(w) && Math.abs((s.h || 0) - +w) < 0.5); });
+    }
+    function filtered() {
+      var L = base;
+      if (st.kind === 'fav') L = favs.map(function (n) { return S.get(n); }).filter(Boolean);
+      else if (st.kind === 'recent') L = recent.map(function (n) { return S.get(n); }).filter(Boolean);
+      else if (st.kind !== 'all') L = L.filter(function (s) { return kindOf(s) === st.kind; });
+      if (allowed) L = L.filter(function (s) { return allowed.indexOf(s.name) >= 0; });
+      L = L.filter(function (s) { return match(s, st.q); });
+      if (st.kind !== 'recent') L = L.slice().sort(function (a, b) { return st.sort === 'name' ? a.name.localeCompare(b.name, undefined, { numeric: true }) : (a[st.sort] || 0) - (b[st.sort] || 0); });
+      return L;
+    }
+    function list() {
+      if (st.kind === 'BU') { buBuilder(); return; }
+      var L = filtered(), more = L.length > 240;
+      $('#uxList').innerHTML = (L.length ? '' : '<p class="muted" style="padding:20px">No section matches. Try fewer letters, e.g. “ISMB 3” or “65x”.</p>') + L.slice(0, 240).map(function (s) {
+        return '<div class="ux-tile' + (s.name === st.sel ? ' on' : '') + '" data-n="' + esc(s.name) + '" tabindex="0">' + shapeSVG(s, 46) + '<div><b>' + esc(s.name) + '</b><span>' + fx(s.w, 1) + ' kg/m · ' + fx(s.h, 0) + (s.type === 'ROD' || s.family === 'CHS' ? '' : '×' + fx(s.b, 0)) + '</span></div>' + (favs.indexOf(s.name) >= 0 ? '<i>★</i>' : '') + '</div>';
+      }).join('') + (more ? '<p class="muted small" style="grid-column:1/-1;padding:6px">Showing 240 of ' + L.length + ' – type to narrow down.</p>' : '');
+      $$('#uxList .ux-tile').forEach(function (t) {
+        t.onclick = function () { st.sel = t.getAttribute('data-n'); $$('#uxList .ux-tile').forEach(function (x) { x.classList.toggle('on', x === t); }); side(); };
+        t.ondblclick = function () { if (opts.onPick) { addRecent(t.getAttribute('data-n')); opts.onPick(t.getAttribute('data-n')); closeModal(); } };
+        t.onkeydown = function (e) { if (e.key === 'Enter') t.ondblclick(); };
+      });
+      if (!st.sel && L[0]) st.sel = L[0].name;
+      side();
+    }
+    function side() {
+      var s = st.sel && S.get(st.sel);
+      if (!s) { $('#uxSide').innerHTML = '<p class="muted">Click a section to see its drawing, properties and capacities.</p>'; return; }
+      $('#uxSide').innerHTML = cardHTML(s, { use: !!opts.onPick });
+      wireCard($('#uxSide'), s, function (n) { if (opts.onPick) opts.onPick(n); closeModal(); }, function () { side(); if (st.kind === 'fav') list(); });
+    }
+    function buBuilder() {
+      var f = function (k, l, mn, mx, stp) { return '<div class="ux-slider"><label>' + l + ' <b data-bo="' + k + '">' + bu[k] + ' mm</b></label><input type="range" data-bu="' + k + '" min="' + mn + '" max="' + mx + '" step="' + stp + '" value="' + bu[k] + '"></div>'; };
+      $('#uxList').innerHTML = '<div class="ux-bu"><h3>Built-up welded I-section</h3><p class="muted small">Drag the sliders – the section, properties and capacities update live. Plate sizes in mm (IS 2062 plates).</p>' +
+        f('h', 'Overall depth h', 200, 1500, 10) + f('b', 'Flange width b', 100, 600, 10) + f('tf', 'Flange thickness tf', 6, 40, 1) + f('tw', 'Web thickness tw', 5, 25, 1) +
+        '<div class="muted small" id="uxBuChk"></div></div>';
+      var upd = function () {
+        var name = 'BU ' + bu.h + 'x' + bu.b + 'x' + bu.tf + '/' + bu.tw; st.sel = name; LS.set('bu', bu);
+        var dw = (bu.h - 2 * bu.tf) / bu.tw, bf = (bu.b / 2) / bu.tf, eps = Math.sqrt(250 / 250);
+        $('#uxBuChk').innerHTML = 'Web d/tw = ' + fx(dw, 0) + (dw > 200 * eps ? ' <b style="color:var(--bad)">> 200ε – needs stiffeners (cl 8.6)</b>' : dw > 84 * eps ? ' (slender web for bending, > 84ε)' : ' (plastic web)') + ' · flange b/tf = ' + fx(bf, 1) + (bf > 13.6 ? ' (slender)' : bf > 9.4 ? ' (semi-compact)' : bf > 8.4 ? ' (compact)' : ' (plastic)');
+        side();
+      };
+      $$('[data-bu]').forEach(function (r) { r.oninput = function () { bu[r.getAttribute('data-bu')] = +r.value; $('[data-bo="' + r.getAttribute('data-bu') + '"]').textContent = r.value + ' mm'; upd(); }; });
+      upd();
+    }
+    var qi = $('#uxQ');
+    qi.oninput = function () { st.q = qi.value.trim(); if (st.kind === 'BU' || st.kind === 'fav' || st.kind === 'recent') { st.kind = 'all'; chips(); } list(); };
+    qi.onkeydown = function (e) { if (e.key === 'Enter') { var t = $('#uxList .ux-tile'); if (t) t.ondblclick(); } if (e.key === 'ArrowDown') { var f = $('#uxList .ux-tile'); if (f) { e.preventDefault(); f.focus(); f.click(); } } };
+    $('#uxSort').onchange = function () { st.sort = this.value; LS.set('pkSort', st.sort); list(); };
+    chips(); list(); updateTray(); setTimeout(function () { qi.focus(); }, 30);
+    if (st.sel) { var el = $('#uxList .ux-tile.on'); if (el) el.scrollIntoView({ block: 'center' }); }
+  }
+  function updateTray() {
+    var t = $('#uxTray'); if (!t) return;
+    t.innerHTML = cmp.length ? '<span class="muted small">Compare:</span>' + cmp.map(function (n) { return '<span class="ux-pill">' + esc(n) + ' <a data-rm="' + esc(n) + '">✕</a></span>'; }).join('') + (cmp.length > 1 ? '<button class="small primary" data-ux="docmp">Compare ' + cmp.length + ' sections</button>' : '<span class="muted small">add one more to compare</span>') : '';
+    $$('[data-rm]', t).forEach(function (a) { a.onclick = function () { cmp = cmp.filter(function (x) { return x !== a.getAttribute('data-rm'); }); LS.set('compare', cmp); updateTray(); }; });
+    var d = $('[data-ux="docmp"]', t); if (d) d.onclick = compare;
+  }
+  function compare() {
+    var L = cmp.map(function (n) { return S.get(n); }).filter(Boolean), g = LS.get('grade', 'E250'), C = L.map(function (s) { return caps(s, g); }), KL = LS.get('KL', 3), Lb = LS.get('Lb', 3), Sp = LS.get('Sp', 6);
+    var best = function (vals, hi) { var v = vals.filter(function (x) { return x !== null && !isNaN(x); }); var b = hi ? Math.max.apply(null, v) : Math.min.apply(null, v); return function (x) { return x === b && v.length > 1 ? ' class="num ux-best"' : ' class="num"'; }; };
+    var rows = [['Weight kg/m', L.map(function (s) { return s.w; }), false, 2], ['Area cm²', L.map(function (s) { return s.A / 100; }), true, 1], ['Iz cm⁴', L.map(function (s) { return s.Iz / 1e4; }), true, 0], ['Iy cm⁴', L.map(function (s) { return s.Iy / 1e4; }), true, 0],
+      ['Zp,z cm³', L.map(function (s) { return (s.Zpz || 0) / 1e3; }), true, 1], ['ry mm', L.map(function (s) { return s.ry; }), true, 1],
+      ['Pd at KL ' + KL + ' m (kN)', C.map(function (c) { return c ? Pd(c, KL) : null; }), true, 0], ['Md at Lb ' + Lb + ' m (kNm)', C.map(function (c) { return c ? Md(c, Lb) : null; }), true, 1],
+      ['Safe UDL span ' + Sp + ' m (kN/m)', C.map(function (c) { return c ? UDL(c, Sp) : null; }), true, 1],
+      ['Md per kg/m (efficiency)', C.map(function (c, i) { return c && c.Mz ? c.Mz / L[i].w : null; }), true, 2]];
+    var m = modal('<button class="ux-x" data-ux="close">✕</button><h3>Compare sections <span class="muted small">grade ' + g + ' · IS 800 limit state · best value in green</span></h3><table class="ux-cmp"><tr><th></th>' + L.map(function (s) { return '<th>' + shapeSVG(s, 70) + '<br>' + esc(s.name) + '</th>'; }).join('') + '</tr>' +
+      rows.map(function (r) { var bf = best(r[1], r[2]); return '<tr><td>' + r[0] + '</td>' + r[1].map(function (v) { return '<td' + bf(v) + '>' + fx(v, r[3]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table><p class="muted small">Slider values (KL, Lb, span) are the ones last used in a section card.</p>', 'wide');
+    $('[data-ux="close"]', m).onclick = closeModal;
+  }
+
+  /* ---------- attach the picker to every section field ---------- */
+  function isSecSelect(el) {
+    if (el.tagName !== 'SELECT' || el.options.length < 3) return false;
+    var n = 0; for (var i = 0; i < el.options.length && i < 12; i++) if (S.get(el.options[i].value || el.options[i].text)) n++;
+    return n >= Math.min(el.options.length, 12) * 0.7;
+  }
+  function decorate(root) {
+    $$('select, input[list]', root || document).forEach(function (el) {
+      if (el.getAttribute('data-uxpk') || el.closest('.ux-modal')) return;
+      var isList = el.tagName === 'INPUT' && /Secs|sec/i.test(el.getAttribute('list') || '');
+      if (!isList && !isSecSelect(el)) return;
+      el.setAttribute('data-uxpk', '1');
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'ux-pkbtn'; b.title = 'Browse sections (drawing, properties, capacity)'; b.innerHTML = icon(kindOf(S.get(el.value)), 15);
+      var wrap = document.createElement('span'); wrap.className = 'ux-pkwrap'; el.parentNode.insertBefore(wrap, el); wrap.appendChild(el); wrap.appendChild(b);
+      b.onclick = function (e) {
+        e.preventDefault();
+        var allowed = el.tagName === 'SELECT' ? Array.prototype.map.call(el.options, function (o) { return o.value || o.text; }).filter(function (n) { return S.get(n); }) : null;
+        var lbl = el.closest('.field') && $('label', el.closest('.field'));
+        picker({ value: el.value, allowed: allowed, title: lbl ? lbl.textContent : 'Choose a section', onPick: function (n) {
+          if (el.tagName === 'SELECT') { var o = Array.prototype.filter.call(el.options, function (o) { return (o.value || o.text) === n; })[0]; if (o) el.value = o.value || o.text; } else el.value = n;
+          el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+          var ky = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }); if (el.tagName === 'INPUT') el.dispatchEvent(ky);
+          toast('Section ' + n + ' selected');
+        } });
+      };
+    });
+  }
+
+  /* ================= navigation helpers ================= */
+  function goTab(t) { var b = $('#tabs button[data-tab="' + t + '"]'); if (b) b.click(); window.scrollTo(0, 0); }
+  function later(f, ms) { setTimeout(f, ms || 120); }
+  function clickSel(sel) { var e = $(sel); if (e) e.click(); return !!e; }
+  function setField(k, v) { var e = $('[data-k="' + k + '"]'); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }
+
+  /* ================= search palette ================= */
+  var TABDESC = {
+    home: ['🏠', 'Start', 'tiles, search, recent'], modeller: ['⬢', '3D Structure modeller', 'platforms, frames, cranes, equipment, stairs, ladders · 3D analysis · IFC'], girder: ['▦', 'Member designer', 'box / lattice girders · built-up columns · crane gantry girders'],
+    input: ['1', 'Building inputs', 'size, location, wind, seismic, crane, system'], stock: ['2', 'Steel stock', 'sections available in your yard'], analysis: ['3', 'Loads & analysis', 'IS 875 loads, BMD/SFD, deflection'], design: ['4', 'Design & combos', 'IS 800 checks, utilisation'],
+    detail: ['5', 'Detailing', 'connections, base plates, bolts'], bom: ['6', 'BOM & cutting', 'bill of materials, cutting plan, nesting, NC files'], drawings: ['7', 'Drawings', 'GA, frames, connections – PDF / DXF'], model3d: ['◆', '3D model', 'building in 3D'],
+    report: ['8', 'Design report', 'printable calculation report'], handbook: ['📘', 'Section handbook', 'SP 6 / IS 808 tables, capacities'], db: ['🗄', 'Database (SQL)', 'projects, stock register, cost estimate, office server'], codes: ['§', 'Codes', 'IS codes, validation pack']
+  };
+  function actions() {
+    var A = [];
+    var add = function (grp, ico, title, sub, run, kw) { A.push({ g: grp, i: ico, t: title, s: sub || '', run: run, k: (title + ' ' + (sub || '') + ' ' + (kw || '')).toLowerCase() }); };
+    Object.keys(TABDESC).forEach(function (t) { var d = TABDESC[t]; if ($('#tabs button[data-tab="' + t + '"]')) add('Go to', d[0], d[1], d[2], function () { goTab(t); }, 'tab module open'); });
+    add('Action', '▶', 'Design the building', 'run analysis + IS 800 design', function () { clickSel('#btnRun'); goTab('design'); }, 'run calculate');
+    add('Action', '⬇', 'Export building BIM model (IFC4)', 'Tekla / Revit / Navisworks', function () { goTab('bom'); later(function () { clickSel('#bIfc'); }, 300); }, 'ifc bim export download');
+    add('Action', '⬇', 'Export modeller BIM model (IFC4)', '3D modeller structure', function () { goTab('modeller'); later(function () { if (!clickSel('#m3Ifc')) { clickSel('#tab-modeller [data-view="3d"]'); later(function () { clickSel('#m3Ifc'); }, 600); } }, 400); }, 'ifc bim export');
+    add('Action', '⬇', 'Download drawings PDF', 'building drawings, A3', function () { goTab('drawings'); later(function () { clickSel('#dPdf'); }, 400); }, 'pdf print');
+    add('Action', '⬇', 'Download drawings DXF (AutoCAD)', 'all sheets', function () { goTab('drawings'); later(function () { clickSel('#dDxfAll'); }, 400); }, 'dxf dwg autocad');
+    add('Action', '⬇', 'Download CNC files (DSTV NC1)', 'ZIP for CNC saw / drill', function () { goTab('bom'); later(function () { clickSel('#ncZip'); }, 300); }, 'nc dstv cnc');
+    add('Action', '🏢', 'Title block / company', 'name, logo, signatories', function () { clickSel('#btnCo'); });
+    add('Action', '💾', 'Save project file', '.json', function () { clickSel('#btnSave'); });
+    add('Action', '🗄', 'Projects database', 'save / open projects in SQL', function () { clickSel('#btnProj'); });
+    add('Action', '🔍', 'Section browser', 'all IS sections with drawings & capacities', function () { picker({ title: 'Section browser' }); }, 'section library catalogue');
+    add('Action', '⬚', 'Built-up section builder', 'welded I from plates, sliders', function () { LS.set('pkKind', 'BU'); picker({ title: 'Built-up section builder' }); }, 'bu plate girder welded');
+    add('Action', '⚖', 'Compare sections', cmp.length ? cmp.join(', ') : 'add sections with ＋ Compare', function () { if (cmp.length > 1) compare(); else picker({ title: 'Pick sections to compare (＋ Compare)' }); }, 'compare');
+    add('Action', '⌨', 'Keyboard shortcuts', 'Ctrl+K, ?, Esc …', shortcuts, 'help keys');
+    // building systems
+    [['PORTAL', 'Portal frame shed', 'hot-rolled portal frame building'], ['PEB', 'PEB building', 'pre-engineered tapered frames'], ['TRUSS', 'Truss roof building', 'roof truss on columns']].forEach(function (x) {
+      add('Design', '🏭', x[1], x[2], function () { goTab('input'); later(function () { clickSel('[data-gal="system|' + x[0] + '"]'); }); }, 'building shed');
+    });
+    add('Design', '🏗', 'Industrial shed with EOT crane', 'building with 10 t crane', function () { goTab('input'); later(function () { setField('craneCap', 10); if (!($('[data-k="craneRail"]') || {}).value || +$('[data-k="craneRail"]').value === 0) setField('craneRail', 6); toast('10 t EOT crane added – see Loads & analysis'); }); }, 'crane eot gantry');
+    if (window.GirderUI && GirderUI.LIB) Object.keys(GirderUI.LIB).forEach(function (cat) {
+      GirderUI.LIB[cat].items.forEach(function (it, i) {
+        add('Design', cat === 'col' ? '▮' : cat === 'gan' ? '⇶' : cat === 'tru' ? '△' : '▦', it[2], GirderUI.LIB[cat].name, function () {
+          if (it[0] === 'truss') { if (window.AppAPI) AppAPI.selectTruss(it[1]); return; }
+          goTab('girder'); later(function () { GirderUI.pick(cat, i); }, 200);
+        }, 'member designer ' + it[0]);
+      });
+    });
+    // modeller
+    add('Modeller', '🌉', 'Bridge / gallery sample', 'conveyor gallery on trestles + pipe bridge – Warren, Pratt, Howe, K, Vierendeel, girder', function () { goTab('modeller'); later(function () { ModellerUI.cmd('SAMPLE BRIDGE'); }, 300); }, 'bridge gallery conveyor pipe rack foot over bridge truss example demo');
+    add('Modeller', '🌉', 'Bridge / gallery designer', 'type, sections, orientation and cross-section of the selected bridge', function () { goTab('modeller'); later(function () { if (!ModellerUI.openBridge()) { ModellerUI.cmd('SAMPLE BRIDGE'); later(function () { ModellerUI.openBridge(); }, 200); } }, 300); }, 'bridge gallery conveyor pipe foot truss designer orientation');
+    add('Modeller', '⬢', 'Industrial sample', 'crane bay + equipment platform + BU + rods', function () { goTab('modeller'); later(function () { ModellerUI.cmd('SAMPLE IND'); }, 300); }, 'example demo');
+    add('Modeller', '⬢', 'Platform sample structure', 'columns, beams, stair, ladder, handrail', function () { goTab('modeller'); later(function () { ModellerUI.cmd('SAMPLE'); }, 300); }, 'example demo');
+    add('Modeller', '⬢', 'New empty 3D model', 'start from grids', function () { goTab('modeller'); later(function () { ModellerUI.cmd('NEW'); }, 300); });
+    if (window.ModellerUI && ModellerUI.TOOLS) ModellerUI.TOOLS.forEach(function (t) {
+      if (t[0] === 'select') return;
+      add('Modeller tool', t[1], t[2].split(' (')[0], 'draw in the 3D modeller' + (t[2].indexOf('(') > 0 ? ' – ' + t[2].slice(t[2].indexOf('(') + 1, -1) : ''), function () { goTab('modeller'); later(function () { ModellerUI.setTool(t[0]); toast('Tool: ' + t[2]); }, 250); }, 'draw insert add');
+    });
+    // codes
+    if (window.Codes) Codes.CODES.forEach(function (g) { g.items.forEach(function (c) { add('IS code', '§', c[0] + ' – ' + c[1], c[2] === 'applied' ? 'applied in calculations' : c[2], function () { goTab('codes'); later(function () { findText('#tab-codes', c[0]); }, 200); }, c[3]); }); });
+    return A;
+  }
+  function fields() {
+    var F = [];
+    $$('main .tab').forEach(function (tab) {
+      var id = tab.id.replace('tab-', '');
+      $$('.field', tab).forEach(function (f) {
+        var l = $('label', f), inp = $('input,select', f); if (!l || !inp) return;
+        var txt = l.textContent.trim(); if (!txt || txt.length > 90) return;
+        F.push({ g: 'Input field', i: '✎', t: txt, s: (TABDESC[id] || ['', id])[1] + (inp.value ? ' · now: ' + String(inp.tagName === 'SELECT' && inp.selectedOptions[0] ? inp.selectedOptions[0].text : inp.value).slice(0, 30) : ''), k: (txt + ' ' + id).toLowerCase(), run: function () { goTab(id); later(function () { var d = inp.closest('details'); if (d) d.open = true; inp.scrollIntoView({ block: 'center' }); inp.focus(); f.classList.add('ux-flash'); setTimeout(function () { f.classList.remove('ux-flash'); }, 1800); }, 150); } });
+      });
+    });
+    return F;
+  }
+  function findText(sel, txt) {
+    var root = $(sel); if (!root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) if (n.nodeValue.indexOf(txt) >= 0) { var el = n.parentNode; el.scrollIntoView({ block: 'center' }); el.classList.add('ux-flash'); setTimeout(function () { el.classList.remove('ux-flash'); }, 1800); return; }
+  }
+  function score(item, q) {
+    if (!q) return 1;
+    var k = item.k, t = item.t.toLowerCase(), words = q.toLowerCase().split(/\s+/).filter(Boolean), sc = 0;
+    for (var i = 0; i < words.length; i++) { var w = words[i], p = k.indexOf(w); if (p < 0) return 0; sc += t.indexOf(w) === 0 ? 30 : t.indexOf(w) > 0 ? 18 : 6; if (p === 0) sc += 4; }
+    return sc + (item.g === 'Go to' ? 3 : 0) - t.length / 60;
+  }
+  var recentAct = LS.get('recentAct', []);
+  function palette(initial) {
+    var A = actions(), F = fields(), sel = 0, items = [];
+    var m = modal('<div class="ux-pal"><div class="ux-palin">🔍<input id="uxPal" placeholder="Search modules, tools, models, sections (ISMB 300), fields (wind speed), codes, actions…" autocomplete="off"><kbd>Esc</kbd></div><div class="ux-res" id="uxRes"></div><div class="ux-palfoot muted small">↑ ↓ to move · Enter to open · type a section name to see its drawing · <b>?</b> shortcuts</div></div>', 'pal');
+    var inp = $('#uxPal'); inp.value = initial || '';
+    function secItems(q) {
+      if (!q || q.length < 2) return [];
+      var Q = q.toUpperCase(), words = Q.split(/\s+/);
+      var L = S.LIB.filter(function (s) { var n = s.name.toUpperCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }); }).slice(0, 8);
+      var bm = /^BU\s*(\d+)\s*X\s*(\d+)\s*X\s*(\d+)\s*\/\s*(\d+)$/.exec(Q); if (bm) { var nm = 'BU ' + bm[1] + 'x' + bm[2] + 'x' + bm[3] + '/' + bm[4]; if (S.get(nm)) L.unshift(S.get(nm)); }
+      return L.map(function (s) { return { g: 'Section', i: '', ico: icon(kindOf(s), 18), t: s.name, s: fx(s.w, 1) + ' kg/m · ' + (S.FAMILIES.filter(function (f) { return f.id === s.family; })[0] || { label: 'built-up' }).label, run: function () { openCard(s.name); } }; });
+    }
+    function render() {
+      var q = inp.value.trim();
+      if (!q) {
+        var rec = recentAct.map(function (t) { return A.filter(function (a) { return a.t === t; })[0]; }).filter(Boolean).map(function (a) { return Object.assign({}, a, { g: 'Recent' }); });
+        items = rec.concat(A.filter(function (a) { return a.g === 'Go to' || a.g === 'Action'; }));
+      } else {
+        var sc = A.concat(F).map(function (a) { return { a: a, s: score(a, q) }; }).filter(function (x) { return x.s > 0; }).sort(function (x, y) { return y.s - x.s; });
+        var secs = secItems(q);
+        items = sc.slice(0, 40).map(function (x) { return x.a; });
+        if (secs.length && /\d/.test(q)) items = secs.concat(items); else items = items.concat(secs);
+      }
+      if (sel >= items.length) sel = Math.max(0, items.length - 1);
+      var last = '', h = '';
+      items.forEach(function (it, i) { if (it.g !== last) { h += '<div class="ux-grp">' + esc(it.g) + '</div>'; last = it.g; } h += '<div class="ux-item' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span class="ux-ico">' + (it.ico || esc(it.i)) + '</span><span class="ux-t">' + esc(it.t) + '</span><span class="ux-s">' + esc(it.s) + '</span></div>'; });
+      $('#uxRes').innerHTML = h || '<p class="muted" style="padding:18px">Nothing found for “' + esc(q) + '”. Try: crane, ISMB 300, wind, IFC, column, platform, PEB, bolt…</p>';
+      $$('#uxRes .ux-item').forEach(function (el) { el.onclick = function () { go(+el.getAttribute('data-i')); }; el.onmousemove = function () { if (sel !== +el.getAttribute('data-i')) { sel = +el.getAttribute('data-i'); hi(); } }; });
+    }
+    function hi() { $$('#uxRes .ux-item').forEach(function (el) { el.classList.toggle('on', +el.getAttribute('data-i') === sel); }); var on = $('#uxRes .ux-item.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
+    function go(i) { var it = items[i]; if (!it) return; if (it.g !== 'Section' && it.g !== 'Input field') { recentAct = [it.t].concat(recentAct.filter(function (x) { return x !== it.t; })).slice(0, 5); LS.set('recentAct', recentAct); } closeModal(); it.run(); }
+    inp.oninput = function () { sel = 0; render(); };
+    inp.onkeydown = function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); hi(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); hi(); }
+      else if (e.key === 'Enter') { e.preventDefault(); go(sel); }
+    };
+    render(); setTimeout(function () { inp.focus(); }, 20);
+  }
+
+  function shortcuts() {
+    var K = [['Ctrl + K  or  /', 'Search everything (modules, tools, sections, fields, codes)'], ['?', 'This help'], ['Esc', 'Close a window / cancel a modeller command'], ['🔍 next to a section box', 'Visual section picker with drawings and capacities'],
+      ['Double-click a section tile', 'Use that section'], ['Ctrl + Z / Ctrl + Y', 'Undo / redo in the 3D modeller'], ['F8', 'Ortho on / off in the modeller'], ['Del', 'Delete selected modeller objects'], ['Alt + 1 … 9', 'Jump to tab 1 … 9'], ['Alt + H', 'Start screen']];
+    var m = modal('<button class="ux-x" data-ux="close">✕</button><h3>Keyboard shortcuts</h3><table>' + K.map(function (k) { return '<tr><td><kbd>' + esc(k[0]) + '</kbd></td><td>' + esc(k[1]) + '</td></tr>'; }).join('') + '</table>', 'narrow');
+    $('[data-ux="close"]', m).onclick = closeModal;
+  }
+
+  /* ================= start screen ================= */
+  var TILES = [
+    ['Industrial shed + EOT crane', 'Portal frame with crane, gantry loads, IS 800 design, drawings', 'M6 60 V24 L40 8 L74 24 V60 M6 34 H74 M12 34 V40 M68 34 V40 M30 34 V44 M30 44 L26 50 H34 Z', function () { goTab('input'); later(function () { clickSel('[data-gal="system|PORTAL"]'); later(function () { setField('craneCap', 10); if (+(($('[data-k="craneRail"]') || {}).value || 0) === 0) setField('craneRail', 6); }, 300); }); }],
+    ['PEB building', 'Tapered built-up frames, purlins, girts, bracing', 'M8 60 L12 26 L40 10 L68 26 L72 60 M16 60 L18 31 L40 18 L62 31 L64 60', function () { goTab('input'); later(function () { clickSel('[data-gal="system|PEB"]'); }); }],
+    ['Truss roof building', 'Pratt / Howe / Fink trusses on columns', 'M10 60 V30 M70 60 V30 M10 30 L40 12 L70 30 Z M25 30 V21 M40 30 V12 M55 30 V21 M25 21 L40 30 L55 21', function () { goTab('input'); later(function () { clickSel('[data-gal="system|TRUSS"]'); }); }],
+    ['3D structure / platform', 'Columns, beams, platforms, stairs, ladders, handrails – STAAD-style', 'M10 58 V26 L30 14 L70 22 V54 M10 26 L50 34 L70 22 M50 34 V66 M30 14 V46', function () { goTab('modeller'); }],
+    ['Steel bridge / gallery', 'foot bridge, conveyor gallery, pipe bridge – pick type, sections, orientation', 'M4 52 H76 M4 30 H76 M4 30 V52 M76 30 V52 M18 30 L4 52 M18 30 V52 M32 30 L18 52 M32 30 V52 M48 30 L62 52 M48 30 V52 M62 30 L76 52 M62 30 V52 M32 30 L48 52', function () { goTab('modeller'); later(function () { ModellerUI.cmd('SAMPLE BRIDGE'); later(function () { ModellerUI.openBridge(); }, 200); }, 300); }],
+    ['Industrial crane bay + equipment', 'EOT crane runway, pump skid on platform, BU columns, tie rods', 'M8 62 V14 M72 62 V14 M8 14 H72 M8 28 H72 M40 28 V40 M36 40 H44 M24 50 H56 V62 H24 Z M8 62 L28 40 M72 62 L52 40', function () { goTab('modeller'); later(function () { ModellerUI.cmd('SAMPLE IND'); }, 300); }],
+    ['Box / lattice girder', 'Warren, Pratt, double lacing – chords, gussets, welds', 'M4 20 H76 M4 50 H76 M4 50 L14 20 L24 50 L34 20 L44 50 L54 20 L64 50 L74 20', function () { goTab('girder'); later(function () { GirderUI.pick('gir', 1); }, 200); }],
+    ['Built-up column', 'Laced / battened channels, angles, twin I (cl 7.6 / 7.7)', 'M30 8 V62 M50 8 V62 M24 8 H36 M24 62 H36 M44 8 H56 M44 62 H56 M30 14 L50 24 L30 34 L50 44 L30 54', function () { goTab('girder'); later(function () { GirderUI.pick('col', 1); }, 200); }],
+    ['Crane gantry girder', 'I + top channel, wheel loads, fatigue (IS 800 Sec 13)', 'M6 46 H74 M6 34 H74 M40 34 V46 M30 30 H50 M34 26 H46 V30 M20 18 a4 4 0 1 0 .1 0 M60 18 a4 4 0 1 0 .1 0', function () { goTab('girder'); later(function () { GirderUI.pick('gan', 0); }, 200); }],
+    ['Section browser', 'All IS 808 / IS 4923 / IS 811 sections with drawings & capacities', 'M24 12 H56 M24 58 H56 M40 12 V58 M24 16 H56 M24 54 H56', function () { picker({ title: 'Section browser' }); }],
+    ['Built-up section builder', 'Design a welded I from plates with sliders', 'M20 10 H60 M20 60 H60 M40 10 V60 M20 14 H60 M20 56 H60 M66 10 V60 M63 10 H69 M63 60 H69', function () { LS.set('pkKind', 'BU'); picker({ title: 'Built-up section builder' }); }],
+    ['Projects & stock (SQL)', 'Saved projects, stock register, cost estimate, office server', 'M20 16 a20 6 0 1 0 40 0 a20 6 0 1 0 -40 0 V54 a20 6 0 0 0 40 0 V16 M20 30 a20 6 0 0 0 40 0 M20 42 a20 6 0 0 0 40 0', function () { goTab('db'); }],
+    ['IS codes & validation', 'Codes used, clauses, 15 closed-form validation checks', 'M22 8 H52 L60 16 V62 H22 Z M30 26 H52 M30 36 H52 M30 46 H46', function () { goTab('codes'); }]
+  ];
+  function renderHome() {
+    var el = $('#tab-home'); if (!el) return;
+    el.innerHTML = '<div class="ux-hero"><h1>What do you want to design today?</h1><p>Steel structures to IS 800:2007 · IS 875 · IS 1893 · SP 6 – search anything, click and design.</p>' +
+      '<div class="ux-bigsearch" id="uxBig">🔍 <span>Search modules, sections (ISMB 300), tools (crane, ladder), fields (wind speed), codes…</span><kbd>Ctrl K</kbd></div>' +
+      '<div class="ux-quick">' + ['ISMB 300', 'crane', 'platform', 'wind speed', 'IFC', 'PEB', 'base plate', 'compare'].map(function (q) { return '<button class="ux-chip" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="ux-tiles">' + TILES.map(function (t, i) { return '<div class="ux-tilebig" data-t="' + i + '" tabindex="0"><svg viewBox="0 0 80 70"><path d="' + t[2] + '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="grid" style="margin-top:14px"><div class="card"><h3>🕘 Recent sections</h3><div class="ux-recent" id="uxRecent"></div></div><div class="card"><h3>💡 Tips</h3><ul class="small"><li>Press <kbd>Ctrl K</kbd> or <kbd>/</kbd> anywhere to search; <kbd>?</kbd> for shortcuts.</li><li>Every section box has a ' + icon('I', 14) + ' button: browse sections by shape with drawings, properties and IS 800 capacities.</li><li>In the modeller, select members, open a section card and press <b>Apply</b>.</li><li>Use <b>＋ Compare</b> on up to 4 sections to find the lightest one that works.</li></ul></div></div>';
+    $('#uxBig').onclick = function () { palette(''); };
+    $$('#tab-home [data-q]').forEach(function (b) { b.onclick = function () { palette(b.getAttribute('data-q')); }; });
+    $$('#tab-home [data-t]').forEach(function (t) { t.onclick = function () { TILES[+t.getAttribute('data-t')][3](); }; t.onkeydown = function (e) { if (e.key === 'Enter') t.onclick(); }; });
+    $('#uxRecent').innerHTML = recent.length ? recent.slice(0, 10).map(function (n) { var s = S.get(n); return s ? '<button class="ux-chip" data-sec="' + esc(n) + '">' + icon(kindOf(s), 16) + esc(n) + '</button>' : ''; }).join('') : '<span class="muted small">Sections you open appear here.</span>';
+    $$('#uxRecent [data-sec]').forEach(function (b) { b.onclick = function () { openCard(b.getAttribute('data-sec')); }; });
+  }
+
+  /* ================= boot ================= */
+  function boot() {
+    // header search button
+    var act = $('.topbar .actions');
+    if (act && !$('#btnSearch')) { var b = document.createElement('button'); b.id = 'btnSearch'; b.className = 'ux-searchbtn'; b.innerHTML = '🔍 Search <kbd>Ctrl K</kbd>'; b.title = 'Search everything'; b.onclick = function () { palette(''); }; act.insertBefore(b, act.firstChild); }
+    // start tab
+    var nav = $('#tabs');
+    if (nav && !$('#tabs button[data-tab=home]')) {
+      var hb = document.createElement('button'); hb.setAttribute('data-tab', 'home'); hb.className = 'gtab'; hb.textContent = '🏠 Start'; nav.insertBefore(hb, nav.firstChild);
+      var sec = document.createElement('section'); sec.id = 'tab-home'; sec.className = 'tab'; $('main').insertBefore(sec, $('main').firstChild);
+      hb.addEventListener('click', function () {
+        $$('#tabs button').forEach(function (x) { x.classList.toggle('active', x === hb); });
+        $$('.tab').forEach(function (x) { x.classList.toggle('active', x === sec); });
+        $('#status').style.display = 'none'; renderHome();
+      });
+    }
+    // remember the last tab; first visit opens the start screen
+    $$('#tabs button').forEach(function (b) { b.addEventListener('click', function () { LS.set('lastTab', b.getAttribute('data-tab')); }); });
+    var last = LS.get('lastTab', 'home');
+    if (last === 'home') $('#tabs button[data-tab=home]').click();
+    // decorate section fields now and whenever the UI re-renders
+    decorate();
+    var pend = null;
+    new MutationObserver(function () { if (pend) return; pend = setTimeout(function () { pend = null; decorate(); }, 60); }).observe($('main'), { childList: true, subtree: true });
+    // keys
+    document.addEventListener('keydown', function (e) {
+      var tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(''); return; }
+      if (e.key === 'Escape' && $('#uxModal')) { closeModal(); e.stopPropagation(); return; }
+      if (typing || $('#uxModal')) return;
+      if (e.key === '/') { e.preventDefault(); palette(''); }
+      else if (e.key === '?') { e.preventDefault(); shortcuts(); }
+      else if (e.altKey && /^[1-9]$/.test(e.key)) { var bs = $$('#tabs button'); if (bs[+e.key]) { e.preventDefault(); bs[+e.key].click(); } }
+      else if (e.altKey && e.key.toLowerCase() === 'h') { e.preventDefault(); goTab('home'); }
+    }, true);
+  }
+  window.SmartUI = { palette: palette, picker: picker, openCard: openCard, compare: compare, shapeSVG: shapeSVG, kindOf: kindOf, decorate: decorate, goTab: goTab };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
 </script>

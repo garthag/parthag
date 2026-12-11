@@ -36,6 +36,23 @@
     return { d: Math.hypot(c1[0] - c2[0], c1[1] - c2[1], c1[2] - c2[2]), s: s, t: t, p: c1 };
   }
 
+  /* ---- bridge / gallery loads per member (kN/m = N/mm) ---- */
+  function bridgeClad(o) { var u = MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot; return o.clad !== undefined ? !!o.clad : u.clad; }
+  function bridgeVal(o, k) { var u = MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot; return o[k] !== undefined && o[k] !== '' ? +o[k] : u[k]; }
+  function bridgeLoad(o, m) {
+    var G = MOD.bridgeGeom(o), W = G.W / 1000, p = G.p / 1000, D = G.D / 1000, nStr = bridgeVal(o, 'nStr'), dl = 0, ll = 0;
+    var deck = (o.use || 'foot') === 'pipe' && !nStr ? 0 : 0.6;               // grating / chequered plate + fixings, kN/m²
+    var LLq = bridgeVal(o, 'll'), conv = bridgeVal(o, 'nConv') * bridgeVal(o, 'conv'), convLL = bridgeVal(o, 'nConv') * bridgeVal(o, 'convLL');
+    var roof = o.roof !== undefined ? !!o.roof : (MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot).roof, clad = bridgeClad(o);
+    if (m.trestle || m.grp === 'tr') return { dl: 0, ll: 0 };
+    if (m.grp === 'st') { var tr = W / nStr; dl = deck * tr + conv / nStr; ll = LLq * tr + convLL / nStr; }
+    else if (m.grp === 'xb') { if (!nStr) { dl = deck * p + conv * p / W; ll = LLq * p + convLL * p / W; } dl += bridgeVal(o, 'pipeB') * p / W; }
+    else if (m.grp === 'xt') { if (roof || clad) { dl = 0.15 * p; ll = 0.75 * p; } dl += bridgeVal(o, 'pipeT') * p / W; }
+    else if (m.grp === 'tc' || m.grp === 'bc') { if (clad) dl = 0.15 * D / 2; if (m.grp === 'bc' && (o.hr !== undefined ? o.hr : (MOD.BRIDGE_USES[o.use] || MOD.BRIDGE_USES.foot).hr)) dl += 0.25; }
+    else if (m.grp === 'mg') { var half = W / 2; dl = deck * half + conv / 2; ll = LLq * half + convLL / 2; dl += bridgeVal(o, 'pipeB') / 2; }
+    return { dl: dl, ll: ll };
+  }
+
   function analyse3d(model) {
     var st = settings(model), B = MOD.analyse(model), Lds = model.loads, warn = [];
     var objById = {}; model.objects.forEach(function (o) { objById[o.id] = o; });
@@ -50,17 +67,26 @@
       nodes.forEach(function (p, ni) { if (ni === m.ni || ni === m.nj) return; var t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy + (p[2] - a[2]) * uz; if (t <= 1 || t >= L - 1) return; var d = Math.hypot(a[0] + ux * t - p[0], a[1] + uy * t - p[1], a[2] + uz * t - p[2]); if (d < 2) ts.push([t, ni]); });
       ts.sort(function (x, y) { return x[0] - y[0]; });
       var chain = [m.ni].concat(ts.map(function (x) { return x[1]; }), [m.nj]), s = S.get(m.sec), o = objById[m.obj] || {};
-      var pin = m.role === 'bracing' || m.role === 'web' || m.role === 'rod' || m.role === 'runway' || (st.joints === 'pinned' && BEAMS[m.role]);
+      var pin = m.pin !== undefined ? m.pin : (m.role === 'bracing' || m.role === 'web' || m.role === 'rod' || m.role === 'runway' || (st.joints === 'pinned' && BEAMS[m.role]));
+      var yref = (m.yv || o.type === 'bridge') ? MOD.memberFrame(m).y : null;
       m.elems = [];
       for (var i = 0; i < chain.length - 1; i++) {
-        elems.push({ i: chain[i], j: chain[i + 1], A: s.A, Iz: s.Iz, Iy: s.Iy || s.Iz, J: s.It || s.A * Math.pow(s.tf || 5, 2) / 3, rot: (o.rot || 0) * Math.PI / 180, pin: pin, mem: m });
+        var rel = (m.relA && i === 0) || (m.relB && i === chain.length - 2) ? { i: !!(m.relA && i === 0), j: !!(m.relB && i === chain.length - 2) } : null;
+        elems.push({ rel: rel, i: chain[i], j: chain[i + 1], A: s.A, Iz: s.Iz, Iy: s.Iy || s.Iz, J: s.It || s.A * Math.pow(s.tf || 5, 2) / 3, rot: (o.rot || 0) * Math.PI / 180, yref: yref, pin: pin, mem: m });
         m.elems.push(elems.length - 1);
       }
     });
     // supports: lowest end of every column at the lowest level of that column stack
     var fix = {}, zmin = Math.min.apply(null, nodes.map(function (p) { return p[2]; }));
     sm.forEach(function (m) { if (m.role !== 'column') return; var lo = m.a[2] <= m.b[2] ? m.ni : m.nj; if (Math.abs(nodes[lo][2] - zmin) < 1 || !elems.some(function (e) { return e.mem.role === 'column' && (e.j === lo || e.i === lo) && e.mem !== m; })) fix[lo] = st.base === 'fixed' ? [1, 1, 1, 1, 1, 1] : [1, 1, 1, 0, 0, 0]; });
-    if (!Object.keys(fix).length) throw new Error('No column bases found – add columns.');
+    var bearings = [];
+    B.items.forEach(function (it) {
+      if (it.kind !== 'bearing') return; var ni = key[Math.round(it.at[0]) + ',' + Math.round(it.at[1]) + ',' + Math.round(it.at[2])]; if (ni === undefined) return;
+      var G = MOD.bridgeGeom(objById[it.obj]), ux = Math.abs(G.u[0]) >= Math.abs(G.u[1]);
+      var fx = [0, 0, 1, 0, 0, 0]; if (it.along) fx[ux ? 0 : 1] = 1; if (it.across) fx[ux ? 1 : 0] = 1;
+      fix[ni] = fx; bearings.push({ obj: it.obj, node: ni, desc: it.desc });
+    });
+    if (!Object.keys(fix).length) throw new Error('No column bases or bearings found – add columns.');
     // connected components without supports (free-standing stairs, walkways…): support them so the model solves
     var adjN = nodes.map(function () { return []; }); elems.forEach(function (e) { adjN[e.i].push(e.j); adjN[e.j].push(e.i); });
     var comp = new Array(nodes.length).fill(-1), nc = 0;
@@ -102,6 +128,7 @@
       else if (m.role === 'floor' || m.role === 'joist') { var tr = o.type === 'platform' ? (o.joist || 1000) / 1000 : 2.0; dl = Lds.floorDL * tr; ll = Lds.floorLL * tr; }
       else if (m.role === 'stringer') { var wd = (o.width || 1000) / 2000; ll = (o.type === 'stair' ? Lds.stairLL : Lds.walkLL) * wd; dl = 0.5; }
       if (m.role === 'runway') dl = ((+o.railKg || 30) * 9.81e-3) + 0.3; // rail + clips/walkway allowance, kN/m
+      if (o.type === 'bridge') { var bl = bridgeLoad(o, m); dl = bl.dl; ll = bl.ll; }
       cases.DL.udl.push({ e: ei, q: [0, 0, -(sw + dl)] });
       if (ll) cases.LL.udl.push({ e: ei, q: [0, 0, -ll] });
       el.dl = sw + dl; el.ll = ll;
@@ -109,7 +136,7 @@
       var Wt = (sw + dl + frac * ll) * Lm / 1000; // kN
       if (m.role === 'column') { addW(a[2], Wt / 2); addW(b[2], Wt / 2); } else addW((a[2] + b[2]) / 2, Wt);
       // wind (open frame: force coefficient on projected depth)
-      if (st.wind.on && st.wind.mode === 'open') {
+      if (st.wind.on && st.wind.mode === 'open' && !(o.type === 'bridge' && bridgeClad(o) && !m.trestle)) {
         var zc = (a[2] + b[2]) / 2, vz = st.wind.Vb * k2(zc, st.wind.terrain), pz = 0.6 * vz * vz / 1e6; // N/mm²
         var dproj = Math.max(s.h || 50, s.b || 50), ux = (b[0] - a[0]) / Lm, uy = (b[1] - a[1]) / Lm;
         var qx = st.wind.Cf * st.wind.shield * pz * dproj * Math.sqrt(Math.max(0, 1 - ux * ux)), qy = st.wind.Cf * st.wind.shield * pz * dproj * Math.sqrt(Math.max(0, 1 - uy * uy));
@@ -129,6 +156,20 @@
         if (Math.abs(p[1] - Y1) < 5) cases.WY.udl.push({ e: ei, q: [0, 0.5 * pz * trib(xs, p[0]), 0] });
       });
     }
+    // ---- enclosed galleries: wind on the sheeting (force coefficient 1.3 on the projected depth) ----
+    var bridges = model.objects.filter(function (o) { return o.type === 'bridge'; });
+    if (st.wind.on) bridges.forEach(function (o) {
+      if (!bridgeClad(o)) return; var G = MOD.bridgeGeom(o), Dtot = G.D + 400;
+      ['WX', 'WY'].forEach(function (wc) {
+        var dvec = wc === 'WX' ? [1, 0, 0] : [0, 1, 0], c = G.n[0] * dvec[0] + G.n[1] * dvec[1]; if (Math.abs(c) < 0.1) return;
+        var sdW = c > 0 ? -1 : 1; // windward truss
+        elems.forEach(function (el, ei) {
+          var m = el.mem; if (m.obj !== o.id || (m.grp !== 'tc' && m.grp !== 'bc') || m.side !== sdW) return;
+          var zc = (nodes[el.i][2] + nodes[el.j][2]) / 2, vz = st.wind.Vb * k2(zc, st.wind.terrain), pz = 0.6 * vz * vz / 1e6, q = 1.3 * pz * Dtot / 2 * c;
+          cases[wc].udl.push({ e: ei, q: [G.n[0] * q, G.n[1] * q, 0] });
+        });
+      });
+    });
     // ---- equipment: legs on beams (DL = empty, LL = contents + dynamic increment), wind on the vessel/skid ----
     var equip = [];
     B.items.forEach(function (it) {
@@ -244,6 +285,19 @@
     var colAtNode0 = {}; sm.forEach(function (m) { if (m.role === 'column') m.elems.forEach(function (ei) { colAtNode0[elems[ei].i] = 1; colAtNode0[elems[ei].j] = 1; }); });
     var ptAt = {}; Object.keys(cases).forEach(function (c) { (cases[c].point || []).forEach(function (p) { var l = ptAt[p.e] = ptAt[p.e] || []; if (l.indexOf(p.a) < 0) l.push(p.a); }); });
     function elemForces(ei, x) { var o = {}; Object.keys(cases).forEach(function (c) { o[c] = A3.forcesAt(res[c].elems[ei], elems[ei], x); }); return o; }
+    // ---- bridge / gallery: overall deflection of the bottom chord (or main girders) under live load ----
+    var bridgeRes = {};
+    bridges.forEach(function (o) {
+      var G = MOD.bridgeGeom(o), rows = [];
+      sm.forEach(function (m) { if (m.obj !== o.id || (m.grp !== 'bc' && m.grp !== 'mg')) return; [m.ni, m.nj].forEach(function (ni) { var p = nodes[ni], s0 = (p[0] - o.a[0]) * G.u[0] + (p[1] - o.a[1]) * G.u[1]; rows.push({ s: s0, ni: ni, side: m.side }); }); });
+      var dmax = 0, dmaxT = 0;
+      [1, -1].forEach(function (sd) {
+        var r = rows.filter(function (x) { return x.side === sd; }).sort(function (a, b) { return a.s - b.s; }); if (r.length < 2) return;
+        var a0 = r[0], a1 = r[r.length - 1], zA = res.LL.disp[a0.ni][2], zB = res.LL.disp[a1.ni][2], tA = res.DL.disp[a0.ni][2] + res.LL.disp[a0.ni][2], tB = res.DL.disp[a1.ni][2] + res.LL.disp[a1.ni][2];
+        r.forEach(function (x) { var f = (x.s - a0.s) / ((a1.s - a0.s) || 1); dmax = Math.max(dmax, Math.abs(res.LL.disp[x.ni][2] - (zA + (zB - zA) * f))); dmaxT = Math.max(dmaxT, Math.abs(res.DL.disp[x.ni][2] + res.LL.disp[x.ni][2] - (tA + (tB - tA) * f))); });
+      });
+      bridgeRes[o.id] = { obj: o.id, use: o.use || 'foot', form: G.form, L: G.L, W: G.W, D: G.D, panels: G.np, dLL: dmax, dTot: dmaxT, lim: G.L / 600, camber: Math.round(dmaxT - dmax) };
+    });
     sm.forEach(function (m) {
       var s = S.get(m.sec), worst = null, st5 = [];
       m.elems.forEach(function (ei) { var L = res.DL.elems[ei].L; [0, 0.25, 0.5, 0.75, 1].forEach(function (t) { st5.push({ ei: ei, f: elemForces(ei, L * t) }); }); (ptAt[ei] || []).forEach(function (a) { st5.push({ ei: ei, f: elemForces(ei, a) }); }); });
@@ -258,7 +312,9 @@
           var col = m.role === 'column', KL = col ? st.K * segL : segL, LLT = col || m.role === 'runway' ? segL : (m.role === 'floor' || m.role === 'joist' || m.role === 'stringer' ? 0 : segL);
           var Ndes = (N < -1 ? N : Nt) / 1e3, incidental = !col && (BEAMS[m.role] || m.role === 'runway') && Ndes < 0 && -Ndes < 0.04 * s.A * 250 / 1.1 / 1e3;
           // beams: small frame-action axial (< 4 % of squash load) does not make them struts – designed for bending (axial added to section check margin)
-          r = DS.beamColumn(s, 'E250', { N: incidental ? 0.0001 : Ndes, Mz: Mz / 1e6 * (incidental ? 1 + (-Ndes) / (s.A * 250 / 1.1 / 1e3) : 1), My: My / 1e6, V: V / 1e3 }, { KLz: KL, KLy: KL, LLT: LLT, slLimit: col ? 180 : (m.role === 'tie' ? 350 : 0) });
+          var KLz2 = KL, KLy2 = KL;
+          if (m.klOut) { var Fm = MOD.memberFrame(m), Gb = MOD.bridgeGeom(objById[m.obj]); if (Math.abs(Fm.y[0] * Gb.n[0] + Fm.y[1] * Gb.n[1]) > 0.7) KLz2 = KL * m.klOut; else KLy2 = KL * m.klOut; }
+          r = DS.beamColumn(s, 'E250', { N: incidental ? 0.0001 : Ndes, Mz: Mz / 1e6 * (incidental ? 1 + (-Ndes) / (s.A * 250 / 1.1 / 1e3) : 1), My: My / 1e6, V: V / 1e3 }, { KLz: KLz2, KLy: KLy2, LLT: LLT, slLimit: col ? 180 : (m.role === 'tie' ? 350 : 0) });
           if (incidental) r.checks.push({ name: 'Axial (incidental, < 4 % Nd)', clause: 'cl 9.3.1', demand: -Ndes, capacity: s.A * 250 / 1.1 / 1e3, unit: 'kN', ratio: -Ndes / (s.A * 250 / 1.1 / 1e3), note: 'bending moment increased by P/Nd' });
           r.forces = { N: Ndes, Mz: Mz / 1e6, My: My / 1e6, V: V / 1e3 };
         }
@@ -283,6 +339,7 @@
         worst.util = Math.max(worst.util, dmax / lim);
       }
       if (m.role === 'runway' && s.Iz) { var cdx = (cranes.filter(function (c) { return c.obj === m.obj; })[0] || {}).data; if (cdx) { var dv = MOD.runwayDefl(cdx.Pmax, cdx.c, m.L, s.Iz), lv = m.L / 750; worst.checks.push({ name: 'Deflection L/750 (crane wheels, service)', clause: 'Table 6', demand: dv, capacity: lv, unit: 'mm', ratio: dv / lv, note: 'two wheels symmetric about mid-span' }); worst.util = Math.max(worst.util, dv / lv); } }
+      if ((m.grp === 'bc' || m.grp === 'mg') && bridgeRes[m.obj]) { var br = bridgeRes[m.obj]; worst.checks.push({ name: 'Bridge deflection LL (span/600)', clause: 'IS 800 Table 6 / practice', demand: br.dLL, capacity: br.lim, unit: 'mm', ratio: br.dLL / br.lim, note: 'overall truss/girder sag under live load, span ' + Math.round(br.L) + ' mm' }); worst.util = Math.max(worst.util, br.dLL / br.lim); }
       m.res = worst; m.Mu = worst.forces ? worst.forces.Mz : 0; m.Vu = worst.forces ? worst.forces.V : 0; m.udl = elems[m.elems[0]].dl + elems[m.elems[0]].ll; m.span = m.L;
       if (m.role === 'column') m.P = worst.forces ? Math.abs(Math.min(worst.forces.N, 0)) : 0;
     });
@@ -338,7 +395,9 @@
       clashes.push({ a: A, b: Bm, d: sd2.d, at: sd2.p });
       if (clashes.length > 200) break;
     }
-    B.d3 = { cranes: cranes, crCases: crCases, equipment: equip.map(function (q) { return { obj: q.it.obj, legsOnBeams: q.hits.filter(Boolean).length, legs: q.it.legs.length, W: q.it.W, Wop: q.it.Wop, dyn: q.it.dyn }; }), rodsOff: rodOff, settings: st, nodes: nodes.length, elems: elems.length, combos: combos, pdelta: pdelta, drift: drift, bases: bases, joints: joints, jointTypes: jointTypes, clashes: clashes,
+    if (bridges.some(function (o) { return o.topBr === false && o.form !== 'GIRDER'; })) warn.push('Open-top (pony) truss: top chord out-of-plane buckling length taken as 2.5 × panel (U-frame restraint by cross girders and verticals) – check the U-frame stiffness.');
+    Object.defineProperty(B, '_fe', { value: { res: res, elems: elems, nodes: nodes, cases: cases, fix: fix }, enumerable: false });
+    B.d3 = { bridges: Object.keys(bridgeRes).map(function (k) { return bridgeRes[k]; }), bearings: bearings, cranes: cranes, crCases: crCases, equipment: equip.map(function (q) { return { obj: q.it.obj, legsOnBeams: q.hits.filter(Boolean).length, legs: q.it.legs.length, W: q.it.W, Wop: q.it.Wop, dyn: q.it.dyn }; }), rodsOff: rodOff, settings: st, nodes: nodes.length, elems: elems.length, combos: combos, pdelta: pdelta, drift: drift, bases: bases, joints: joints, jointTypes: jointTypes, clashes: clashes,
       seismic: { Ah: Ah, T: Tn, W: Wtot, VB: VB, Q: Q }, warnings: warn, bandwidth: res._bw, dof: res._n };
     B.util = Math.max(0, Math.max.apply(null, B.members.filter(function (m) { return m.res; }).map(function (m) { return m.res.util; }).concat([0])));
     return B;

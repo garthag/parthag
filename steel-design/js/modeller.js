@@ -26,7 +26,8 @@
     handrail: { name: 'Handrail', color: '#9be15d', sec: 'CHS 42.4x3.2' },
     rod: { name: 'Tie / sag rod', color: '#ff5d8f', sec: 'ROD 20 dia' },
     equipment: { name: 'Equipment', color: '#8fd3ff', sec: '' },
-    crane: { name: 'Crane runway (EOT)', color: '#ffa94d', sec: 'ISMB 500' }
+    crane: { name: 'Crane runway (EOT)', color: '#ffa94d', sec: 'ISMB 500' },
+    bridge: { name: 'Bridge / gallery', color: '#7fd1b9', sec: '' }
   };
   /* EOT crane data (typical Indian EOT, IS 807 / IS 875-2). W = capacity; bridge & crab weights per maker if known. */
   function craneData(o) {
@@ -47,6 +48,241 @@
     if (cuts.length === 2 && +o.bay > 0) for (var t2 = +o.bay; t2 < L - 50; t2 += +o.bay) cuts.push(t2);
     cuts.sort(function (p, q) { return p - q; });
     return { L: L, u: u, n: nrm, span: sp, cuts: cuts, A: o.a, B: [o.a[0] + nrm[0] * sp, o.a[1] + nrm[1] * sp, o.a[2]] };
+  }
+  /* ================= steel bridges & galleries ================= */
+  var BRIDGE_USES = {
+    foot: { name: 'Foot bridge (pedestrian)', W: 2500, D: 2700, form: 'WARREN_V', ll: 5, roof: false, clad: false, nStr: 2, nConv: 0, conv: 0, convLL: 0, pipeB: 0, pipeT: 0, hr: true,
+      secs: { tc: 'ISMC 200', bc: 'ISMC 200', ep: 'ISMC 200', vt: 'ISA 75x75x8', dg: 'ISA 90x90x8', xb: 'ISMB 200', xt: 'ISMC 125', bb: 'ISA 65x65x6', bt: 'ISA 65x65x6', st: 'ISMC 125', mg: 'ISMB 500', tr: 'ISHB 250' } },
+    conveyor: { name: 'Conveyor gallery', W: 3500, D: 3000, form: 'WARREN_V', ll: 3, roof: true, clad: true, nStr: 2, nConv: 1, conv: 2.0, convLL: 3.0, pipeB: 0, pipeT: 0, hr: true,
+      secs: { tc: 'ISHB 250', bc: 'ISHB 250', ep: 'ISHB 250', vt: 'ISA 100x100x10', dg: 'ISHB 200', xb: 'ISMB 300', xt: 'ISMC 150', bb: 'ISA 75x75x6', bt: 'ISA 75x75x6', st: 'ISMC 150', mg: 'ISMB 600', tr: 'ISHB 300' } },
+    pipe: { name: 'Pipe bridge', W: 2000, D: 2000, form: 'PRATT', ll: 0, roof: false, clad: false, nStr: 0, nConv: 0, conv: 0, convLL: 0, pipeB: 12, pipeT: 8, hr: false,
+      secs: { tc: 'ISMC 250', bc: 'ISMC 250', ep: 'ISMC 250', vt: 'ISA 75x75x8', dg: 'ISA 90x90x8', xb: 'ISMB 250', xt: 'ISMC 150', bb: 'ISA 65x65x6', bt: 'ISA 65x65x6', st: 'ISMC 125', mg: 'ISMB 500', tr: 'ISHB 250' } }
+  };
+  var BRIDGE_FORMS = {
+    WARREN: { name: 'Warren', ico: 'M4 50 H76 M10 22 H70 M4 50 L10 22 L16 50 L22 22 L28 50 L34 22 L40 50 L46 22 L52 50 L58 22 L64 50 L70 22 L76 50' },
+    WARREN_V: { name: 'Warren + verticals', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 50 L16 22 L28 50 L40 22 L52 50 L64 22 L76 50' },
+    PRATT: { name: 'Pratt (N-truss)', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 22 L16 50 M16 22 L28 50 M28 22 L40 50 M52 50 L40 22 M64 50 L52 22 M76 50 L64 22' },
+    HOWE: { name: 'Howe', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 50 L16 22 M16 50 L28 22 M28 50 L40 22 M52 22 L40 50 M64 22 L52 50 M76 22 L64 50' },
+    K: { name: 'K-truss', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M16 22 V50 M28 22 V50 M40 22 V50 M52 22 V50 M64 22 V50 M76 22 V50 M4 22 L16 36 L4 50 M16 22 L28 36 L16 50 M28 22 L40 36 L28 50 M52 22 L40 36 L52 50 M64 22 L52 36 L64 50 M76 22 L64 36 L76 50' },
+    VIERENDEEL: { name: 'Vierendeel (no diagonals)', ico: 'M4 22 H76 M4 50 H76 M4 22 V50 M17 22 V50 M30 22 V50 M43 22 V50 M56 22 V50 M69 22 V50 M76 22 V50' },
+    GIRDER: { name: 'Plate / rolled girder', ico: 'M4 30 H76 M4 46 H76 M4 30 V46 M76 30 V46 M4 30 V46 M8 32 H72 M8 44 H72' }
+  };
+  /* member groups: [key, label, design role] */
+  var BRIDGE_GROUPS = [['tc', 'Top chord', 'chord'], ['bc', 'Bottom chord', 'chord'], ['ep', 'End posts (portal)', 'chord'], ['vt', 'Verticals', 'web'], ['dg', 'Diagonals', 'web'], ['xb', 'Cross girders (deck)', 'floor'],
+    ['xt', 'Top cross struts', 'strut'], ['bb', 'Bottom plan bracing', 'bracing'], ['bt', 'Top plan bracing', 'bracing'], ['st', 'Deck stringers', 'joist'], ['mg', 'Main girders', 'floor'], ['tr', 'Trestle columns', 'column']];
+  var GROUP_ROLE = {}; BRIDGE_GROUPS.forEach(function (g) { GROUP_ROLE[g[0]] = g[2]; });
+  function secKind(s) { if (!s) return 'SYM'; if (s.type === 'I') return 'I'; if (s.type === 'C') return 'C'; if (s.type === 'CF') return /Z/.test(s.family || '') ? 'Z' : 'C'; if (s.type === 'L') return 'L'; if (s.type === '2L') return '2L'; return 'SYM'; }
+  /** orientation choices for a member group and section shape – the first one is the standard practice */
+  function oriOptions(grp, sec, form) {
+    var k = secKind(typeof sec === 'string' ? S.get(sec) : sec), ch = grp === 'tc' || grp === 'bc', web = grp === 'vt' || grp === 'dg' || grp === 'ep';
+    if (k === 'SYM') return [['std', 'Symmetric section – no orientation']];
+    if (ch) {
+      if (k === 'I') return form === 'VIERENDEEL' ? [['web', 'Web vertical – bending in the frame plane (standard for Vierendeel)'], ['flv', 'Flanges vertical, web horizontal']] : [['flv', 'Flanges vertical, web horizontal (standard truss chord – gussets on flanges)'], ['web', 'Web vertical (beam orientation)']];
+      if (k === 'C' || k === 'Z') return [['out', 'Web in truss plane, toes outward (standard)'], ['in', 'Web in truss plane, toes inward']];
+      if (k === 'L') return grp === 'tc' ? [['out', 'Heel at top, horizontal leg outward (standard)'], ['in', 'Heel at top, horizontal leg inward']] : [['in', 'Heel at bottom, horizontal leg inward – seats the deck (standard)'], ['out', 'Heel at bottom, horizontal leg outward']];
+      if (k === '2L') return grp === 'tc' ? [['std', 'Back-to-back, legs ⊤ – gusset below (standard)'], ['rev', 'Legs ⊥']] : [['std', 'Back-to-back, legs ⊥ – gusset above (standard)'], ['rev', 'Legs ⊤']];
+    }
+    if (web) {
+      if (k === 'I') return form === 'VIERENDEEL' ? [['web', 'Web in the frame plane – rigid bending member (standard for Vierendeel)'], ['flp', 'Flanges parallel to truss plane']] : [['flp', 'Flanges parallel to truss plane (standard, between chord flanges)'], ['web', 'Web in truss plane']];
+      if (k === 'C' || k === 'Z') return [['out', 'Web on gusset, toes outward (standard)'], ['in', 'Web on gusset, toes inward']];
+      if (k === 'L') return [['out', 'One leg on gusset, outstand outward (standard)'], ['in', 'One leg on gusset, outstand inward']];
+      if (k === '2L') return [['std', 'Back-to-back on the gusset (standard)']];
+    }
+    if (grp === 'bb' || grp === 'bt') {
+      if (k === 'L') return [['flat', 'Horizontal leg on top, flat on the gusset (standard)'], ['up', 'Horizontal leg at the bottom']];
+      if (k === '2L') return [['std', 'Back-to-back, vertical gusset']];
+    }
+    if (grp === 'tr') return [['long', 'Strong axis along the bridge (standard)'], ['across', 'Strong axis across the bridge']];
+    if (k === 'I') return [['web', 'Web vertical (standard)'], ['flat', 'Web horizontal']];
+    return [['pos', 'Web vertical, toes forward (standard)'], ['neg', 'Web vertical, toes back']];
+  }
+  function v3(a) { return a; } // readability
+  function sub3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function crs3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  function nrm3(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+  function scl3(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+  /** local frame of a member's section: z along the member, y = section depth direction, x = width (toes / legs) */
+  function memberFrame(m) {
+    var z = nrm3(sub3(m.b, m.a)), vert = Math.abs(z[2]) > 0.999, rot = (m.rot || 0) * Math.PI / 180;
+    var yv = m.yv || (vert ? [Math.cos(rot), Math.sin(rot), 0] : [0, 0, 1]);
+    var y = sub3(yv, scl3(z, dot3(yv, z)));
+    if (Math.hypot(y[0], y[1], y[2]) < 1e-6) y = vert ? [1, 0, 0] : [0, 0, 1];
+    y = nrm3(y);
+    return { x: crs3(y, z), y: y, z: z };
+  }
+  /** physical (as-built) end points – work line plus the member's offset */
+  function memberPhys(m) { var o = m.off || [0, 0, 0]; return { a: [m.a[0] + o[0], m.a[1] + o[1], m.a[2] + o[2]], b: [m.b[0] + o[0], m.b[1] + o[1], m.b[2] + o[2]] }; }
+  /** extent of a section above its work line along a global direction (after centroid shift) */
+  function secExtent(s, F, dir, shift) {
+    var ol = S.outline(s), mx = -1e9, sx = shift ? shift[0] : -ol.cx, sy = shift ? shift[1] : -ol.cy;
+    var gx = dot3(F.x, dir), gy = dot3(F.y, dir);
+    ol.polys.forEach(function (pl) { pl.forEach(function (p) { mx = Math.max(mx, (p[0] + sx) * gx + (p[1] + sy) * gy); }); });
+    return mx;
+  }
+  /** centroid shift (profile coords) that puts the centroid on the work line */
+  function centroidShift(s) {
+    if (!s) return [0, 0];
+    var ol = S.outline(s), k = secKind(s);
+    if (k === 'I' || k === 'SYM' || k === 'Z') return [0, 0];
+    if (s.type === 'C' && s.cy) return [s.b / 2 - s.cy, 0];
+    return [-ol.cx, -ol.cy];
+  }
+  function bridgeDefaults(o) { var u = BRIDGE_USES[o.use] || BRIDGE_USES.foot; return u; }
+  function bridgeSec(o, g) {
+    var u = bridgeDefaults(o), f = o.form || u.form;
+    if (o.secs && o.secs[g]) return o.secs[g];
+    if (g === 'vt' && f === 'VIERENDEEL') return u.secs.tc;                 // Vierendeel: verticals carry the shear by bending
+    if (g === 'mg') { var L = o.a && o.b ? dist(o.a, o.b) : 15000, h = Math.max(500, Math.min(2000, Math.round(L / 18 / 50) * 50)); return 'BU ' + h + 'x' + Math.max(250, Math.round(h / 3 / 25) * 25) + 'x' + (h >= 1000 ? 25 : 20) + '/' + (h >= 1000 ? 12 : 10); }
+    return u.secs[g];
+  }
+  function bridgeGeom(o) {
+    var u0 = bridgeDefaults(o), d = sub3(o.b, o.a), L = Math.hypot(d[0], d[1], d[2]) || 1, u = scl3(d, 1 / L);
+    var h = Math.hypot(u[0], u[1]) || 1, n = [-u[1] / h, u[0] / h, 0];
+    var W = +o.W || u0.W, D = +o.D || u0.D, form = o.form || u0.form;
+    var np = +o.panels > 0 ? Math.round(+o.panels) : Math.max(2, Math.round(L / Math.max(1500, Math.min(D * (form === 'WARREN' ? 1.15 : 1), 4500))));
+    if (form !== 'VIERENDEEL' && form !== 'GIRDER' && np % 2) np++;
+    return { L: L, u: u, n: n, W: W, D: D, form: form, np: np, p: L / np, z0: o.a[2] };
+  }
+  /** orientation vectors {yv, xv} for a member of group grp */
+  function oriVec(grp, s, key, c) {
+    var k = secKind(s), Z = [0, 0, 1], z = c.z, out = c.out || c.n, hz = nrm3(crs3(Z, z)), pin = nrm3(crs3(out, z));
+    if (Math.hypot(hz[0], hz[1], hz[2]) < 1e-6 || isNaN(hz[0])) hz = c.n;
+    var opts = oriOptions(grp, s, c.form); if (!opts.some(function (x) { return x[0] === key; })) key = opts[0][0];
+    if (k === 'SYM') return { yv: Math.abs(z[2]) > 0.99 ? c.u : (grp === 'vt' || grp === 'dg' || grp === 'ep' ? pin : Z) };
+    if (grp === 'tc' || grp === 'bc') {
+      if (k === 'I') return key === 'web' ? { yv: Z } : { yv: out };
+      if (k === 'C' || k === 'Z') return { yv: Z, xv: key === 'in' ? scl3(out, -1) : out };
+      if (k === 'L') return { yv: grp === 'tc' ? [0, 0, -1] : Z, xv: key === 'in' ? scl3(out, -1) : out };
+      if (k === '2L') return { yv: (grp === 'tc') === (key !== 'rev') ? [0, 0, -1] : Z };
+    }
+    if (grp === 'vt' || grp === 'dg' || grp === 'ep') {
+      if (k === 'I') return key === 'web' ? { yv: pin } : { yv: out };
+      return { yv: pin, xv: key === 'in' ? scl3(out, -1) : out };
+    }
+    if (grp === 'bb' || grp === 'bt') { if (k === 'L') return { yv: key === 'up' ? Z : [0, 0, -1], xv: hz }; return { yv: Z }; }
+    if (grp === 'tr') return { yv: key === 'across' ? c.n : c.u };
+    if (k === 'I') return key === 'flat' ? { yv: hz } : { yv: Z };
+    return { yv: Z, xv: key === 'neg' ? scl3(hz, -1) : hz };
+  }
+  function expandBridge(o, M, items) {
+    var G = bridgeGeom(o), u0 = bridgeDefaults(o), u = G.u, n = G.n, W = G.W, D = G.D, np = G.np, p = G.p, Z = [0, 0, 1], ori = o.ori || {};
+    var form = G.form, girder = form === 'GIRDER', topBr = !girder && o.topBr !== false;
+    var SEC = {}; BRIDGE_GROUPS.forEach(function (g) { SEC[g[0]] = S.get(bridgeSec(o, g[0])); });
+    function P(s, side, hgt) { return [o.a[0] + u[0] * s + n[0] * side * W / 2, o.a[1] + u[1] * s + n[1] * side * W / 2, o.a[2] + u[2] * s + hgt]; }
+    function P2(s, y, hgt) { return [o.a[0] + u[0] * s + n[0] * y, o.a[1] + u[1] * s + n[1] * y, o.a[2] + u[2] * s + hgt]; }
+    var made = [];
+    function bm(a, b, grp, side, extra) {
+      var name = bridgeSec(o, grp), s = SEC[grp], out = side ? scl3(n, side) : n;
+      var z = nrm3(sub3(b, a)), ov = oriVec(grp, s, ori[grp], { z: z, out: out, n: n, u: u, form: form });
+      var role = GROUP_ROLE[grp];
+      if (grp === 'xt') role = 'chord';                       // top struts carry roof / pipe loads: beam-column
+      if (grp === 'xb' && (o.use || 'foot') === 'pipe' && !(+o.nStr > 0)) role = 'chord'; // no deck to restrain the flange
+      if ((grp === 'vt' || grp === 'dg' || grp === 'ep') && extra && extra.pin === false) role = 'chord'; // end posts / Vierendeel: bending
+      var mm = { a: a, b: b, sec: name, role: role, grp: grp, obj: o.id, yv: ov.yv, side: side || 0 };
+      if (grp === 'st') mm.pin = true;                         // stringers simply supported between cross girders
+      if (ov.xv && s) { var F = memberFrame(mm); if (dot3(F.x, ov.xv) < 0) { mm.a = b; mm.b = a; } }
+      if (extra) Object.keys(extra).forEach(function (k) { mm[k] = extra[k]; });
+      if (mm.a !== a && (mm.relA || mm.relB)) { var t0 = mm.relA; mm.relA = mm.relB; mm.relB = t0; }
+      M.push(mm); made.push(mm); return mm;
+    }
+    var sides = [1, -1], T = {}, Bn = {}, Mid = {};
+    // ---- main trusses / girders ----
+    sides.forEach(function (sd) {
+      var B = [], Tp = [], Md = [];
+      for (var i = 0; i <= np; i++) B.push(P(i * p, sd, 0));
+      if (girder) { for (i = 0; i < np; i++) bm(B[i], B[i + 1], 'mg', sd); Bn[sd] = B; return; }
+      if (form === 'WARREN') for (i = 0; i < np; i++) Tp.push(P((i + 0.5) * p, sd, D));
+      else for (i = 0; i <= np; i++) Tp.push(P(i * p, sd, D));
+      for (i = 0; i < np; i++) bm(B[i], B[i + 1], 'bc', sd);
+      for (i = 0; i < Tp.length - 1; i++) bm(Tp[i], Tp[i + 1], 'tc', sd, topBr ? null : { klOut: 2.5 }); // pony truss: top chord restrained only by U-frames
+      if (form === 'WARREN') {
+        for (i = 0; i < np; i++) { bm(B[i], Tp[i], i === 0 ? 'ep' : 'dg', sd, i === 0 ? { pin: false, endPost: true } : null); bm(Tp[i], B[i + 1], i === np - 1 ? 'ep' : 'dg', sd, i === np - 1 ? { pin: false, endPost: true } : null); }
+      } else {
+        for (i = 0; i <= np; i++) {
+          var endv = i === 0 || i === np;
+          if (form === 'K' && !endv) { Md[i] = P(i * p, sd, D / 2); bm(B[i], Md[i], 'vt', sd, { pin: false }); bm(Md[i], Tp[i], 'vt', sd, { pin: false }); } // continuous through the K node (out-of-plane stability)
+          else bm(B[i], Tp[i], endv ? 'ep' : 'vt', sd, endv || form === 'VIERENDEEL' ? { pin: false, endPost: endv } : null);
+        }
+        for (i = 0; i < np; i++) {
+          var left = i < np / 2;
+          if (form === 'WARREN_V') { if (i % 2 === 0) bm(B[i], Tp[i + 1], 'dg', sd); else bm(Tp[i], B[i + 1], 'dg', sd); }
+          else if (form === 'PRATT') { if (left) bm(Tp[i], B[i + 1], 'dg', sd); else bm(B[i], Tp[i + 1], 'dg', sd); }
+          else if (form === 'HOWE') { if (left) bm(B[i], Tp[i + 1], 'dg', sd); else bm(Tp[i], B[i + 1], 'dg', sd); }
+          else if (form === 'K') { if (left) { bm(Tp[i], Md[i + 1], 'dg', sd); bm(B[i], Md[i + 1], 'dg', sd); } else { bm(Md[i], Tp[i + 1], 'dg', sd); bm(Md[i], B[i + 1], 'dg', sd); } }
+        }
+      }
+      Bn[sd] = B; T[sd] = Tp; Mid[sd] = Md;
+    });
+    // ---- deck: cross girders, stringers, bottom plan bracing ----
+    var B1 = Bn[1], B2 = Bn[-1];
+    for (var i = 0; i <= np; i++) bm(B1[i], B2[i], 'xb', 0);
+    var nStr = o.nStr !== undefined && o.nStr !== '' ? +o.nStr : u0.nStr;
+    for (var k = 1; k <= nStr; k++) { var y = W / 2 - k * W / (nStr + 1); for (i = 0; i < np; i++) bm(P2(i * p, y, 0), P2((i + 1) * p, y, 0), 'st', 0); }
+    for (i = 0; i < np; i++) { if (i % 2 === 0) bm(B1[i], B2[i + 1], 'bb', 0); else bm(B2[i], B1[i + 1], 'bb', 0); }
+    // ---- top struts & top plan bracing (through truss) ----
+    if (!girder && topBr) {
+      var T1 = T[1], T2 = T[-1];
+      for (i = 0; i < T1.length; i++) bm(T1[i], T2[i], 'xt', 0, i === 0 || i === T1.length - 1 ? { pin: false } : null);
+      for (i = 0; i < T1.length - 1; i++) { if (i % 2 === 0) bm(T1[i], T2[i + 1], 'bt', 0); else bm(T2[i], T1[i + 1], 'bt', 0); }
+      // end portals: knee braces end post → top strut
+      if (form !== 'WARREN') [0, np].forEach(function (ie) {
+        sides.forEach(function (sd) { var s0 = ie * p; bm(P(s0, sd, D * 0.72), P2(s0, sd * W / 4, D), 'bt', 0, { knee: true }); });
+      });
+    }
+    // ---- supports ----
+    var sup = o.support || 'bearing', zg = o.gl !== undefined && o.gl !== '' ? +o.gl : (modelRef && modelRef.levels.length ? Math.min.apply(null, modelRef.levels.map(function (l) { return l.z; })) : 0);
+    if (sup === 'trestle' && o.a[2] - zg > 500) {
+      [0, np].forEach(function (ie, e) {
+        var tops = [Bn[1][ie], Bn[-1][ie]], bots = tops.map(function (q) { return [q[0], q[1], zg]; });
+        // the bridge sits on the trestle cap through bearings: no moment transfer at the column top
+        tops.forEach(function (q, j) { bm(bots[j], q, 'tr', 0, { relB: true }); items.push({ kind: 'base', obj: o.id, at: bots[j], desc: 'Trestle base plate', auto: true }); });
+        var H = o.a[2] - zg, nb = Math.max(1, Math.round(H / Math.max(W, 2500)));
+        for (var q = 0; q < nb; q++) {
+          var za = zg + H * q / nb, zb = zg + H * (q + 1) / nb, A1 = [bots[0][0], bots[0][1], za], A2 = [bots[1][0], bots[1][1], za], C1 = [bots[0][0], bots[0][1], zb], C2 = [bots[1][0], bots[1][1], zb];
+          bm(A1, C2, 'bb', 0, { trestle: true }); bm(A2, C1, 'bb', 0, { trestle: true });
+          if (q < nb - 1) bm(C1, C2, 'xt', 0, { trestle: true });
+        }
+      });
+    } else {
+      [[0, 1, [1, 1, 1]], [0, -1, [1, 0, 1]], [np, 1, [0, 1, 1]], [np, -1, [0, 0, 1]]].forEach(function (q) {
+        // fix in global terms: along-bridge restraint uses u, transverse uses n
+        items.push({ kind: 'bearing', obj: o.id, at: Bn[q[1]][q[0]], along: q[2][0], across: q[2][1], desc: (q[2][0] && q[2][1] ? 'Fixed (pinned) bearing' : q[2][0] || q[2][1] ? 'Guided sliding bearing' : 'Free sliding bearing') });
+      });
+    }
+    // ---- physical positions (Tekla-style offsets from the analytical work lines) ----
+    var ext = function (mm, dir) { var s = S.get(mm.sec); if (!s) return 0; return secExtent(s, memberFrame(mm), dir, centroidShift(s)); };
+    var bcTop = 0, tcTop = 0, xbTop = 0, xtTopDz = 0;
+    made.forEach(function (mm) {
+      var s = S.get(mm.sec); if (!s) return;
+      var F = memberFrame(mm), cs = centroidShift(s), off = [F.x[0] * cs[0] + F.y[0] * cs[1], F.x[1] * cs[0] + F.y[1] * cs[1], F.x[2] * cs[0] + F.y[2] * cs[1]];
+      mm.off = off;
+      if (mm.grp === 'bc' || mm.grp === 'mg') bcTop = Math.max(bcTop, ext(mm, Z));
+      if (mm.grp === 'tc') tcTop = Math.max(tcTop, ext(mm, Z));
+    });
+    var xbM = made.filter(function (mm) { return mm.grp === 'xb'; })[0], xtM = made.filter(function (mm) { return mm.grp === 'xt' && !mm.trestle; })[0];
+    var dzXb = xbM ? bcTop - ext(xbM, Z) : 0, dzXt = xtM ? tcTop - ext(xtM, Z) : 0;
+    xbTop = bcTop; // top of cross girders flush with the top of the bottom chord / main girder
+    var stDz = 0, stM = made.filter(function (mm) { return mm.grp === 'st'; })[0];
+    if (stM) stDz = xbTop + ext(stM, [0, 0, -1]); // stringers seated on the cross girders
+    var xbTf = xbM && SEC.xb ? (SEC.xb.tf || 10) : 10, xtTf = xtM && SEC.xt ? (SEC.xt.tf || SEC.xt.t || 8) : 8;
+    made.forEach(function (mm) {
+      if (!mm.off) return; var dz = 0;
+      if (mm.grp === 'xb') dz = dzXb;
+      else if (mm.grp === 'st') dz = stDz;
+      else if (mm.grp === 'xt' && !mm.trestle) dz = dzXt;
+      else if (mm.grp === 'bb' && !mm.trestle) dz = xbTop - xbTf - ext(mm, Z);
+      else if (mm.grp === 'bt' && !mm.knee) dz = tcTop - xtTf - 12 - ext(mm, Z);
+      mm.off = [mm.off[0], mm.off[1], mm.off[2] + dz];
+    });
+    // ---- misc items ----
+    var deckOn = nStr > 0 || (o.use || 'foot') !== 'pipe';
+    items.push({ kind: 'gusset', obj: o.id, n: girder ? 0 : 2 * (np + 1) * 2, desc: 'Truss gusset plates PL12' });
+    if (deckOn) items.push({ kind: 'grating', obj: o.id, area: W * G.L / 1e6, desc: 'Deck grating / chequered plate' });
+    if ((o.hr !== undefined ? o.hr : u0.hr) && !girder) items.push({ kind: 'hr', obj: o.id, len: 2 * G.L / 1000, posts: 2 * (Math.ceil(G.L / 1500) + 1), desc: 'Walkway handrail both sides' });
+    var clad = o.clad !== undefined ? o.clad : u0.clad;
+    if (clad) items.push({ kind: 'sheet', obj: o.id, area: (W + 2 * D) * G.L / 1e6, desc: 'Gallery sheeting (roof + sides)' });
+    items.push({ kind: 'bridge', obj: o.id, desc: (BRIDGE_USES[o.use] || BRIDGE_USES.foot).name + ' ' + (G.L / 1000).toFixed(1) + ' m, ' + BRIDGE_FORMS[form].name, geom: G });
   }
   var ROLES = { runway: 'Crane runway girder', rod: 'Tie / sag rod', floor: 'Floor beam', tie: 'Tie beam', wind: 'Wind girder beam', crossover: 'Cross-over beam', bracing: 'Bracing', strut: 'Strut', joist: 'Joist', stringer: 'Stringer', handrail: 'Handrail', chord: 'Chord', web: 'Web' };
   var PLATES = { base: 'Base plate', cap: 'Cap plate', gusset: 'Gusset plate', stiffener: 'Stiffener', spacer: 'Spacer / packing plate', end: 'End plate', splice: 'Splice plate', fin: 'Fin / cleat plate' };
@@ -70,8 +306,9 @@
     function m(a, b, s, role) { M.push({ a: a, b: b, sec: s, role: role || o.role || o.type, obj: o.id }); }
     var i, n;
     switch (o.type) {
+      case 'bridge': expandBridge(o, M, items); break;
       case 'column':
-        m(o.a, o.b, sec, 'column');
+        m(o.a, o.b, sec, 'column'); M[M.length - 1].rot = o.rot || 0;
         if (o.base !== false) items.push({ kind: 'base', obj: o.id, at: o.a, desc: 'Base plate', auto: true });
         break;
       case 'beam': m(o.a, o.b, sec, o.role || 'floor'); break;
@@ -294,11 +531,11 @@
     B.members.forEach(function (m) {
       var k = m.sec; if (!bySec[k]) bySec[k] = { sec: k, n: 0, len: 0, wt: 0 };
       bySec[k].n++; bySec[k].len += m.L / 1000; bySec[k].wt += m.wt;
-      var mk = m.role + '|' + m.sec + '|' + Math.round(m.L / 5) * 5;
-      if (!marks[mk]) marks[mk] = { role: m.role, sec: m.sec, L: Math.round(m.L / 5) * 5, qty: 0, wt: m.wt };
+      var mk = (m.grp || m.role) + '|' + m.sec + '|' + Math.round(m.L / 5) * 5;
+      if (!marks[mk]) marks[mk] = { role: m.grp || m.role, sec: m.sec, L: Math.round(m.L / 5) * 5, qty: 0, wt: m.wt };
       marks[mk].qty++;
     });
-    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', hrpost: 'HP', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR', runway: 'GG', rod: 'RD' }, cnt = {};
+    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', hrpost: 'HP', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR', runway: 'GG', rod: 'RD', tc: 'TC', bc: 'BC', ep: 'EP', vt: 'V', dg: 'D', xb: 'XG', xt: 'XS', bb: 'BB', bt: 'TB', st: 'SR', mg: 'MG', tr: 'TR' }, cnt = {};
     var mlist = Object.keys(marks).map(function (k) { return marks[k]; }).sort(function (a, b) { return a.role < b.role ? -1 : a.role > b.role ? 1 : b.L - a.L; });
     mlist.forEach(function (x) { var p = pref[x.role] || 'M'; cnt[p] = (cnt[p] || 0) + 1; x.mark = p + cnt[p]; });
     B.items.forEach(function (it) {
@@ -311,11 +548,13 @@
       else if (it.kind === 'turnbuckle') misc.turnbuckles = (misc.turnbuckles || 0) + it.n;
       else if (it.kind === 'rail') { misc.rail = (misc.rail || 0) + it.len; misc.railKg = (misc.railKg || 0) + it.len * it.railKg; }
       else if (it.kind === 'stopper') misc.stoppers = (misc.stoppers || 0) + it.n;
-      else if (it.kind === 'equip' || it.kind === 'crane') { (misc.equipment = misc.equipment || []).push(it.desc); }
+      else if (it.kind === 'bearing') misc.bearings = (misc.bearings || 0) + 1;
+      else if (it.kind === 'sheet') misc.sheeting = (misc.sheeting || 0) + it.area;
+      else if (it.kind === 'equip' || it.kind === 'crane' || it.kind === 'bridge') { (misc.equipment = misc.equipment || []).push(it.desc); }
       else plates.push({ desc: it.desc, L: it.L, B: it.B, t: it.t, wt: (it.L || 0) * (it.B || 0) * (it.t || 0) * 7.85e-6 });
     });
     var secs = Object.keys(bySec).map(function (k) { return bySec[k]; }).sort(function (a, b) { return b.wt - a.wt; });
-    var total = secs.reduce(function (a, s) { return a + s.wt; }, 0) + plates.reduce(function (a, p) { return a + p.wt; }, 0) + (misc.grating || 0) * 35 + (misc.toe || 0) * 4.71 + (misc.hoops || 0) * 5.2 + (misc.treads || 0) * 9 + (misc.gussets || 0) * 6 + (misc.turnbuckles || 0) * 2.5 + (misc.stoppers || 0) * 40;
+    var total = secs.reduce(function (a, s) { return a + s.wt; }, 0) + plates.reduce(function (a, p) { return a + p.wt; }, 0) + (misc.grating || 0) * 35 + (misc.toe || 0) * 4.71 + (misc.hoops || 0) * 5.2 + (misc.treads || 0) * 9 + (misc.gussets || 0) * 6 + (misc.turnbuckles || 0) * 2.5 + (misc.stoppers || 0) * 40 + (misc.bearings || 0) * 60;
     return { sections: secs, marks: mlist, plates: plates, misc: misc, total: total };
   }
 
@@ -419,12 +658,20 @@
         ec[2] = ze; var eo = addObj(model, { type: 'equipment', a: ec, L: +tk[3] || 2000, B: +tk[4] || 1500, H: +tk[5] || 1500, W: +tk[6] || 20, Wop: +tk[7] || 0, dyn: +tk[8] || 1, name: 'Equipment', support: 'legs4' });
         return '✔ Equipment ' + eo.id + ' (' + eo.W + ' + ' + eo.Wop + ' kN)';
       }
+      case 'BRIDGE': case 'GALLERY': { // BRIDGE <start> <end> <level|z> [FOOT|CONVEYOR|PIPE] [WARREN|WARREN_V|PRATT|HOWE|K|VIERENDEEL|GIRDER] [W] [D]
+        var zb = levelZ(model, tk[3]); if (zb === null) zb = 0; var b1 = P(1, zb), b2 = P(2, zb);
+        if (!b1 || !b2) return '✖ BRIDGE <start> <end> <level|z> [FOOT|CONVEYOR|PIPE] [form] [W mm] [D mm]';
+        b1[2] = b2[2] = zb; var rest = tk.slice(4), use = 'foot', form = null, nums = [];
+        rest.forEach(function (t) { var T = String(t).toUpperCase(); if (/^(FOOT|CONVEYOR|PIPE)/.test(T)) use = T.indexOf('CONV') === 0 ? 'conveyor' : T.indexOf('PIPE') === 0 ? 'pipe' : 'foot'; else if (BRIDGE_FORMS[T]) form = T; else if (!isNaN(+t)) nums.push(+t); });
+        var bo = addObj(model, { type: 'bridge', a: b1, b: b2, use: use, form: form || BRIDGE_USES[use].form, W: nums[0] || BRIDGE_USES[use].W, D: nums[1] || BRIDGE_USES[use].D, support: 'bearing' });
+        return '✔ ' + BRIDGE_USES[use].name + ' ' + bo.id + ' – ' + BRIDGE_FORMS[bo.form].name + ', ' + (dist(b1, b2) / 1000).toFixed(1) + ' m span';
+      }
       case 'CRANE': { // CRANE <rail A start> <rail A end> <level|z> span cap [section]
         var zc = levelZ(model, tk[3]), c1 = P(1, zc || 0), c2 = P(2, zc || 0); if (!c1 || !c2 || zc === null) return '✖ CRANE <railA start> <railA end> <rail level|z> <span mm> <capacity t> [section]';
         c1[2] = c2[2] = zc; var co = addObj(model, { type: 'crane', a: c1, b: c2, span: +tk[4] || 15000, cap: +tk[5] || 10, wheelBase: 3500, hook: 1000, railKg: 30, sec: sec || 'ISMB 500' });
         return '✔ Crane runway ' + co.id + ' – ' + co.cap + ' t, span ' + co.span;
       }
-      case 'HELP': case '?': return 'ROD, EQUIP, CRANE, COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, HANDRAIL (styles ' + Object.keys(HR_STYLES).join('/') + '), PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
+      case 'HELP': case '?': return 'BRIDGE, ROD, EQUIP, CRANE, COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, HANDRAIL (styles ' + Object.keys(HR_STYLES).join('/') + '), PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
     }
     return '✖ Unknown command "' + cmd + '" – type HELP';
   }
@@ -448,6 +695,44 @@
   }
 
   /** sample: industrial crane bay (built-up columns, EOT runway, rod bracing) + equipment platform */
+  /** auto-size failing members: lightest heavier section of the same family (then the next family up);
+   *  bridge objects are sized per member group (top chord, diagonals …). analyseFn(model) → B */
+  var NEXT_FAM = { ISWB: 'WPB', NPB: 'WPB', ISMC: 'ISMB', ISA: '2ISA', ISMB: 'ISWB', ISHB: 'WPB', ISLB: 'ISMB', ISJB: 'ISMB', ISLC: 'ISMC', ISJC: 'ISMC', ISUA: '2ISA', SHS: 'RHS' };
+  function autoSize(model, analyseFn, maxIt) {
+    var changed = 0, B = analyseFn(model);
+    for (var it = 0; it < (maxIt || 40); it++) {
+      var bad = {};
+      B.members.forEach(function (m) {
+        if (!m.res || m.res.util <= 1) return;
+        var o = model.objects.filter(function (x) { return x.id === m.obj; })[0]; if (!o) return;
+        if (o.type === 'bridge') bad[m.obj + '|g|' + m.grp] = 1;
+        else bad[m.obj + '|' + (m.role === 'joist' ? 'joistSec' : m.role === 'web' || m.role === 'strut' ? 'web' : 'sec')] = 1;
+      });
+      var keys = Object.keys(bad); if (!keys.length) break;
+      keys.forEach(function (key) {
+        var p = key.split('|'), o = model.objects.filter(function (x) { return x.id === +p[0]; })[0];
+        var curName = p[1] === 'g' ? bridgeSec(o, p[2]) : (o[p[1]] || o.sec), cur = S.get(curName); if (!cur) return;
+        var list = S.LIB.filter(function (s) { return s.family === cur.family && s.w > cur.w; }).sort(function (a, b) { return a.w - b.w; });
+        if (cur.family === 'BU') { var bh = Math.min(3000, cur.h + 100), btf = Math.min(40, cur.tf + 2), bb2 = Math.min(800, cur.b + 25), btw = Math.max(cur.tw, Math.ceil(bh / 150)); list = [S.get('BU ' + bh + 'x' + bb2 + 'x' + btf + '/' + btw)].filter(Boolean); }
+        if (!list.length && NEXT_FAM[cur.family]) list = S.LIB.filter(function (s) { return s.family === NEXT_FAM[cur.family] && s.w > cur.w * 0.9; }).sort(function (a, b) { return a.w - b.w; });
+        if (!list.length) return;
+        if (p[1] === 'g') { o.secs = o.secs || {}; o.secs[p[2]] = list[0].name; } else o[p[1]] = list[0].name;
+        changed++;
+      });
+      B = analyseFn(model);
+    }
+    return { changed: changed, B: B };
+  }
+  function sampleBridge() {
+    var m = newModel();
+    m.name = 'Conveyor gallery on trestles + pipe bridge';
+    m.grids = { x: [0, 30000], y: [0, 16000], lx: ['1', '2'], ly: ['A', 'B'] };
+    m.levels = [{ name: 'GL', z: 0 }, { name: 'PB', z: 7000 }, { name: 'CG', z: 9000 }];
+    m.settings = { wind: { mode: 'open' } };
+    addObj(m, { type: 'bridge', a: [0, 0, 9000], b: [30000, 0, 9000], use: 'conveyor', form: 'WARREN_V', W: 3500, D: 3000, support: 'trestle', gl: 0 });
+    addObj(m, { type: 'bridge', a: [0, 16000, 7000], b: [18000, 16000, 7000], use: 'pipe', form: 'PRATT', W: 2000, D: 2000, support: 'bearing' });
+    return m;
+  }
   function sampleIndustrial() {
     var m = newModel();
     m.name = 'Industrial crane bay + equipment platform';
@@ -478,7 +763,7 @@
     ids.forEach(function (id) { var o = model.objects.filter(function (x) { return x.id === id; })[0]; if (!o || o.type !== 'beam') return; addObj(model, { type: 'handrail', a: o.a.slice(), b: o.b.slice(), pts: [o.a.slice(), o.b.slice()], hrStyle: style || 'pipe2', sec: 'CHS 42.4x3.2' }); made++; });
     return made;
   }
-  var api = { sampleIndustrial: sampleIndustrial, craneData: craneData, craneRails: craneRails, equipLegs: equipLegs, beamUnder: beamUnder, runwayDefl: runwayDefl, HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
+  var api = { autoSize: autoSize, sampleBridge: sampleBridge, BRIDGE_USES: BRIDGE_USES, BRIDGE_FORMS: BRIDGE_FORMS, BRIDGE_GROUPS: BRIDGE_GROUPS, oriOptions: oriOptions, memberFrame: memberFrame, memberPhys: memberPhys, centroidShift: centroidShift, bridgeGeom: bridgeGeom, bridgeSec: bridgeSec, secKind: secKind, sampleIndustrial: sampleIndustrial, craneData: craneData, craneRails: craneRails, equipLegs: equipLegs, beamUnder: beamUnder, runwayDefl: runwayDefl, HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
     addObj: addObj, moveObj: moveObj, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
   if (node) module.exports = api; else root.Modeller = api;
 })(this);

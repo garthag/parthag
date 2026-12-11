@@ -16,6 +16,27 @@ There are three ways to run it:
   This writes `steel-design/dist/SteelDesigner.html`.
 - **From the source folder:** open `steel-design/index.html` directly.
 
+## Search, click, design (Smart UI)
+- **Start screen (🏠 Start):** tiles for every kind of job (industrial shed with EOT crane, PEB, truss roof, 3D platform, steel bridge / gallery, crane bay, girders, columns, gantry, section browser, built-up builder, projects, codes). The app reopens on the tab you last used.
+- **Search everything:** press `Ctrl K` or `/` anywhere, or click 🔍 *Search* in the top bar. Type part of a word to find:
+  - modules and actions (design, IFC, PDF, DXF, NC, save, projects)
+  - building systems, girder / column / gantry library items, modeller samples and tools
+  - IS codes and clauses
+  - any input field on screen, which it scrolls to and highlights (for example *wind speed*)
+  - sections, including built-up names such as `BU 600x250x16/8`
+
+  Use ↑ ↓ to move and Enter to open.
+- **Visual section picker:** a 🔍 button sits next to every section box in the app, including the modeller and the bridge designer. It opens a library of tiles with true-shape drawings. You can:
+  - filter by shape (I, H, built-up, channel, angle, double angle, CHS, SHS / RHS, rod, cold-formed), favourites or recent sections
+  - search, and sort by weight, depth, Iz or Zp
+  - double-click a tile to use that section
+- **Section card:** a dimensioned drawing, the properties, the IS 800 class and design capacities: tension, shear and restrained moment, plus sliders for compression at any KL, LTB moment at any unbraced length and the safe UDL on any span. Change the steel grade to update them. From the card you can use the section, apply it to the members selected in the modeller, add it to a comparison, open it in the handbook, copy it or mark it as a favourite.
+- **Built-up builder:** set the plate sizes with sliders and the section, properties and capacities update live. **Compare:** puts up to 6 sections side by side with the best value in each row highlighted.
+- **Keyboard:**
+  - `?` shows the shortcut list
+  - `Alt 1–9` switches tabs, `Alt H` goes to the start screen
+  - `Esc` closes a window
+
 ## Modules
 
 ### 0. 3D Structure modeller (STAAD / Tekla / AutoCAD style)
@@ -72,6 +93,32 @@ There are three ways to run it:
   - BOM: sections, plates, grating m², toe plate, treads, hoops
   - drawings: framing plan per level, elevation per grid line, isometric, schedule; exported to PDF, DXF or SVG
   - BIM model as IFC4 (see *Export*)
+- **3D view:** shows members as *solid sections*: the true profile, extruded along the member, with its real orientation and offsets, shaded. Untick *Solid sections* to return to the wire view.
+
+#### Steel bridges & galleries
+Use the 🌉 tool (click support A, then support B; the deck is at the *To* level), the command `BRIDGE A1 A4 9000 CONVEYOR WARREN_V 3500 3000`, or *Bridge sample*. The **Bridge / gallery designer** window opens when you place a bridge, or from *Open bridge / gallery designer* in the properties panel or the search box.
+- **Use:** foot bridge (pedestrian, 5 kN/m²), conveyor gallery (roof + side cladding, conveyor DL and material LL per conveyor), or pipe bridge (bottom and top pipe tiers in kN/m). Each use sets sensible default width, depth, loads and sections.
+- **Type:** Warren, Warren + verticals, Pratt (N), Howe, K-truss, Vierendeel or plate / rolled girder. Each is shown as a picture card.
+- **Geometry and supports:** width, depth, number of panels (auto by default, even for trusses), and either bearings (one end fixed, the other sliding) or trestles (2 columns per end with X-bracing, hinged at the top). You can also set top plan bracing (switch it off for an open-top pony truss), roof, side cladding, handrail and the number of deck stringers.
+- **Member groups:** top / bottom chords, end posts, verticals, diagonals, cross girders, top struts, bottom / top plan bracing, stringers, main girders and trestle columns. Each group has its own section box (with the visual picker), an orientation choice, a member count, a weight and a utilisation bar.
+- **Standard orientation:** the first choice in each list is standard practice for that group and shape:
+  - chords: I flanges vertical (gussets on flanges), channels with the web in the truss plane and toes outward, angles heel-out
+  - web members: one leg / web on the gusset, outstand outward; for Vierendeel the I web is in the frame plane (it carries bending)
+  - plan bracing: angle horizontal leg on top
+  - trestles: strong axis along the bridge
+- **Proper positions** (as Tekla does, and identical in the 3D view, the cross-section and IFC):
+  - the work lines pass through the section centroids (channel cy and angle cx / cy taken into account)
+  - cross girders are flush with the top of the bottom chord, and stringers are seated on the cross girders
+  - top struts are flush with the top of the top chord
+  - plan bracing sits under the flanges
+- **Live cross-section:** a true-to-scale end view at mid-span. Cut members are drawn with their real profiles, and in-plane members as silhouettes, together with the deck grating, handrail (1100), roof and cladding, and the W / D dimensions.
+- **Analysis and design:** full 3D frame analysis:
+  - per-end moment releases: stringers pinned, trestle tops hinged
+  - loads: deck DL 0.6 kN/m², walkway LL, conveyor and pipe loads, roof 0.15 + 0.75 kN/m², handrail 0.25 kN/m, gallery wind on the clad face (Cf 1.3)
+  - IS 800 checks for every member, with pony-truss top chords at KL = 2.5 × panel
+  - LL deflection of the span (limit L/600) and the DL + LL camber to provide
+- **⚡ Auto-size:** steps every group up its section family (ISA → 2-ISA, ISMC → ISMB → ISWB → WPB, built-up depth + 100) until every check passes.
+- **Output:** BOM marks per group (TC, BC, EP, V, D, XG, XS, BB, TB, SR, MG, TR), bearings, grating, sheeting and handrail. The IFC4 export adds bearings as proxies and the deck grating as a plate.
 
 ### 1. Building designer
 **What you enter:** length, width, eave height and **location**. Type a town (Bokaro, Salem, Erode…) and the app sets the basic wind speed Vb and the seismic zone. These values are indicative, so verify them against IS 875-3 Fig 1 and IS 1893 Fig 1.
@@ -235,6 +282,7 @@ js/ifc.js                  IFC4 (BIM) writer: profiles, property sets, building 
 server/steel-server.js     office server (Node.js, no dependencies)
 js/girderui.js             member designer workspace    js/modeller.js, modellerui.js  3D structure modeller    js/view3d.js   3D viewer
 js/app.js, js/codes.js     building UI, codes reference
+js/ui.js                   Smart UI: search palette, section picker / card / compare, BU builder, start screen, shortcuts
 ```
 The engines also run in Node, for example `require('./js/girder.js').run({...})`.
 
@@ -243,7 +291,13 @@ The engines also run in Node, for example `require('./js/girder.js').run({...})`
 - Crane loads in the frame use typical crane weights and one crane per bay; longitudinal surge goes to the bracing and is not checked. The column bracket itself is not detailed.
 - Foundations are isolated pad footings only (no combined footings, piles or rafts). They assume uniform soil and a bearing capacity from your soil report.
 - 3D modeller crane runways: the rails sit on the column centre line (no bracket eccentricity moment), one crane per runway, and longitudinal braking goes into the runway girders and bracing without a separate surge girder design.
-- IFC export is an analytical-level BIM: straight extruded members on their centre lines, no end cuts, copes, bolts, welds or connection plates other than base plates.
+- IFC export is an analytical-level BIM: straight extruded members on their work lines (bridges use their physical offsets), no end cuts, copes, bolts, welds or connection plates other than base plates.
+- Bridges and galleries:
+  - static design only: no footbridge vibration / dynamic check and no fatigue check of the deck
+  - the gallery wind is a simplified force coefficient on the clad face
+  - bearings on a skew bridge are released along the nearest global axis
+  - camber is reported, not built into the geometry
+  - joints and gussets are not detailed
 - DSTV files for rolled profiles carry the saw length only. Bolt holes in profiles are not modelled.
 - The office server shares the whole database file (pull / push). It does not merge two people's edits row by row.
 - Cost-estimate rates are indicative.
