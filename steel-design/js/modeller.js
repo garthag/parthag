@@ -23,9 +23,32 @@
     ladder: { name: 'Ladder (cage)', color: '#ff7b7b', sec: 'ISA 65x65x6' },
     stair: { name: 'Staircase', color: '#ff9f43', sec: 'ISMC 200' },
     plate: { name: 'Plate', color: '#e8c46a', sec: 'PL' },
-    handrail: { name: 'Handrail', color: '#9be15d', sec: 'CHS 42.4x3.2' }
+    handrail: { name: 'Handrail', color: '#9be15d', sec: 'CHS 42.4x3.2' },
+    rod: { name: 'Tie / sag rod', color: '#ff5d8f', sec: 'ROD 20 dia' },
+    equipment: { name: 'Equipment', color: '#8fd3ff', sec: '' },
+    crane: { name: 'Crane runway (EOT)', color: '#ffa94d', sec: 'ISMB 500' }
   };
-  var ROLES = { floor: 'Floor beam', tie: 'Tie beam', wind: 'Wind girder beam', crossover: 'Cross-over beam', bracing: 'Bracing', strut: 'Strut', joist: 'Joist', stringer: 'Stringer', handrail: 'Handrail', chord: 'Chord', web: 'Web' };
+  /* EOT crane data (typical Indian EOT, IS 807 / IS 875-2). W = capacity; bridge & crab weights per maker if known. */
+  function craneData(o) {
+    var cap = +o.cap || 10, W = cap * 9.81, Wc = +o.Wc > 0 ? +o.Wc : 0.3 * W, Wb = +o.Wb > 0 ? +o.Wb : 1.6 * Math.pow(cap, 0.85) * 9.81;
+    var Lc = Math.max(3000, +o.span || 15000) / 1000, ha = Math.min((+o.hook || 1000) / 1000, Lc / 3), c = (+o.wheelBase || 3500);
+    var Rmax = (W + Wc) * (Lc - ha) / Lc + Wb / 2, Rmin = (W + Wc) * ha / Lc + Wb / 2;
+    var imp = o.impact === undefined || o.impact === '' ? 0.25 : +o.impact;
+    return { cap: cap, W: W, Wc: Wc, Wb: Wb, Lc: Lc, ha: ha, c: c, Pmax: Rmax / 2, Pmin: Rmin / 2, PmaxI: Rmax / 2 * (1 + imp), imp: imp,
+      H: 0.10 * (W + Wc) / 4, Hl: 0.05 * Rmax / 2 };
+  }
+  /* geometry of a crane runway: rail A from a→b, rail B offset by span to the left of a→b (in plan) */
+  function craneRails(model, o) {
+    var dx = o.b[0] - o.a[0], dy = o.b[1] - o.a[1], L = Math.hypot(dx, dy) || 1, u = [dx / L, dy / L, 0], nrm = [-dy / L, dx / L, 0], sp = +o.span || 15000;
+    // supports where grid lines cross the rail (gantry girders simply supported bay to bay)
+    var cuts = [0, L], g = model.grids;
+    if (Math.abs(u[0]) > 0.7) g.x.forEach(function (x) { var t = (x - o.a[0]) / u[0]; if (t > 50 && t < L - 50) cuts.push(t); });
+    if (Math.abs(u[1]) > 0.7) g.y.forEach(function (y) { var t = (y - o.a[1]) / u[1]; if (t > 50 && t < L - 50) cuts.push(t); });
+    if (cuts.length === 2 && +o.bay > 0) for (var t2 = +o.bay; t2 < L - 50; t2 += +o.bay) cuts.push(t2);
+    cuts.sort(function (p, q) { return p - q; });
+    return { L: L, u: u, n: nrm, span: sp, cuts: cuts, A: o.a, B: [o.a[0] + nrm[0] * sp, o.a[1] + nrm[1] * sp, o.a[2]] };
+  }
+  var ROLES = { runway: 'Crane runway girder', rod: 'Tie / sag rod', floor: 'Floor beam', tie: 'Tie beam', wind: 'Wind girder beam', crossover: 'Cross-over beam', bracing: 'Bracing', strut: 'Strut', joist: 'Joist', stringer: 'Stringer', handrail: 'Handrail', chord: 'Chord', web: 'Web' };
   var PLATES = { base: 'Base plate', cap: 'Cap plate', gusset: 'Gusset plate', stiffener: 'Stiffener', spacer: 'Spacer / packing plate', end: 'End plate', splice: 'Splice plate', fin: 'Fin / cleat plate' };
 
   function newModel() {
@@ -41,6 +64,7 @@
   function add3(a, d) { return [a[0] + d[0], a[1] + d[1], a[2] + d[2]]; }
 
   /* ---------- object → members / items ---------- */
+  var modelRef = null;
   function expand(o) {
     var M = [], items = [], sec = o.sec || TYPES[o.type].sec;
     function m(a, b, s, role) { M.push({ a: a, b: b, sec: s, role: role || o.role || o.type, obj: o.id }); }
@@ -117,9 +141,40 @@
         break;
       }
       case 'handrail': handrail(M, items, o, (o.pts && o.pts.length > 1 ? o.pts : [o.a, o.b]), o.hrStyle); break;
+      case 'rod': {
+        m(o.a, o.b, sec, 'rod');
+        var Lr = dist(o.a, o.b);
+        items.push({ kind: 'turnbuckle', obj: o.id, n: Lr > 3000 || o.turnbuckle ? 1 : 0, desc: 'Turnbuckle + 2 hex nuts & washers (IS 1363), ' + sec });
+        break;
+      }
+      case 'equipment': {
+        var Le = +o.L || 2000, Be = +o.B || 1500, He = +o.H || 1500;
+        items.push({ kind: 'equip', obj: o.id, at: o.a, L: Le, B: Be, H: He, W: +o.W || 0, Wop: +o.Wop || 0, dyn: +o.dyn || 1, legs: equipLegs(o), desc: (o.name || 'Equipment') + ' ' + Le + '×' + Be + '×' + He + ', ' + ((+o.W || 0) + (+o.Wop || 0)) + ' kN operating' });
+        break;
+      }
+      case 'crane': {
+        var cr = craneRails(modelRef || { grids: { x: [], y: [] } }, o);
+        [cr.A, cr.B].forEach(function (P0, ri) {
+          for (var k = 0; k < cr.cuts.length - 1; k++) {
+            var p1 = [P0[0] + cr.u[0] * cr.cuts[k], P0[1] + cr.u[1] * cr.cuts[k], P0[2]], p2 = [P0[0] + cr.u[0] * cr.cuts[k + 1], P0[1] + cr.u[1] * cr.cuts[k + 1], P0[2]];
+            M.push({ a: p1, b: p2, sec: sec, role: 'runway', obj: o.id, rail: ri, s0: cr.cuts[k] });
+          }
+          items.push({ kind: 'rail', obj: o.id, len: cr.L / 1000, desc: 'Crane rail ' + (o.railKg || 30) + ' kg/m + clips @ 600 (rail ' + (ri ? 'B' : 'A') + ')', railKg: +o.railKg || 30 });
+        });
+        var cd = craneData(o);
+        items.push({ kind: 'crane', obj: o.id, data: cd, rails: cr, desc: 'EOT crane ' + cd.cap + ' t, span ' + (cr.span / 1000).toFixed(1) + ' m (by crane maker)' });
+        items.push({ kind: 'stopper', obj: o.id, n: 4, desc: 'End stoppers with buffer pads' });
+        break;
+      }
       case 'plate': items.push({ kind: o.plate || 'gusset', obj: o.id, at: o.a, L: o.L || 300, B: o.B || 200, t: o.t || 10, desc: (PLATES[o.plate] || 'Plate') + ' ' + (o.L || 300) + '×' + (o.B || 200) + '×' + (o.t || 10) }); break;
     }
     return { members: M, items: items };
+  }
+  /** equipment support points (legs / skid ends) at the support level */
+  function equipLegs(o) {
+    var Lx = (+o.legX || +o.L || 2000) / 2, Ly = (+o.legY || +o.B || 1500) / 2, c = o.a;
+    if (o.support === 'legs3') return [[c[0] - Lx, c[1] - Ly, c[2]], [c[0] + Lx, c[1] - Ly, c[2]], [c[0], c[1] + Ly, c[2]]];
+    return [[c[0] - Lx, c[1] - Ly, c[2]], [c[0] + Lx, c[1] - Ly, c[2]], [c[0] + Lx, c[1] + Ly, c[2]], [c[0] - Lx, c[1] + Ly, c[2]]];
   }
   /* Handrail styles (IS 3696-1 / IS 4912 practice): top rail 1000–1100 mm, intermediate rail(s),
    * posts ≤ 1500 c/c, toe plate 100 × 6. Pipes to IS 1161 / IS 1239 (32 NB ≈ CHS 42.4, 25 NB ≈ CHS 33.7). */
@@ -147,7 +202,7 @@
 
   /* ---------- whole model: members, nodes, load take-down, checks ---------- */
   function build(model) {
-    var members = [], items = [];
+    var members = [], items = []; modelRef = model;
     model.objects.forEach(function (o) { var e = expand(o); e.members.forEach(function (mm) { members.push(mm); }); e.items.forEach(function (it) { items.push(it); }); });
     members.forEach(function (mm, i) { mm.id = i; mm.L = dist(mm.a, mm.b); var s = S.get(mm.sec); mm.w = s ? s.w : 0; mm.wt = mm.w * mm.L / 1000; });
     return { members: members, items: items };
@@ -161,7 +216,19 @@
       return best && best.c;
     }
     var objById = {}; model.objects.forEach(function (o) { objById[o.id] = o; });
+    // equipment legs → concentrated loads on the supporting beams (factored 1.5, with dynamic factor)
+    B.equipNotes = [];
+    B.items.forEach(function (it) {
+      if (it.kind !== 'equip') return;
+      var Pl = 1.5 * (it.W + it.Wop) * it.dyn / it.legs.length;
+      it.legs.forEach(function (p) {
+        var hit = beamUnder(B.members, p);
+        if (hit) { (hit.m.pl = hit.m.pl || []).push({ a: hit.a, P: Pl, src: it.obj }); }
+        else B.equipNotes.push('Equipment #' + it.obj + ': no beam under leg at ' + p.map(Math.round).join(', ') + ' – add a beam or adjust leg spacing.');
+      });
+    });
     B.members.forEach(function (m) {
+      if (m.role === 'rod') return;
       if (m.role === 'column' || m.role === 'handrail' || m.role === 'hrpost' || m.role === 'rung' || m.role === 'cage' || m.role === 'web' || m.role === 'tread' || m.role === 'stile' || m.role === 'strut') return;
       var o = objById[m.obj], w = (o && o.udl !== undefined && o.udl !== '') ? +o.udl : null;
       if (w === null) { // default tributary loads per IS 875-2
@@ -174,10 +241,17 @@
       var span = (o && (o.type === 'walkway' || o.type === 'stair') && m.role === 'stringer') ? Math.min(m.L, +o.span || 6000) : m.L;
       var sw = m.w * 9.81e-3, Lm = span / 1000, wu = 1.5 * (w + sw);
       m.udl = w; m.Mu = wu * Lm * Lm / 8; m.Vu = wu * Lm / 2;
+      (m.pl || []).forEach(function (q) { var a = q.a / 1000, b = Math.max(0, Lm - a); m.Mu += q.P * a * b / Lm; m.Vu += q.P * Math.max(a, b) / Lm; });
+      if (m.role === 'runway' && o) { // two moving wheels, absolute max moment / shear (IS 875-2 impact included)
+        var cd = craneData(o), P = 1.5 * cd.PmaxI, c = cd.c / 1000;
+        var Mm = c < 0.586 * Lm ? P * Math.pow(Lm - c / 2, 2) / (2 * Lm) : P * Lm / 4;
+        m.Mu += Mm; m.Vu += P * (1 + Math.max(0, Lm - c) / Lm); m.crane = cd;
+      }
       var horiz = Math.abs(m.a[2] - m.b[2]) < 1;
       [m.a, m.b].forEach(function (p) { var c = colAt(p); if (c && horiz) { c.P += m.Vu; c.feeds.push(m.id); } });
       var s = S.get(m.sec);
       if (!s || !s.Iz || s.type === 'ROD') return;
+      if (m.role === 'runway') { var cdm = m.crane || craneData(o || {}), cc = cdm.c / 1000, Myr = 1.5 * (cc < 0.586 * Lm ? cdm.H * Math.pow(Lm - cc / 2, 2) / (2 * Lm) : cdm.H * Lm / 4); var r0 = DS.beamColumn(s, 'E250', { N: 0.0001, Mz: m.Mu, My: Myr, V: m.Vu }, { KLz: span, KLy: span, LLT: span, slLimit: 0 }); var dv = runwayDefl(cdm.Pmax, cdm.c, span, s.Iz), lv = span / 750; r0.checks.push({ name: 'Deflection L/750 (crane, service)', clause: 'Table 6', demand: dv, capacity: lv, unit: 'mm', ratio: dv / lv, note: '' }); r0.util = Math.max(r0.util, dv / lv); m.res = r0; m.span = span; return; }
       var LLT = m.role === 'floor' || m.role === 'joist' || m.role === 'stringer' ? 0 : m.L;
       var r = DS.beamColumn(s, 'E250', { N: 0.0001, Mz: m.Mu, My: 0, V: m.Vu }, { KLz: span, KLy: span, LLT: LLT ? span : 0, slLimit: m.role === 'tie' || m.role === 'bracing' ? 350 : 0 });
       m.span = span;
@@ -195,6 +269,25 @@
     return B;
   }
 
+  /** mid-span deflection of a simply supported runway, two wheels symmetric about mid-span (service, no impact) */
+  function runwayDefl(P, c, L, Iz) {
+    var d = 0; [L / 2 - c / 2, L / 2 + c / 2].forEach(function (x) { if (x <= 0 || x >= L) return; var a = Math.min(x, L - x); d += P * 1e3 * a * (3 * L * L - 4 * a * a) / (48 * 2e5 * Iz); });
+    return d;
+  }
+  /** nearest horizontal beam under a point (plan ≤ 300 mm off the member line, z within 150 mm) */
+  function beamUnder(members, p) {
+    var best = null;
+    members.forEach(function (m) {
+      if (m.role === 'column' || m.role === 'handrail' || m.role === 'hrpost' || m.role === 'rod' || m.role === 'bracing' || m.role === 'rung' || m.role === 'cage' || m.role === 'stile') return;
+      if (Math.abs(m.a[2] - m.b[2]) > 1 || Math.abs(m.a[2] - p[2]) > 150) return;
+      var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 1) return;
+      var t = ((p[0] - m.a[0]) * dx + (p[1] - m.a[1]) * dy) / L; if (t < -1 || t > L + 1) return;
+      var d = Math.hypot(m.a[0] + dx / L * t - p[0], m.a[1] + dy / L * t - p[1]);
+      if (d <= 300 && (!best || d < best.d)) best = { m: m, a: Math.max(0, Math.min(L, t)), d: d };
+    });
+    return best;
+  }
+
   /* ---------- BOM ---------- */
   function bom(B) {
     var bySec = {}, marks = {}, plates = [], misc = {};
@@ -205,7 +298,7 @@
       if (!marks[mk]) marks[mk] = { role: m.role, sec: m.sec, L: Math.round(m.L / 5) * 5, qty: 0, wt: m.wt };
       marks[mk].qty++;
     });
-    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', hrpost: 'HP', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR' }, cnt = {};
+    var pref = { column: 'C', floor: 'B', tie: 'TB', wind: 'WG', crossover: 'XB', bracing: 'BR', strut: 'ST', joist: 'J', stringer: 'SG', handrail: 'HR', hrpost: 'HP', chord: 'CH', web: 'W', stile: 'LS', rung: 'RG', cage: 'CG', tread: 'TR', runway: 'GG', rod: 'RD' }, cnt = {};
     var mlist = Object.keys(marks).map(function (k) { return marks[k]; }).sort(function (a, b) { return a.role < b.role ? -1 : a.role > b.role ? 1 : b.L - a.L; });
     mlist.forEach(function (x) { var p = pref[x.role] || 'M'; cnt[p] = (cnt[p] || 0) + 1; x.mark = p + cnt[p]; });
     B.items.forEach(function (it) {
@@ -215,10 +308,14 @@
       else if (it.kind === 'hoop') misc.hoops = (misc.hoops || 0) + 1;
       else if (it.kind === 'tread') misc.treads = (misc.treads || 0) + it.n;
       else if (it.kind === 'gusset' && it.n) misc.gussets = (misc.gussets || 0) + it.n;
+      else if (it.kind === 'turnbuckle') misc.turnbuckles = (misc.turnbuckles || 0) + it.n;
+      else if (it.kind === 'rail') { misc.rail = (misc.rail || 0) + it.len; misc.railKg = (misc.railKg || 0) + it.len * it.railKg; }
+      else if (it.kind === 'stopper') misc.stoppers = (misc.stoppers || 0) + it.n;
+      else if (it.kind === 'equip' || it.kind === 'crane') { (misc.equipment = misc.equipment || []).push(it.desc); }
       else plates.push({ desc: it.desc, L: it.L, B: it.B, t: it.t, wt: (it.L || 0) * (it.B || 0) * (it.t || 0) * 7.85e-6 });
     });
     var secs = Object.keys(bySec).map(function (k) { return bySec[k]; }).sort(function (a, b) { return b.wt - a.wt; });
-    var total = secs.reduce(function (a, s) { return a + s.wt; }, 0) + plates.reduce(function (a, p) { return a + p.wt; }, 0) + (misc.grating || 0) * 35 + (misc.toe || 0) * 4.71 + (misc.hoops || 0) * 5.2 + (misc.treads || 0) * 9 + (misc.gussets || 0) * 6;
+    var total = secs.reduce(function (a, s) { return a + s.wt; }, 0) + plates.reduce(function (a, p) { return a + p.wt; }, 0) + (misc.grating || 0) * 35 + (misc.toe || 0) * 4.71 + (misc.hoops || 0) * 5.2 + (misc.treads || 0) * 9 + (misc.gussets || 0) * 6 + (misc.turnbuckles || 0) * 2.5 + (misc.stoppers || 0) * 40;
     return { sections: secs, marks: mlist, plates: plates, misc: misc, total: total };
   }
 
@@ -267,8 +364,8 @@
   /** AutoCAD-style command line. Returns message; mutates model. */
   function command(model, line, sel, last) {
     var raw = line.trim(); if (!raw) return '';
-    var secMatch = /((?:2-)?IS[A-Z]{1,2} [\dx.]+|SHS [\dx.]+|RHS [\dx.]+|CHS [\dx.]+|ROD \d+ dia|[ZC] [\dx.]+)$/i.exec(raw);
-    var sec = secMatch ? secMatch[1].toUpperCase().replace('DIA', 'dia').replace(/^(.)HS/, function (x) { return x; }) : null;
+    var secMatch = /((?:2-)?IS[A-Z]{1,2} [\dx.]+|BU [\dx\/]+|SHS [\dx.]+|RHS [\dx.]+|CHS [\dx.]+|ROD \d+ dia|[ZC] [\dx.]+)$/i.exec(raw);
+    var sec = secMatch ? secMatch[1].toUpperCase().replace(/(\d)X(?=\d)/g, '$1x').replace('DIA', 'dia').replace(/^(.)HS/, function (x) { return x; }) : null;
     if (sec && !isSec(sec)) { var alt = S.LIB.filter(function (s) { return s.name.toUpperCase() === sec.toUpperCase(); })[0]; sec = alt ? alt.name : null; }
     var body = secMatch ? raw.slice(0, secMatch.index).trim() : raw;
     var tk = body.split(/\s+/), cmd = tk[0].toUpperCase(), z;
@@ -316,7 +413,18 @@
       case 'DEL': case 'ERASE': case 'E': { var nb = model.objects.length; model.objects = model.objects.filter(function (o) { return sel.indexOf(o.id) < 0; }); return '✔ Deleted ' + (nb - model.objects.length); }
       case 'SECTION': case 'SEC': { if (!sel.length || !sec) return '✖ select objects, then SECTION <name>'; model.objects.forEach(function (o) { if (sel.indexOf(o.id) >= 0) o.sec = sec; }); return '✔ Section ' + sec; }
       case 'UDL': { model.objects.forEach(function (o) { if (sel.indexOf(o.id) >= 0) o.udl = +tk[1]; }); return '✔ UDL ' + tk[1] + ' kN/m on ' + sel.length; }
-      case 'HELP': case '?': return 'COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, HANDRAIL (styles ' + Object.keys(HR_STYLES).join('/') + '), PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
+      case 'ROD': { var ra = P(1, 0), rb = P(2, 0); if (!ra || !rb) return '✖ ROD <p1> <p2> [ROD 20 dia]'; var ro = addObj(model, { type: 'rod', a: ra, b: rb, sec: sec && /^ROD/.test(sec) ? sec : 'ROD 20 dia' }); return '✔ Tie rod ' + ro.id + ' ' + ro.sec; }
+      case 'EQUIP': case 'EQ': { // EQUIP <centre> <level|z> L B H W Wop [dyn]
+        var ze = levelZ(model, tk[2]), ec = P(1, ze || 0); if (!ec || ze === null) return '✖ EQUIP <centre point> <level|z> L B H W(kN) Wop(kN) [dynamic factor]';
+        ec[2] = ze; var eo = addObj(model, { type: 'equipment', a: ec, L: +tk[3] || 2000, B: +tk[4] || 1500, H: +tk[5] || 1500, W: +tk[6] || 20, Wop: +tk[7] || 0, dyn: +tk[8] || 1, name: 'Equipment', support: 'legs4' });
+        return '✔ Equipment ' + eo.id + ' (' + eo.W + ' + ' + eo.Wop + ' kN)';
+      }
+      case 'CRANE': { // CRANE <rail A start> <rail A end> <level|z> span cap [section]
+        var zc = levelZ(model, tk[3]), c1 = P(1, zc || 0), c2 = P(2, zc || 0); if (!c1 || !c2 || zc === null) return '✖ CRANE <railA start> <railA end> <rail level|z> <span mm> <capacity t> [section]';
+        c1[2] = c2[2] = zc; var co = addObj(model, { type: 'crane', a: c1, b: c2, span: +tk[4] || 15000, cap: +tk[5] || 10, wheelBase: 3500, hook: 1000, railKg: 30, sec: sec || 'ISMB 500' });
+        return '✔ Crane runway ' + co.id + ' – ' + co.cap + ' t, span ' + co.span;
+      }
+      case 'HELP': case '?': return 'ROD, EQUIP, CRANE, COL, BEAM, TIE, WINDBEAM, CROSSOVER, BRACE, TRUSS, WG, PLATFORM, WALKWAY, LADDER, STAIR, HANDRAIL (styles ' + Object.keys(HR_STYLES).join('/') + '), PLATE, GRID, LEVEL, MOVE, COPY, OFFSET, MIRROR, DEL, SECTION, UDL, UNDO, REDO – points: grid (A1), x,y,z or @dx,dy,dz; levels by name (FL1) or z.';
     }
     return '✖ Unknown command "' + cmd + '" – type HELP';
   }
@@ -339,13 +447,38 @@
     return m;
   }
 
+  /** sample: industrial crane bay (built-up columns, EOT runway, rod bracing) + equipment platform */
+  function sampleIndustrial() {
+    var m = newModel();
+    m.name = 'Industrial crane bay + equipment platform';
+    m.grids = { x: [0, 6000, 12000, 18000, 24000, 30000], y: [0, 6000, 12000, 18000], lx: ['1', '2', '3', '4', '5', '6'], ly: ['A', 'B', 'C', 'D'] };
+    m.levels = [{ name: 'GL', z: 0 }, { name: 'EQ', z: 4000 }, { name: 'RL', z: 8000 }, { name: 'TOS', z: 10000 }];
+    var g = m.grids;
+    g.x.forEach(function (x) { [0, 18000].forEach(function (y) { addObj(m, { type: 'column', a: [x, y, 0], b: [x, y, 10000], sec: 'BU 600x300x16/10', rot: 90 }); }); }); // web along the frame (Y)
+    m.settings = { wind: { mode: 'clad' } };
+    g.x.forEach(function (x) { addObj(m, { type: 'beam', a: [x, 0, 10000], b: [x, 18000, 10000], role: 'floor', sec: 'BU 700x250x14/8', udl: 4 }); });
+    [0, 18000].forEach(function (y) { for (var i = 0; i < g.x.length - 1; i++) addObj(m, { type: 'beam', a: [g.x[i], y, 10000], b: [g.x[i + 1], y, 10000], role: 'tie', sec: 'ISMB 300' }); });
+    [0, 18000].forEach(function (y) { [[0, 6000], [24000, 30000]].forEach(function (bx) {
+      addObj(m, { type: 'rod', a: [bx[0], y, 0], b: [bx[1], y, 8000], sec: 'ROD 32 dia' }); addObj(m, { type: 'rod', a: [bx[1], y, 0], b: [bx[0], y, 8000], sec: 'ROD 32 dia' });
+      addObj(m, { type: 'rod', a: [bx[0], y, 8000], b: [bx[1], y, 10000], sec: 'ROD 25 dia' }); addObj(m, { type: 'rod', a: [bx[1], y, 8000], b: [bx[0], y, 10000], sec: 'ROD 25 dia' }); }); });
+    addObj(m, { type: 'crane', a: [0, 0, 8000], b: [30000, 0, 8000], span: 18000, cap: 10, wheelBase: 3500, hook: 1000, railKg: 30, sec: 'BU 600x300x16/10' });
+    // equipment platform (grids 3-4 / B-C) on its own columns
+    [[12000, 6000], [18000, 6000], [12000, 12000], [18000, 12000]].forEach(function (p) { addObj(m, { type: 'column', a: [p[0], p[1], 0], b: [p[0], p[1], 4000], sec: 'ISHB 350' }); });
+    addObj(m, { type: 'platform', a: [12000, 6000, 4000], b: [18000, 12000, 4000], sec: 'ISMB 400', joist: 1000, joistSec: 'ISMB 300', handrail: true });
+    addObj(m, { type: 'equipment', a: [15000, 9000, 4000], L: 2400, B: 1600, H: 1800, legX: 2000, legY: 2000, W: 40, Wop: 30, dyn: 1.25, name: 'Pump-motor skid', support: 'legs4' });
+    [[[12000, 6000], [18000, 6000]], [[12000, 12000], [18000, 12000]], [[12000, 6000], [12000, 12000]], [[18000, 6000], [18000, 12000]]].forEach(function (e) {
+      addObj(m, { type: 'rod', a: [e[0][0], e[0][1], 0], b: [e[1][0], e[1][1], 4000], sec: 'ROD 20 dia' }); addObj(m, { type: 'rod', a: [e[1][0], e[1][1], 0], b: [e[0][0], e[0][1], 4000], sec: 'ROD 20 dia' }); });
+    addObj(m, { type: 'ladder', a: [11400, 9000, 0], b: [11400, 9000, 4000], dir: 0 });
+    return m;
+  }
+
   /** handrail along the plan edge of selected beams (one rail run per beam) */
   function handrailOnBeams(model, ids, style) {
     var made = 0;
     ids.forEach(function (id) { var o = model.objects.filter(function (x) { return x.id === id; })[0]; if (!o || o.type !== 'beam') return; addObj(model, { type: 'handrail', a: o.a.slice(), b: o.b.slice(), pts: [o.a.slice(), o.b.slice()], hrStyle: style || 'pipe2', sec: 'CHS 42.4x3.2' }); made++; });
     return made;
   }
-  var api = { HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
+  var api = { sampleIndustrial: sampleIndustrial, craneData: craneData, craneRails: craneRails, equipLegs: equipLegs, beamUnder: beamUnder, runwayDefl: runwayDefl, HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
     addObj: addObj, moveObj: moveObj, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
   if (node) module.exports = api; else root.Modeller = api;
 })(this);

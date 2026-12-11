@@ -24,6 +24,20 @@ There are three ways to run it:
   - structural: column, floor beam, tie beam, cross-over beam, bracing, truss, wind girder
   - access: platform (edge beams, joists, grating, handrail), walkway, staircase (IS 3696-1 rise/going/pitch check), cage ladder (IS 3696-2, rungs at 300, hoops above 3 m)
   - plates: base, cap, gusset, stiffener, spacer/packing, end, splice, fin
+  - industrial: tie / sag / bracing rod (tension-only, with turnbuckle), equipment on beams, EOT crane runway
+- **Built-up sections:** any welded plate girder, typed as `BU 600x300x16/10` (depth × flange width × flange thk / web thk), in any member, the property panel or the command line.
+- **Equipment on beams** (pump skid, tank, vessel, motor):
+  - footprint L × B × H, 4 or 3 legs, empty weight W, operating contents Wop and a dynamic factor
+  - legs are found on the beams below them and applied as point loads: DL = W/n, LL = (Wop + (W + Wop)(dyn − 1))/n
+  - wind on the equipment (Cf 1.3) and seismic Ah·(W + 0.5 Wop) applied at the legs, with the overturning couple
+  - a warning if a leg is not on a beam; footprint drawn in plan, elevation and 3D
+- **EOT crane runway:**
+  - two rails, girders per bay, cut at the grid lines, with rail, stoppers and the crane bridge shown in 3D
+  - wheel loads per IS 875-2: crane bridge and crab weights (typical values if not given), hook approach, impact 25 %, surge 10 % of (W + Wc)/4 per wheel, braking 5 %
+  - two moving-load positions (maximum moment in a bay, maximum reaction at a column) on each rail, each with surge; combinations 1.5(DL + CR ± S) and 1.2DL + 1.05LL + 1.2(CR ± S), with wind
+  - runway girder checked for biaxial bending under the moving wheels and deflection ≤ L/750 (IS 800 Table 6)
+- **Tension-only rods:** in wind, seismic and surge cases, rods that go into compression are taken out and the case is re-solved.
+- **Industrial sample:** `SAMPLE IND` (or the *Industrial sample* button) loads a 30 m × 18 m crane bay with a 10 t EOT crane, built-up columns and rafters, rod bracing, an equipment platform with a pump skid, and a ladder.
 - **Mouse:**
   - click on grid points; snaps to grids and to member ends and mid-points, with a rubber-band preview and live length
   - wheel to zoom, drag to pan, click to select, Shift-click to add to the selection
@@ -40,6 +54,9 @@ There are three ways to run it:
   - `PLATFORM A1 B2 FL1`
   - `LADDER 1A FL2`
   - `WG A1 A4 FL2 1500`
+  - `ROD A1 B2 ROD 25 dia`
+  - `EQUIP 15000,9000 EQ 2400 1600 1800 40 30 1.25` (centre, level, L B H, W kN, Wop kN, dynamic factor)
+  - `CRANE 0,0 30000,0 RL 18000 10 BU 600x300x16/10` (rail A start, end, rail level, span, capacity t, girder section)
 
   Points can be grid names (`A1`), coordinates (`x,y,z`) or relative offsets (`@dx,dy,dz`).
 - **Selection:** box select (drag left→right = window, right→left = crossing), ortho (F8), typed distances in the command line.
@@ -54,6 +71,7 @@ There are three ways to run it:
   - piece-mark member schedule
   - BOM: sections, plates, grating m², toe plate, treads, hoops
   - drawings: framing plan per level, elevation per grid line, isometric, schedule; exported to PDF, DXF or SVG
+  - BIM model as IFC4 (see *Export*)
 
 ### 1. Building designer
 **What you enter:** length, width, eave height and **location**. Type a town (Bokaro, Salem, Erode…) and the app sets the basic wind speed Vb and the seismic zone. These values are indicative, so verify them against IS 875-3 Fig 1 and IS 1893 Fig 1.
@@ -118,6 +136,13 @@ Pick a model from the **model library**, then give its dimensions.
 - **PDF:** vector, A3, one page per sheet, written directly by the app with selectable text.
 - **DXF:** AutoCAD R12 with layers. AutoCAD, BricsCAD, ZWCAD, LibreCAD and DraftSight open it directly. If a `.dwg` is required, use **Save As → DWG** in AutoCAD or the free ODA File Converter. The DWG format is proprietary, so the app writes DXF, its open equivalent.
 - **SVG:** drawings.
+- **IFC4 BIM model (.ifc):** from the 3D modeller (3D view or drawings), the building (BOM or drawings tab) and the member designer (drawings). Tekla Structures, Revit, Navisworks, Solibri, Trimble Connect, BricsCAD BIM, ArchiCAD and free IFC viewers open it.
+  - spatial structure: project → site → building → storeys (the model levels)
+  - columns, beams, members (bracing, rods, purlins, girts, lacing), plates (base plates) and equipment (building element proxy)
+  - real IFC profiles: I and built-up I, channel, angle, double angle (composite), CHS, SHS/RHS, rod, cold-formed C and Z; the crane rail as an outline
+  - each element carries its piece mark, material (IS 2062 grade), `Pset_*Common` and an `ISSD_Design` property set with section, length, weight, utilisation and governing combination
+  - GUIDs are derived from the project and member, so a re-export updates the same objects in a federated model
+  - files are checked against the IFC4 schema; geometry is extruded solids (no bolt holes, cuts or welds)
 - **CSV:** BOM, procurement list, bolt list and cutting plan.
 - **Print:** the design report and drawings.
 
@@ -206,6 +231,7 @@ js/dbui.js                 stock register, cost estimate, office-server screens
 js/estimate.js             cost estimate rates & calculation
 js/foundation.js           IS 456 pad footings + foundation / anchor-bolt drawing
 js/nc.js                   DSTV NC1 writer, ZIP writer, plate nesting
+js/ifc.js                  IFC4 (BIM) writer: profiles, property sets, building / modeller / member adapters
 server/steel-server.js     office server (Node.js, no dependencies)
 js/girderui.js             member designer workspace    js/modeller.js, modellerui.js  3D structure modeller    js/view3d.js   3D viewer
 js/app.js, js/codes.js     building UI, codes reference
@@ -216,6 +242,8 @@ The engines also run in Node, for example `require('./js/girder.js').run({...})`
 - Building designer: first-order linear analysis, sway covered through effective lengths. The 3D modeller adds P-Δ amplification.
 - Crane loads in the frame use typical crane weights and one crane per bay; longitudinal surge goes to the bracing and is not checked. The column bracket itself is not detailed.
 - Foundations are isolated pad footings only (no combined footings, piles or rafts). They assume uniform soil and a bearing capacity from your soil report.
+- 3D modeller crane runways: the rails sit on the column centre line (no bracket eccentricity moment), one crane per runway, and longitudinal braking goes into the runway girders and bracing without a separate surge girder design.
+- IFC export is an analytical-level BIM: straight extruded members on their centre lines, no end cuts, copes, bolts, welds or connection plates other than base plates.
 - DSTV files for rolled profiles carry the saw length only. Bolt holes in profiles are not modelled.
 - The office server shares the whole database file (pull / push). It does not merge two people's edits row by row.
 - Cost-estimate rates are indicative.

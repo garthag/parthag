@@ -230,7 +230,7 @@
       b.innerHTML = t;
       $('#gCsv').onclick = function () { var rows = [['Mark', 'Description', 'Profile', 'Qty', 'L mm', 'B mm', 'kg each', 'kg/girder', 'kg total']].concat(R.bom.map(function (x) { return [x.mark, x.desc, x.profile, x.qty, x.L, x.B || '', fx(x.unit, 2), fx(x.wt, 1), fx(x.wt * inp.qty, 1)]; })); dl(inp.mark + '_BOM.csv', rows.map(function (r) { return r.map(function (c) { c = String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'), 'text/csv'); };
     } else if (sub === 'dwg') {
-      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="gdPrev">◀</button><b id="gdName"></b><button class="small" id="gdNext">▶</button><span style="flex:1"></span><button class="small primary" id="gdPdf">⬇ PDF</button><button class="small" id="gdSvg">⬇ SVG</button><button class="small" id="gdDxf">⬇ DXF</button><button class="small" id="gdDxfAll">⬇ DXF (all)</button><button class="small primary" id="gdPrint">🖨 Print / PDF (A3)</button></div><div id="gdView"></div></div><div class="sheetlist">' +
+      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="gdPrev">◀</button><b id="gdName"></b><button class="small" id="gdNext">▶</button><span style="flex:1"></span><button class="small primary" id="gdPdf">⬇ PDF</button><button class="small" id="gdSvg">⬇ SVG</button><button class="small" id="gdDxf">⬇ DXF</button><button class="small" id="gdDxfAll">⬇ DXF (all)</button><button class="small primary" id="gdIfc" title="IFC4 BIM model">⬇ IFC (BIM)</button><button class="small primary" id="gdPrint">🖨 Print / PDF (A3)</button></div><div id="gdView"></div></div><div class="sheetlist">' +
         SH.map(function (s, i) { return '<div class="thumb" data-gs="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
       function show() { $('#gdView').innerHTML = SH[cur].svg(); $('#gdName').textContent = SH[cur].no + ' – ' + SH[cur].title + ' (' + (cur + 1) + '/' + SH.length + ')'; }
       show();
@@ -239,6 +239,7 @@
       $('#gdPdf').onclick = function () { PDFExport.download(SH, (inp.mark || mode) + '_drawings.pdf', inp.title + ' ' + inp.mark); };
       $('#gdSvg').onclick = function () { dl(SH[cur].no + '.svg', SH[cur].svg({ width: '420mm', height: '297mm' }), 'image/svg+xml'); };
       $('#gdDxf').onclick = function () { dl(SH[cur].no + '.dxf', SH[cur].dxf(), 'application/dxf'); };
+      $('#gdIfc').onclick = function () { try { var f = IFC.fromMember(mode, R, inp); dl(f.fileName, f.text, 'application/x-step'); } catch (e) { alert('IFC export failed: ' + e.message); } };
       $('#gdDxfAll').onclick = function () { dl(inp.mark + '_drawings.dxf', Drawings.dxfAll(SH), 'application/dxf'); };
       $('#gdPrint').onclick = function () { $('#printArea').innerHTML = SH.map(function (s) { return '<div class="psheet">' + s.svg({ width: '420mm', height: '296mm' }) + '</div>'; }).join(''); setTimeout(function () { window.print(); }, 50); };
       $$('[data-gs]').forEach(function (x) { x.onclick = function () { cur = +x.getAttribute('data-gs'); show(); }; });

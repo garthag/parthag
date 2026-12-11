@@ -46,6 +46,16 @@
     if (!el.pin) { f[5] = q[1] * L * L / 12; f[11] = -q[1] * L * L / 12; f[4] = -q[2] * L * L / 12; f[10] = q[2] * L * L / 12; }
     return f;
   }
+  /** equivalent nodal loads (local) for a concentrated local force p = [px, py, pz] (N) at distance a from end i */
+  function feqP(el, p, a) {
+    var L = el.L, f = new Array(12).fill(0); a = Math.max(0, Math.min(L, a)); var b = L - a;
+    f[0] = p[0] * b / L; f[6] = p[0] * a / L;
+    if (el.pin) { f[1] = p[1] * b / L; f[7] = p[1] * a / L; f[2] = p[2] * b / L; f[8] = p[2] * a / L; return f; }
+    var L3 = L * L * L, L2 = L * L;
+    f[1] = p[1] * b * b * (3 * a + b) / L3; f[7] = p[1] * a * a * (a + 3 * b) / L3; f[5] = p[1] * a * b * b / L2; f[11] = -p[1] * a * a * b / L2;
+    f[2] = p[2] * b * b * (3 * a + b) / L3; f[8] = p[2] * a * a * (a + 3 * b) / L3; f[4] = -p[2] * a * b * b / L2; f[10] = p[2] * a * a * b / L2;
+    return f;
+  }
   function toLocal(T, v) { return [dot(T[0], v), dot(T[1], v), dot(T[2], v)]; }
 
   /* reverse Cuthill–McKee ordering */
@@ -115,7 +125,12 @@
     }
     var out = {};
     Object.keys(cases).forEach(function (name) {
-      var lc = cases[name], F = new Float64Array(n), elLoad = model.elems.map(function () { return null; });
+      var lc = cases[name], F = new Float64Array(n), elLoad = model.elems.map(function () { return null; }), elPts = model.elems.map(function () { return null; });
+      (lc.point || []).forEach(function (pp) {
+        var el = model.elems[pp.e], pl = toLocal(el.T, pp.f), fl = feqP(el, pl, pp.a);
+        (elPts[pp.e] = elPts[pp.e] || []).push({ a: pp.a, p: pl, fe: fl });
+        for (var p = 0; p < 12; p++) { var sum = 0; for (var m = 0; m < 12; m++) sum += el.R[m][p] * fl[m]; F[el.dofs[p]] += sum; }
+      });
       (lc.udl || []).forEach(function (u) {
         var el = model.elems[u.e], ql = toLocal(el.T, u.q);
         var prev = elLoad[u.e] || [0, 0, 0]; elLoad[u.e] = [prev[0] + ql[0], prev[1] + ql[1], prev[2] + ql[2]];
@@ -130,7 +145,8 @@
       var reac = {}, elems = model.elems.map(function (el, ei) {
         var dg = el.dofs.map(function (dd) { return D[dd]; }), dl = new Array(12).fill(0), p, m;
         for (p = 0; p < 12; p++) { var s3 = 0; for (m = 0; m < 12; m++) s3 += el.R[p][m] * dg[m]; dl[p] = s3; }
-        var q = elLoad[ei] || [0, 0, 0], fe = feq(el, q), fl = new Array(12).fill(0);
+        var q = elLoad[ei] || [0, 0, 0], fe = feq(el, q), fl = new Array(12).fill(0), pts = elPts[ei];
+        if (pts) pts.forEach(function (pp) { for (var c0 = 0; c0 < 12; c0++) fe[c0] += pp.fe[c0]; });
         for (p = 0; p < 12; p++) { var s4 = 0; for (m = 0; m < 12; m++) s4 += el.k[p][m] * dl[m]; fl[p] = s4 - fe[p]; }
         // global end forces for reactions
         [el.i, el.j].forEach(function (nd2, end) {
@@ -139,7 +155,7 @@
           for (var c = 0; c < 6; c++) { var g = 0; for (var mm = 0; mm < 6; mm++) g += el.R[end * 6 + mm][end * 6 + c] * fl[end * 6 + mm]; r[c] += g; }
           reac[nd2] = r;
         });
-        return { f: fl, q: q, L: el.L };
+        return { f: fl, q: q, L: el.L, pts: pts ? pts.map(function (pp) { return { a: pp.a, p: pp.p }; }) : null };
       });
       // subtract applied nodal loads at supports from reactions (reaction = Σ end forces − applied)
       (lc.nodal || []).forEach(function (nl) { if (reac[nl.n]) for (var c2 = 0; c2 < 6; c2++) reac[nl.n][c2] -= nl.f[c2] || 0; });
@@ -151,12 +167,12 @@
 
   /** internal forces at x along an element (local axes) */
   function forcesAt(er, el, x) {
-    var f = er.f, q = er.q;
+    var f = er.f, q = er.q, dN = 0, dVy = 0, dVz = 0, dMz = 0, dMy = 0;
+    (er.pts || []).forEach(function (pp) { if (x > pp.a + 1e-6) { dN += pp.p[0]; dVy += pp.p[1]; dVz += pp.p[2]; dMz += pp.p[1] * (x - pp.a); dMy += pp.p[2] * (x - pp.a); } });
     if (el.pin) { // simply supported transverse action, axial from ends
-      var L = er.L;
-      return { N: -(f[0] + q[0] * x), Vy: q[1] * (x - L / 2), Vz: q[2] * (x - L / 2), Mz: q[1] * x * (x - L) / 2, My: -q[2] * x * (x - L) / 2, T: 0 };
+      return { N: -(f[0] + q[0] * x + dN), Vy: f[1] + q[1] * x + dVy, Vz: f[2] + q[2] * x + dVz, Mz: f[1] * x + q[1] * x * x / 2 + dMz, My: -(f[2] * x + q[2] * x * x / 2 + dMy), T: 0 };
     }
-    return { N: -(f[0] + q[0] * x), Vy: f[1] + q[1] * x, Vz: f[2] + q[2] * x, Mz: -f[5] + f[1] * x + q[1] * x * x / 2, My: f[4] + f[2] * x + q[2] * x * x / 2, T: -f[3] };
+    return { N: -(f[0] + q[0] * x + dN), Vy: f[1] + q[1] * x + dVy, Vz: f[2] + q[2] * x + dVz, Mz: -f[5] + f[1] * x + q[1] * x * x / 2 + dMz, My: f[4] + f[2] * x + q[2] * x * x / 2 + dMy, T: -f[3] };
   }
 
   var api = { analyse: analyse, forcesAt: forcesAt, axes: axes, E: E, G: G };

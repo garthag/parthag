@@ -10,13 +10,14 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fx(x, d) { return (x === null || x === undefined || isNaN(x)) ? '–' : Number(x).toFixed(d === undefined ? 2 : d); }
-  var ROLECOL = { column: '#5aa9ff', floor: '#ffb347', tie: '#f6d365', wind: '#c38bff', crossover: '#ff8fab', bracing: '#ff5d8f', strut: '#c38bff', joist: '#ffcf8a', stringer: '#ff9f43', handrail: '#9be15d', hrpost: '#7fc94a', chord: '#ffd166', web: '#ffe8a3', stile: '#ff7b7b', rung: '#ff7b7b', cage: '#ffaaaa', tread: '#ffc078' };
+  var ROLECOL = { column: '#5aa9ff', floor: '#ffb347', tie: '#f6d365', wind: '#c38bff', crossover: '#ff8fab', bracing: '#ff5d8f', strut: '#c38bff', joist: '#ffcf8a', stringer: '#ff9f43', handrail: '#9be15d', hrpost: '#7fc94a', chord: '#ffd166', web: '#ffe8a3', stile: '#ff7b7b', rung: '#ff7b7b', cage: '#ffaaaa', tread: '#ffc078', runway: '#ffa94d', rod: '#ff5d8f' };
   var TOOLS = [
     ['select', '⬚', 'Select (click, Shift = add)'], ['column', '▮', 'Column'], ['beam', '━', 'Floor beam'], ['tie', '┅', 'Tie beam'], ['crossover', '⤫', 'Cross-over beam'], ['bracing', '╲', 'Bracing (draw in elevation)'],
     ['truss', '△', 'Truss'], ['windgirder', '⧖', 'Wind girder'], ['platform', '▦', 'Platform (2 corners)'], ['walkway', '═', 'Walkway'], ['stair', '⫽', 'Staircase (bottom → top)'], ['ladder', '☰', 'Cage ladder'], ['handrail', '╤', 'Handrail (click points, double-click / Enter to finish)'], ['plate', '▭', 'Plate (base / gusset / spacer / stiffener…)'],
+    ['rod', '⟋', 'Tie / sag / bracing rod (tension only)'], ['equipment', '⬛', 'Equipment on beams (click centre at support level)'], ['crane', '⇶', 'EOT crane runway (rail A start → end, at the To level)'],
     ['move', '✥', 'Move (base point → destination)'], ['copy', '⧉', 'Copy (base point → destination, repeat)'], ['offset', '⇉', 'Offset selected beam'], ['mirror', '⇋', 'Mirror selected about a grid line'], ['delete', '✖', 'Delete selected']
   ];
-  var CLICKS = { column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
+  var CLICKS = { rod: 2, equipment: 1, crane: 2, column: 1, ladder: 1, plate: 1, beam: 2, tie: 2, crossover: 2, bracing: 2, truss: 2, windgirder: 2, platform: 2, walkway: 2, stair: 2, move: 2, copy: 2 };
 
   var model = load(), hist = new Modeller.History(model), sel = [], tool = 'select', picks = [], B = null, BOMR = null, SH = [], curSheet = 0;
   var hrStyle = 'pipe2', ortho = false, lastMouse = null;
@@ -42,7 +43,7 @@
     var el = $('#tab-modeller');
     var lvOpts = function (v) { return model.levels.map(function (l, i) { return '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.z + ')</option>'; }).join(''); };
     var gOpts = (view.axis === 'y' ? model.grids.ly.map(function (n, i) { return '<option value="' + i + '"' + (i === view.gi ? ' selected' : '') + '>Grid ' + n + ' (y = ' + model.grids.y[i] + ')</option>'; }) : model.grids.lx.map(function (n, i) { return '<option value="' + i + '"' + (i === view.gi ? ' selected' : '') + '>Grid ' + n + ' (x = ' + model.grids.x[i] + ')</option>'; })).join('');
-    el.innerHTML = '<div class="mod"><div class="mtool">' + TOOLS.map(function (t, i) { return (i === 13 ? '<hr>' : '') + '<button title="' + esc(t[2]) + '" data-tool="' + t[0] + '"' + (t[0] === tool ? ' class="on"' : '') + '><span>' + t[1] + '</span><small>' + esc(t[2].split(' (')[0]) + '</small></button>'; }).join('') +
+    el.innerHTML = '<div class="mod"><div class="mtool">' + TOOLS.map(function (t, i) { return (t[0] === 'move' ? '<hr>' : '') + '<button title="' + esc(t[2]) + '" data-tool="' + t[0] + '"' + (t[0] === tool ? ' class="on"' : '') + '><span>' + t[1] + '</span><small>' + esc(t[2].split(' (')[0]) + '</small></button>'; }).join('') +
       '<hr><button data-act="undo" title="Undo (Ctrl+Z)"><span>↶</span><small>Undo</small></button><button data-act="redo" title="Redo (Ctrl+Y)"><span>↷</span><small>Redo</small></button></div>' +
       '<div class="mcenter"><div class="cadbar"><button class="small" data-view="plan">Plan</button><button class="small" data-view="elev">Elevation</button><button class="small" data-view="3d">3D</button><span class="sep"></span>' +
       (view.mode === 'plan' ? 'Level <select id="mLevel">' + lvOpts(view.level) + '</select>' : view.mode === 'elev' ? '<select id="mAxis"><option value="y"' + (view.axis === 'y' ? ' selected' : '') + '>Along X (grid A, B…)</option><option value="x"' + (view.axis === 'x' ? ' selected' : '') + '>Along Y (grid 1, 2…)</option></select> <select id="mGrid">' + gOpts + '</select>' : '') +
@@ -95,6 +96,7 @@
     cmdHist.push(line); log('› ' + line);
     var U = line.trim().toUpperCase();
     if (U === 'UNDO' || U === 'U') { undo(); return; } if (U === 'REDO') { redo(); return; }
+    if (U === 'SAMPLE IND' || U === 'SAMPLE2') { model = Modeller.sampleIndustrial(); sel = []; vb = null; commit(); render(); log('✔ Industrial sample loaded: crane bay with built-up columns, EOT runway, rod bracing, equipment platform'); return; }
     if (U === 'SAMPLE') { model = Modeller.sample(); sel = []; commit(); render(); log('✔ Sample structure loaded'); return; }
     if (U === 'NEW') { model = Modeller.newModel(); sel = []; commit(); render(); return; }
     var last = picks.length ? picks[picks.length - 1] : null;
@@ -136,8 +138,26 @@
   function draw() {
     var host = $('#mView'); if (!host) return;
     if (view.mode === '3d') {
-      host.innerHTML = '<div class="cadbar" style="border-radius:0"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Side</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · selected objects in cyan</span></div><canvas id="m3d" class="c3d" style="height:560px"></canvas>';
+      host.innerHTML = '<div class="cadbar" style="border-radius:0"><button class="small" data-p="iso">Isometric</button><button class="small" data-p="front">Front</button><button class="small" data-p="top">Plan</button><button class="small" data-p="side">Side</button><button class="small primary" id="m3Ifc" title="IFC4 BIM model">⬇ IFC (BIM)</button><span class="muted small">left-drag orbit · right/shift-drag pan · wheel zoom · selected objects in cyan</span></div><canvas id="m3d" class="c3d" style="height:560px"></canvas>';
+      if ($('#m3Ifc')) $('#m3Ifc').onclick = exportIfc;
       var segs = B.members.map(function (m) { var on = sel.indexOf(m.obj) >= 0; return { a: [m.a[0], m.a[2], m.a[1]], b: [m.b[0], m.b[2], m.b[1]], c: on ? '#00e5ff' : colourUtil && m.res ? ucol(m.res.util) : (ROLECOL[m.role] || '#9fc3ff'), w: m.role === 'column' || m.role === 'floor' ? 2.5 : 1.3 }; });
+      B.items.forEach(function (it) {
+        var on = sel.indexOf(it.obj) >= 0;
+        if (it.kind === 'equip') {
+          var c = it.at, x0 = c[0] - it.L / 2, x1 = c[0] + it.L / 2, y0 = c[1] - it.B / 2, y1 = c[1] + it.B / 2, z0 = c[2] + 50, z1 = c[2] + it.H, col = on ? '#00e5ff' : '#8fd3ff';
+          var P = function (x, y, z) { return [x, z, y]; }, E = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+          E.forEach(function (p, k) { var q = E[(k + 1) % 4]; segs.push({ a: P(p[0], p[1], z0), b: P(q[0], q[1], z0), c: col, w: 1.2 }, { a: P(p[0], p[1], z1), b: P(q[0], q[1], z1), c: col, w: 1.2 }, { a: P(p[0], p[1], z0), b: P(p[0], p[1], z1), c: col, w: 1.2 }); });
+          it.legs.forEach(function (p) { segs.push({ a: P(p[0], p[1], c[2]), b: P(p[0], p[1], z0), c: col, w: 2 }); });
+        }
+        if (it.kind === 'crane') { // crane bridge parked at mid-runway: two bridge girders + end carriages + crab
+          var r = it.rails, sm = r.L / 2, cb = (it.data.c || 3500) / 2, zc = r.A[2] + 150, colc = on ? '#00e5ff' : '#ffd43b';
+          var pt = function (s2, off) { return [r.A[0] + r.u[0] * s2 + r.n[0] * off, zc, r.A[1] + r.u[1] * s2 + r.n[1] * off]; };
+          [-cb * 0.4, cb * 0.4].forEach(function (d) { segs.push({ a: pt(sm + d, 0), b: pt(sm + d, r.span), c: colc, w: 2.2 }); });
+          [0, r.span].forEach(function (off) { segs.push({ a: pt(sm - cb, off), b: pt(sm + cb, off), c: colc, w: 2.2 }); });
+          var cr = r.span * 0.35; segs.push({ a: pt(sm - cb * 0.5, cr), b: pt(sm + cb * 0.5, cr), c: '#ff6b6b', w: 3 });
+          var hk = pt(sm, cr); segs.push({ a: hk, b: [hk[0], hk[1] - 2500, hk[2]], c: '#ff6b6b', w: 1 });
+        }
+      });
       v3 = new View3D($('#m3d'), segs, { label: model.name + ' – ' + B.members.length + ' members, ' + fx(BOMR.total / 1000, 2) + ' t' });
       $$('#mView [data-p]').forEach(function (x) { x.onclick = function () { v3.preset(x.getAttribute('data-p')); }; });
       return;
@@ -164,6 +184,13 @@
       }
       var a = proj(m.a), b = proj(m.b), w = m.role === 'column' || m.role === 'floor' || m.role === 'chord' ? 3.5 : m.role === 'handrail' || m.role === 'rung' ? 1 : 2;
       s.push('<line data-obj="' + m.obj + '" x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + col + '" stroke-width="' + (on ? w + 2 : w) + '" vector-effect="non-scaling-stroke" stroke-linecap="round"/>');
+    });
+    // equipment footprints (plan) / outlines (elevation)
+    B.items.forEach(function (it) {
+      if (it.kind !== 'equip') return;
+      var on = sel.indexOf(it.obj) >= 0, c = it.at, col = on ? '#00e5ff' : '#8fd3ff';
+      if (view.mode === 'plan') { if (Math.abs(c[2] - lvl(view.level).z) > 2) return; s.push('<rect data-obj="' + it.obj + '" x="' + (c[0] - it.L / 2) + '" y="' + (-c[1] - it.B / 2) + '" width="' + it.L + '" height="' + it.B + '" fill="rgba(143,211,255,.18)" stroke="' + col + '" stroke-width="2" vector-effect="non-scaling-stroke"/>'); it.legs.forEach(function (p) { s.push('<circle cx="' + p[0] + '" cy="' + (-p[1]) + '" r="' + th * 0.5 + '" fill="' + col + '"/>'); }); s.push('<text x="' + c[0] + '" y="' + (-c[1]) + '" font-size="' + th + '" fill="#cfe9ff" text-anchor="middle">' + esc((model.objects.filter(function (o) { return o.id === it.obj; })[0] || {}).name || 'EQ') + '</text>'); }
+      else { var k = view.axis === 'y' ? 1 : 0, cc = view.axis === 'y' ? model.grids.y[view.gi] : model.grids.x[view.gi], half = (k ? it.B : it.L) / 2; if (Math.abs(c[k] - cc) > half + 3000) return; var u0 = k ? c[0] - it.L / 2 : c[1] - it.B / 2, w0 = k ? it.L : it.B; s.push('<rect data-obj="' + it.obj + '" x="' + u0 + '" y="' + (-c[2] - it.H) + '" width="' + w0 + '" height="' + it.H + '" fill="rgba(143,211,255,.12)" stroke="' + col + '" stroke-dasharray="10 6" vector-effect="non-scaling-stroke"/>'); }
     });
     // marks
     var shown = {};
@@ -251,6 +278,10 @@
       else { var dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0; d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
       if (d < tol && (!best || d < best.d)) best = { d: d, m: m };
     });
+    if (!best && view.mode === 'plan') B.items.forEach(function (it) { // equipment footprint
+      if (it.kind !== 'equip' || Math.abs(it.at[2] - lvl(view.level).z) > 2) return;
+      if (Math.abs(p[0] - it.at[0]) <= it.L / 2 && Math.abs(-p[1] - it.at[1]) <= it.B / 2) best = { d: 0, m: { obj: it.obj } };
+    });
     if (!best) { if (!add) sel = []; }
     else { var id = best.m.obj, i = sel.indexOf(id); if (add) { if (i >= 0) sel.splice(i, 1); else sel.push(id); } else sel = [id]; }
     draw(); props(); prompt();
@@ -267,6 +298,9 @@
       case 'stair': o = { type: 'stair', a: [a[0], a[1], view.mode === 'plan' ? zf : a[2]], b: [b[0], b[1], view.mode === 'plan' ? zt : b[2]], width: 900 }; break;
       case 'ladder': o = { type: 'ladder', a: [a[0], a[1], zf], b: [a[0], a[1], zt], dir: 0 }; break;
       case 'plate': o = { type: 'plate', a: a, plate: 'gusset', L: 300, B: 200, t: 10 }; break;
+      case 'rod': o = { type: 'rod', a: a, b: b, sec: 'ROD 20 dia' }; break;
+      case 'equipment': o = { type: 'equipment', a: [a[0], a[1], view.mode === 'plan' ? lvl(view.level).z : a[2]], L: 2000, B: 1500, H: 1500, W: 20, Wop: 10, dyn: 1, name: 'Equipment', support: 'legs4' }; break;
+      case 'crane': { var zr = view.mode === 'plan' ? zt : a[2]; o = { type: 'crane', a: [a[0], a[1], zr], b: [b[0], b[1], zr], span: 15000, cap: 10, wheelBase: 3500, hook: 1000, railKg: 30, sec: 'ISMB 500' }; break; }
       case 'handrail': o = { type: 'handrail', a: picks[0], b: picks[picks.length - 1], pts: picks.slice(), hrStyle: hrStyle }; break;
       case 'move': case 'copy': {
         var d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -284,8 +318,8 @@
     var p = $('#mProps'); if (!p) return;
     if (!sel.length) {
       p.innerHTML = '<h3>Model</h3><table><tr><td>Objects</td><td class="num">' + model.objects.length + '</td></tr><tr><td>Members</td><td class="num">' + B.members.length + '</td></tr><tr><td>Steel (approx.)</td><td class="num">' + fx(BOMR.total / 1000, 2) + ' t</td></tr><tr><td>Max utilisation</td><td class="num" style="color:' + (B.util > 1 ? 'var(--bad)' : 'inherit') + '">' + fx(B.util) + '</td></tr></table>' +
-        '<h4>Quick start</h4><ul class="small"><li>Pick a tool on the left, click on grid points (snaps to grids, member ends & mid-points).</li><li>Columns / ladders / stairs use the <b>From → To</b> levels.</li><li>Draw bracing in an <b>Elevation</b> view.</li><li>Select (Shift-click to add) → Move / Copy / Offset / Mirror / Delete.</li><li>Type commands below, e.g. <code>COPY 0,6000 3</code>.</li></ul><button class="small" id="mSample">Load sample structure</button> <button class="small" id="mNew">New empty model</button>';
-      $('#mSample').onclick = function () { runCmd('SAMPLE'); }; $('#mNew').onclick = function () { if (confirm('Start a new empty model?')) runCmd('NEW'); };
+        '<h4>Quick start</h4><ul class="small"><li>Pick a tool on the left, click on grid points (snaps to grids, member ends & mid-points).</li><li>Columns / ladders / stairs use the <b>From → To</b> levels.</li><li>Draw bracing in an <b>Elevation</b> view.</li><li>Select (Shift-click to add) → Move / Copy / Offset / Mirror / Delete.</li><li>Type commands below, e.g. <code>COPY 0,6000 3</code>.</li></ul><button class="small" id="mSample">Load sample structure</button> <button class="small" id="mSample2">Industrial sample (crane + equipment + BU + rods)</button> <button class="small" id="mNew">New empty model</button>';
+      $('#mSample').onclick = function () { runCmd('SAMPLE'); }; $('#mSample2').onclick = function () { runCmd('SAMPLE IND'); }; $('#mNew').onclick = function () { if (confirm('Start a new empty model?')) runCmd('NEW'); };
       return;
     }
     if (sel.length > 1) {
@@ -306,8 +340,25 @@
     }
     function pt(k, label) { if (!o[k]) return ''; return '<div class="field"><label>' + label + ' (x, y, z mm)</label><div class="row3">' + [0, 1, 2].map(function (i) { return '<input data-pp="' + k + '|' + i + '" type="number" value="' + Math.round(o[k][i]) + '">'; }).join('') + '</div></div>'; }
     var h = '<h3>' + esc(Modeller.TYPES[o.type].name) + ' #' + o.id + '</h3>' + secList();
-    if (o.type !== 'plate' && o.type !== 'ladder') h += f('sec', o.type === 'platform' ? 'Edge beam section' : o.type === 'walkway' || o.type === 'stair' ? 'Stringer section' : o.type === 'truss' || o.type === 'windgirder' ? 'Chord section' : 'Section', 'sec');
-    if (o.type === 'beam') h += f('role', 'Role', 'sel', Object.keys(Modeller.ROLES).slice(0, 6).map(function (k) { return [k, Modeller.ROLES[k]]; }));
+    if (o.type !== 'plate' && o.type !== 'ladder' && o.type !== 'equipment') h += f('sec', o.type === 'platform' ? 'Edge beam section' : o.type === 'walkway' || o.type === 'stair' ? 'Stringer section' : o.type === 'truss' || o.type === 'windgirder' ? 'Chord section' : o.type === 'crane' ? 'Runway girder section (rolled or BU d×bf×tf/tw)' : o.type === 'rod' ? 'Rod (ROD xx dia)' : 'Section (rolled, or BU d×bf×tf/tw built-up)', 'sec');
+    if (o.type === 'beam') h += f('role', 'Role', 'sel', ['floor', 'tie', 'wind', 'crossover', 'bracing', 'strut'].map(function (k) { return [k, Modeller.ROLES[k]]; }));
+    if (o.type === 'column') h += f('rot', 'Web orientation (rotation °)', 'sel', [['0', '0° – strong axis resists X'], ['90', '90° – strong axis resists Y']]);
+    if (o.type === 'rod') h += f('turnbuckle', 'Turnbuckle', 'sel', [['', 'auto (> 3 m)'], ['true', 'Yes'], ['false', 'No']]) + '<p class="small muted">Rods act in tension only: a rod that goes into compression under a wind / seismic / surge case is removed and that case re-solved.</p>';
+    if (o.type === 'equipment') {
+      h += f('name', 'Name / tag', 'text') + '<div class="row3">' + f('L', 'L along X (mm)') + f('B', 'B along Y (mm)') + f('H', 'Height (mm)') + '</div>' +
+        '<div class="row2">' + f('legX', 'Leg spacing X (blank = L)') + f('legY', 'Leg spacing Y (blank = B)') + '</div>' +
+        f('support', 'Support', 'sel', [['legs4', '4 legs / skid corners'], ['legs3', '3 legs']]) +
+        '<div class="row2">' + f('W', 'Empty weight (kN)') + f('Wop', 'Operating contents (kN)') + '</div>' +
+        f('dyn', 'Dynamic factor', 'sel', [['1', '1.00 static (tank, vessel)'], ['1.1', '1.10 light rotating (fan, motor)'], ['1.25', '1.25 pumps, compressors (rotary)'], ['1.5', '1.50 reciprocating / crushers'], ['2', '2.00 heavy impact (do a dynamic analysis)']]);
+      var eq = B.d3 && B.d3.equipment ? B.d3.equipment.filter(function (q) { return q.obj === o.id; })[0] : null;
+      h += '<p class="small">Loads: empty weight → DL, contents + (dynamic − 1) × total → LL, wind on L/B × H face, seismic Ah × (W + 0.5 Wop) at mid-height (overturning goes to the legs as ± vertical loads).' + (eq ? ' Legs on beams: <b>' + eq.legsOnBeams + ' / ' + eq.legs + '</b>' + (eq.legsOnBeams < eq.legs ? ' <span class="pill bad">add beams under legs</span>' : ' <span class="pill ok">OK</span>') : '') + '</p>';
+    }
+    if (o.type === 'crane') {
+      h += '<div class="row2">' + f('cap', 'Capacity (t)') + f('span', 'Crane span (mm, rail A → rail B)') + '</div><div class="row2">' + f('wheelBase', 'Wheel base (mm)') + f('hook', 'Min. hook approach (mm)') + '</div>' +
+        '<div class="row3">' + f('Wb', 'Bridge wt kN (blank = typical)') + f('Wc', 'Crab wt kN (blank = 0.3 W)') + f('impact', 'Impact (0.25 EOT)') + '</div>' + f('railKg', 'Rail (kg/m)') + f('bay', 'Girder span if no grid lines cross (mm)');
+      var cd = Modeller.craneData(o);
+      h += '<p class="small">Wheel load max ' + fx(cd.Pmax, 1) + ' kN (+impact ' + fx(cd.PmaxI, 1) + ') · min ' + fx(cd.Pmin, 1) + ' kN · surge ' + fx(cd.H, 2) + ' kN/wheel · braking ' + fx(cd.Hl, 2) + ' kN/wheel. Rail B is ' + (o.span || 15000) + ' mm to the left of A→B. Girders are simply supported between grid lines; cases CRnV1–V4 (max moment / max reaction, max on rail A / B) and CRnS (surge + braking) with IS 800 Table 4 crane combinations. Size the girder in detail (fatigue, weld) in Member designer → Gantry girder.</p>';
+    }
     h += pt('a', o.type === 'column' ? 'Base' : o.type === 'platform' ? 'Corner 1' : 'Start') + pt('b', o.type === 'column' ? 'Top' : o.type === 'platform' ? 'Corner 2' : 'End');
     if (o.type === 'truss') h += f('depth', 'Depth (mm)') + f('panels', 'Panels') + f('web', 'Web section', 'sec');
     if (o.type === 'windgirder') h += f('width', 'Width (mm)') + f('web', 'Diagonal / strut section', 'sec');
@@ -395,13 +446,14 @@
     } else if (out === 'dwg') {
       SH = sheets();
       if (curSheet >= SH.length) curSheet = 0;
-      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="mdPrev">◀</button><b id="mdName"></b><button class="small" id="mdNext">▶</button><span style="flex:1"></span><button class="small primary" id="mdPdf">⬇ PDF</button><button class="small" id="mdDxf">⬇ DXF (all)</button><button class="small" id="mdSvg">⬇ SVG</button></div><div id="mdView"></div></div><div class="sheetlist">' + SH.map(function (s, i) { return '<div class="thumb" data-ms="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
+      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="mdPrev">◀</button><b id="mdName"></b><button class="small" id="mdNext">▶</button><span style="flex:1"></span><button class="small primary" id="mdPdf">⬇ PDF</button><button class="small" id="mdDxf">⬇ DXF (all)</button><button class="small" id="mdSvg">⬇ SVG</button><button class="small primary" id="mdIfc" title="IFC4 BIM model for Tekla / Revit / Navisworks / BIM viewers">⬇ IFC (BIM)</button></div><div id="mdView"></div></div><div class="sheetlist">' + SH.map(function (s, i) { return '<div class="thumb" data-ms="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
       var show = function () { $('#mdView').innerHTML = SH[curSheet].svg(); $('#mdName').textContent = SH[curSheet].no + ' – ' + SH[curSheet].title; };
       show();
       $('#mdPrev').onclick = function () { curSheet = (curSheet + SH.length - 1) % SH.length; show(); };
       $('#mdNext').onclick = function () { curSheet = (curSheet + 1) % SH.length; show(); };
       $('#mdPdf').onclick = function () { PDFExport.download(SH, 'structure_drawings.pdf', model.name); };
       $('#mdDxf').onclick = function () { dl('structure_drawings.dxf', Drawings.dxfAll(SH), 'application/dxf'); };
+      $('#mdIfc').onclick = exportIfc;
       $('#mdSvg').onclick = function () { dl(SH[curSheet].no + '.svg', SH[curSheet].svg({ width: '420mm', height: '297mm' }), 'image/svg+xml'); };
       $$('[data-ms]').forEach(function (x) { x.onclick = function () { curSheet = +x.getAttribute('data-ms'); show(); }; });
     } else if (out === 'grid') {
@@ -527,6 +579,11 @@
     bs.text(20, 226, 'TOTAL STEEL (approx., incl. grating, plates, accessories): ' + fx(BOMR.total, 0) + ' kg', 2.6, 'start', 'tb');
     out2.push(bs);
     return out2;
+  }
+  function exportIfc() {
+    if (!B) recompute();
+    try { var f = IFC.fromModeller(model, B, { marks: BOMR ? BOMR.marks : [] }); dl(f.fileName, f.text, 'application/x-step'); log('IFC4 exported: ' + Object.keys(f.counts).map(function (k) { return f.counts[k] + ' ' + k.replace('IFC', '').toLowerCase(); }).join(', ')); }
+    catch (e) { alert('IFC export failed: ' + e.message); }
   }
   function dl(name, text, type) { var bl = new Blob([text], { type: type }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 300); }
 

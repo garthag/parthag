@@ -14,7 +14,7 @@
   var MOD = node ? require('./modeller.js') : root.Modeller;
   var DT = node ? require('./detailing.js') : root.Detailing;
 
-  var STRUCT = { column: 1, floor: 1, tie: 1, wind: 1, crossover: 1, bracing: 1, strut: 1, joist: 1, stringer: 1, chord: 1, web: 1, tread: 1 };
+  var STRUCT = { runway: 1, rod: 1, column: 1, floor: 1, tie: 1, wind: 1, crossover: 1, bracing: 1, strut: 1, joist: 1, stringer: 1, chord: 1, web: 1, tread: 1 };
   var BEAMS = { floor: 1, tie: 1, wind: 1, crossover: 1, joist: 1, stringer: 1 };
   var ZONE = { II: 0.10, III: 0.16, IV: 0.24, V: 0.36 }, MINAH = { II: 0.007, III: 0.011, IV: 0.016, V: 0.024 };
 
@@ -50,7 +50,7 @@
       nodes.forEach(function (p, ni) { if (ni === m.ni || ni === m.nj) return; var t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy + (p[2] - a[2]) * uz; if (t <= 1 || t >= L - 1) return; var d = Math.hypot(a[0] + ux * t - p[0], a[1] + uy * t - p[1], a[2] + uz * t - p[2]); if (d < 2) ts.push([t, ni]); });
       ts.sort(function (x, y) { return x[0] - y[0]; });
       var chain = [m.ni].concat(ts.map(function (x) { return x[1]; }), [m.nj]), s = S.get(m.sec), o = objById[m.obj] || {};
-      var pin = m.role === 'bracing' || m.role === 'web' || (st.joints === 'pinned' && BEAMS[m.role]);
+      var pin = m.role === 'bracing' || m.role === 'web' || m.role === 'rod' || m.role === 'runway' || (st.joints === 'pinned' && BEAMS[m.role]);
       m.elems = [];
       for (var i = 0; i < chain.length - 1; i++) {
         elems.push({ i: chain[i], j: chain[i + 1], A: s.A, Iz: s.Iz, Iy: s.Iy || s.Iz, J: s.It || s.A * Math.pow(s.tf || 5, 2) / 3, rot: (o.rot || 0) * Math.PI / 180, pin: pin, mem: m });
@@ -82,7 +82,14 @@
       if (low <= zmin + 50 && high - low > 500) warn.push('Objects ' + Object.keys(objs).map(function (k) { return '#' + k; }).join(', ') + ' (free-standing) – supported at grade and at the top landing level.');
     }
     // ---- load cases ----
-    var cases = { DL: { udl: [], nodal: [] }, LL: { udl: [], nodal: [] }, WX: { udl: [], nodal: [] }, WY: { udl: [], nodal: [] }, EX: { udl: [], nodal: [] }, EY: { udl: [], nodal: [] } };
+    var cases = { DL: { udl: [], nodal: [], point: [] }, LL: { udl: [], nodal: [], point: [] }, WX: { udl: [], nodal: [], point: [] }, WY: { udl: [], nodal: [], point: [] }, EX: { udl: [], nodal: [], point: [] }, EY: { udl: [], nodal: [], point: [] } };
+    /** distance t along member m → {e, a} on its sub-elements */
+    function onMember(m, t) {
+      var acc = 0;
+      for (var k = 0; k < m.elems.length; k++) { var el = elems[m.elems[k]], Le = Math.hypot(nodes[el.j][0] - nodes[el.i][0], nodes[el.j][1] - nodes[el.i][1], nodes[el.j][2] - nodes[el.i][2]); if (t <= acc + Le + 1e-6 || k === m.elems.length - 1) return { e: m.elems[k], a: Math.max(0, Math.min(Le, t - acc)) }; acc += Le; }
+      return null;
+    }
+    function pushPt(cs, m, t, f) { var q = onMember(m, t); if (q) cases[cs].point.push({ e: q.e, a: q.a, f: f }); return !!q; }
     var levelW = {}; // seismic weight lumped by level z
     var lvZ = model.levels.map(function (l) { return l.z; });
     function addW(z, w) { var best = lvZ.reduce(function (a, b) { return Math.abs(b - z) < Math.abs(a - z) ? b : a; }, lvZ[0]); var k = Math.round(best); levelW[k] = (levelW[k] || 0) + w; }
@@ -94,6 +101,7 @@
       else if (m.role === 'joist' && o.type === 'walkway') { ll = Lds.walkLL; dl = 0.5; }
       else if (m.role === 'floor' || m.role === 'joist') { var tr = o.type === 'platform' ? (o.joist || 1000) / 1000 : 2.0; dl = Lds.floorDL * tr; ll = Lds.floorLL * tr; }
       else if (m.role === 'stringer') { var wd = (o.width || 1000) / 2000; ll = (o.type === 'stair' ? Lds.stairLL : Lds.walkLL) * wd; dl = 0.5; }
+      if (m.role === 'runway') dl = ((+o.railKg || 30) * 9.81e-3) + 0.3; // rail + clips/walkway allowance, kN/m
       cases.DL.udl.push({ e: ei, q: [0, 0, -(sw + dl)] });
       if (ll) cases.LL.udl.push({ e: ei, q: [0, 0, -ll] });
       el.dl = sw + dl; el.ll = ll;
@@ -121,6 +129,47 @@
         if (Math.abs(p[1] - Y1) < 5) cases.WY.udl.push({ e: ei, q: [0, 0.5 * pz * trib(xs, p[0]), 0] });
       });
     }
+    // ---- equipment: legs on beams (DL = empty, LL = contents + dynamic increment), wind on the vessel/skid ----
+    var equip = [];
+    B.items.forEach(function (it) {
+      if (it.kind !== 'equip') return;
+      var n = it.legs.length, hits = it.legs.map(function (p) { var h = MOD.beamUnder(sm, p); return h && h.m.elems ? h : null; });
+      if (hits.some(function (h) { return !h; })) { warn.push('Equipment #' + it.obj + ': a leg has no beam under it (within 300 mm) – loads of that leg are not applied. Add a beam under each leg.'); }
+      var Wd = it.W * 1e3 / n, Wl = (it.Wop + (it.W + it.Wop) * (it.dyn - 1)) * 1e3 / n;
+      hits.forEach(function (h) { if (!h) return; pushPt('DL', h.m, h.a, [0, 0, -Wd]); if (Wl) pushPt('LL', h.m, h.a, [0, 0, -Wl]); });
+      addW(it.at[2], it.W + 0.5 * it.Wop);
+      var zc = it.at[2] + it.H / 2, vz = st.wind.Vb * k2(zc, st.wind.terrain), pz = 0.6 * vz * vz / 1e6, Cf = 1.3;
+      var Fx = st.wind.on ? Cf * pz * it.B * it.H : 0, Fy = st.wind.on ? Cf * pz * it.L * it.H : 0;
+      equip.push({ it: it, hits: hits, zcg: it.H / 2 });
+      [['WX', 0, Fx], ['WY', 1, Fy]].forEach(function (w) { if (!w[2]) return; legHorizontal(w[0], it, hits, w[1], w[2], it.H / 2); });
+    });
+    /** horizontal force F (N) at height h above the legs, direction d (0 = X, 1 = Y): shear shared by legs + overturning couple as ± vertical leg loads */
+    function legHorizontal(cs, it, hits, d, F, h) {
+      var n = it.legs.length, c = it.at, lev = 0;
+      it.legs.forEach(function (p) { lev += Math.pow(p[d] - c[d], 2); });
+      it.legs.forEach(function (p, k) { if (!hits[k]) return; var f = [0, 0, 0]; f[d] = F / n; f[2] = lev > 0 ? F * h * (p[d] - c[d]) / lev : 0; pushPt(cs, hits[k].m, hits[k].a, f); });
+    }
+    // ---- EOT crane runways: wheel loads at the critical positions (IS 875-2 cl 6.3, impact 25 %) ----
+    var cranes = [], crCases = [];
+    B.items.forEach(function (it) {
+      if (it.kind !== 'crane') return;
+      var o = objById[it.obj], cd = it.data, cr = it.rails, c = cd.c;
+      var rails = [0, 1].map(function (ri) { return sm.filter(function (m) { return m.role === 'runway' && m.obj === it.obj && m.rail === ri && m.elems; }).sort(function (a, b) { return a.s0 - b.s0; }); });
+      if (!rails[0].length || !rails[1].length) return;
+      var bays = rails[0].map(function (m) { return { s0: m.s0, L: m.L }; }), lb = bays.reduce(function (a, b) { return b.L > a.L ? b : a; }, bays[0]);
+      var posM = c < 0.586 * lb.L ? [lb.s0 + lb.L / 2 - 3 * c / 4, lb.s0 + lb.L / 2 + c / 4] : [lb.s0 + lb.L / 2, lb.s0 + lb.L / 2 + c];
+      var sup = bays.length > 1 ? bays[Math.floor(bays.length / 2)].s0 : 0, posR = [sup, sup + c <= cr.L ? sup + c : sup - c];
+      function wheel(cs, ri, sPos, f) { var ms = rails[ri].filter(function (m) { return sPos >= m.s0 - 1 && sPos <= m.s0 + m.L + 1; })[0]; if (ms) pushPt(cs, ms, Math.max(0, Math.min(ms.L, sPos - ms.s0)), f); }
+      var id = 'CR' + it.obj, nx = cr.n[0], ny = cr.n[1], ux = cr.u[0], uy = cr.u[1];
+      [['V1', posM, 0], ['V2', posM, 1], ['V3', posR, 0], ['V4', posR, 1]].forEach(function (q) {
+        var cs = id + q[0]; cases[cs] = { udl: [], nodal: [], point: [] }; crCases.push({ id: cs, crane: it.obj, desc: q[0] === 'V1' || q[0] === 'V2' ? 'max moment position' : 'max reaction position', maxRail: q[2] ? 'B' : 'A' });
+        q[1].forEach(function (sPos) { if (sPos < 0 || sPos > cr.L) return; wheel(cs, q[2], sPos, [0, 0, -cd.PmaxI * 1e3]); wheel(cs, 1 - q[2], sPos, [0, 0, -cd.Pmin * 1e3]); });
+      });
+      var csS = id + 'S'; cases[csS] = { udl: [], nodal: [], point: [] };
+      posM.forEach(function (sPos) { if (sPos < 0 || sPos > cr.L) return; [0, 1].forEach(function (ri) { wheel(csS, ri, sPos, [nx * cd.H * 1e3 + ux * cd.Hl * 1e3, ny * cd.H * 1e3 + uy * cd.Hl * 1e3, 0]); }); });
+      addW(cr.A[2], (cd.Wb + cd.Wc) / 2);
+      cranes.push({ obj: it.obj, data: cd, rails: cr, posM: posM, posR: posR, cases: [id + 'V1', id + 'V2', id + 'V3', id + 'V4'], surge: csS });
+    });
     // seismic (IS 1893 cl 7.6): VB = Ah W, Qi = VB Wi hi² / Σ Wj hj²
     var hTop = (Math.max.apply(null, nodes.map(function (p) { return p[2]; })) - zmin) / 1000;
     var braced = sm.some(function (m) { return m.role === 'bracing'; });
@@ -136,7 +185,24 @@
       Q[z] = Qi;
       at.forEach(function (ni) { cases.EX.nodal.push({ n: ni, f: [Qi * 1000 / at.length, 0, 0, 0, 0, 0] }); cases.EY.nodal.push({ n: ni, f: [0, Qi * 1000 / at.length, 0, 0, 0, 0] }); });
     });
+    if (st.eq.on) equip.forEach(function (q) { var F = Ah * (q.it.W + 0.5 * q.it.Wop) * 1e3; legHorizontal('EX', q.it, q.hits, 0, F, q.zcg); legHorizontal('EY', q.it, q.hits, 1, F, q.zcg); });
     var res = A3.analyse({ nodes: nodes, fix: fix, elems: elems }, cases);
+    // ---- tension-only rods: a rod that goes into compression under a lateral case is taken out and that case re-solved ----
+    var rodEls = []; elems.forEach(function (el, ei) { if (el.mem.role === 'rod') rodEls.push(ei); });
+    var rodOff = {};
+    if (rodEls.length) Object.keys(cases).forEach(function (cn) {
+      if (!/^(W|E)[XY]$|S$/.test(cn) || cn === 'DL') return;
+      var off = {};
+      for (var it2 = 0; it2 < 6; it2++) {
+        var comp = rodEls.filter(function (ei) { return !off[ei] && -res[cn].elems[ei].f[0] < -1; });
+        if (!comp.length) break;
+        comp.forEach(function (ei) { off[ei] = 1; });
+        var els2 = elems.map(function (el, ei) { return off[ei] ? Object.assign({}, el, { A: el.A * 1e-6 }) : Object.assign({}, el); });
+        try { var one = {}; one[cn] = cases[cn]; res[cn] = A3.analyse({ nodes: nodes, fix: fix, elems: els2 }, one)[cn]; }
+        catch (e) { warn.push('Tension-only rods: case ' + cn + ' unstable with compression rods removed – kept linear result. Check the bracing layout.'); break; }
+      }
+      rodOff[cn] = Object.keys(off).length;
+    });
     // ---- P-Δ sensitivity (λcr per storey, Horne's method) & drift ----
     var levels = [zmin].concat(model.levels.map(function (l) { return l.z; }).filter(function (z) { return z > zmin + 500 && nodes.some(function (p) { return Math.abs(p[2] - z) < 300; }); })).sort(function (a, b) { return a - b; });
     function storeyDrift(caseName, dir) {
@@ -167,22 +233,34 @@
     var ax = pdelta.X.amp, ay = pdelta.Y.amp, combos = [{ id: 'C1', f: { DL: 1.5, LL: 1.5 }, d: '1.5(DL+LL)' }], n = 2;
     [['WX', ax], ['WY', ay]].forEach(function (w) { if (!st.wind.on) return; [1, -1].forEach(function (sg) { var s2 = sg > 0 ? '+' : '−'; combos.push({ id: 'C' + n++, f: { DL: 1.2, LL: 1.2, [w[0]]: 1.2 * sg * w[1] }, d: '1.2(DL+LL' + s2 + w[0] + ')' }, { id: 'C' + n++, f: { DL: 1.5, [w[0]]: 1.5 * sg * w[1] }, d: '1.5(DL' + s2 + w[0] + ')' }, { id: 'C' + n++, f: { DL: 0.9, [w[0]]: 1.5 * sg * w[1] }, d: '0.9DL' + s2 + '1.5' + w[0] }); }); });
     [['EX', ax], ['EY', ay]].forEach(function (e) { if (!st.eq.on) return; [1, -1].forEach(function (sg) { var s2 = sg > 0 ? '+' : '−'; combos.push({ id: 'C' + n++, f: { DL: 1.2, LL: 1.2, [e[0]]: 1.2 * sg * e[1] }, d: '1.2(DL+LL' + s2 + e[0] + ')' }, { id: 'C' + n++, f: { DL: 1.5, [e[0]]: 1.5 * sg * e[1] }, d: '1.5(DL' + s2 + e[0] + ')' }, { id: 'C' + n++, f: { DL: 0.9, [e[0]]: 1.5 * sg * e[1] }, d: '0.9DL' + s2 + '1.5' + e[0] }); }); });
+    cranes.forEach(function (c) {
+      c.cases.forEach(function (cv) { [1, -1].forEach(function (sg) { var s2 = sg > 0 ? '+' : '−';
+        var f1 = { DL: 1.5 }; f1[cv] = 1.5; f1[c.surge] = 1.5 * sg; combos.push({ id: 'C' + n++, f: f1, d: '1.5(DL+' + cv + s2 + 'surge)' });
+        var f2 = { DL: 1.2, LL: 1.05 }; f2[cv] = 1.2; f2[c.surge] = 1.2 * sg; combos.push({ id: 'C' + n++, f: f2, d: '1.2DL+1.05LL+1.2(' + cv + s2 + 'surge)' });
+      }); });
+      if (st.wind.on) ['WX', 'WY'].forEach(function (w) { [1, -1].forEach(function (sg) { var f3 = { DL: 1.2 }; f3[c.cases[0]] = 1.05; f3[c.surge] = 1.05; f3[w] = 1.2 * sg * (w === 'WX' ? ax : ay); combos.push({ id: 'C' + n++, f: f3, d: '1.2DL+1.05(' + c.cases[0] + '+surge)' + (sg > 0 ? '+' : '−') + '1.2' + w }); }); });
+    });
     // ---- member design (envelope per combo over the member's sub-elements) ----
     var colAtNode0 = {}; sm.forEach(function (m) { if (m.role === 'column') m.elems.forEach(function (ei) { colAtNode0[elems[ei].i] = 1; colAtNode0[elems[ei].j] = 1; }); });
+    var ptAt = {}; Object.keys(cases).forEach(function (c) { (cases[c].point || []).forEach(function (p) { var l = ptAt[p.e] = ptAt[p.e] || []; if (l.indexOf(p.a) < 0) l.push(p.a); }); });
     function elemForces(ei, x) { var o = {}; Object.keys(cases).forEach(function (c) { o[c] = A3.forcesAt(res[c].elems[ei], elems[ei], x); }); return o; }
     sm.forEach(function (m) {
       var s = S.get(m.sec), worst = null, st5 = [];
-      m.elems.forEach(function (ei) { var L = res.DL.elems[ei].L; [0, 0.25, 0.5, 0.75, 1].forEach(function (t) { st5.push({ ei: ei, f: elemForces(ei, L * t) }); }); });
+      m.elems.forEach(function (ei) { var L = res.DL.elems[ei].L; [0, 0.25, 0.5, 0.75, 1].forEach(function (t) { st5.push({ ei: ei, f: elemForces(ei, L * t) }); }); (ptAt[ei] || []).forEach(function (a) { st5.push({ ei: ei, f: elemForces(ei, a) }); }); });
       var segL = Math.max.apply(null, m.elems.map(function (ei) { return res.DL.elems[ei].L; }));
       combos.forEach(function (cb) {
         var N = 0, Nt = 0, Mz = 0, My = 0, V = 0;
         st5.forEach(function (sp) { var nn = 0, mz = 0, my = 0, vy = 0, vz = 0; Object.keys(cb.f).forEach(function (c) { var f = sp.f[c], k = cb.f[c]; nn += k * f.N; mz += k * f.Mz; my += k * f.My; vy += k * f.Vy; vz += k * f.Vz; }); N = Math.min(N, nn); Nt = Math.max(Nt, nn); Mz = Math.max(Mz, Math.abs(mz)); My = Math.max(My, Math.abs(my)); V = Math.max(V, Math.abs(vy), Math.abs(vz)); });
         var r;
-        if (m.role === 'bracing' || m.role === 'web' || m.role === 'strut') r = DS.trussMember(s, 'E250', { C: -N / 1e3, T: Nt / 1e3, M: 0 }, { L: m.L, KLz: m.L, KLy: m.L, nb: 2, wind: true });
+        if (m.role === 'rod') { r = DS.tensionMember(s, 'E250', Math.max(Nt / 1e3, 0.01), m.L); r.forces = { N: Nt / 1e3, Mz: 0, My: 0, V: 0 }; }
+        else if (m.role === 'bracing' || m.role === 'web' || m.role === 'strut') r = DS.trussMember(s, 'E250', { C: -N / 1e3, T: Nt / 1e3, M: 0 }, { L: m.L, KLz: m.L, KLy: m.L, nb: 2, wind: true });
         else {
-          var col = m.role === 'column', KL = col ? st.K * segL : segL, LLT = col ? segL : (m.role === 'floor' || m.role === 'joist' || m.role === 'stringer' ? 0 : segL);
-          r = DS.beamColumn(s, 'E250', { N: (N < -1 ? N : Nt) / 1e3, Mz: Mz / 1e6, My: My / 1e6, V: V / 1e3 }, { KLz: KL, KLy: KL, LLT: LLT, slLimit: col ? 180 : (m.role === 'tie' ? 350 : 0) });
-          r.forces = { N: (N < -1 ? N : Nt) / 1e3, Mz: Mz / 1e6, My: My / 1e6, V: V / 1e3 };
+          var col = m.role === 'column', KL = col ? st.K * segL : segL, LLT = col || m.role === 'runway' ? segL : (m.role === 'floor' || m.role === 'joist' || m.role === 'stringer' ? 0 : segL);
+          var Ndes = (N < -1 ? N : Nt) / 1e3, incidental = !col && (BEAMS[m.role] || m.role === 'runway') && Ndes < 0 && -Ndes < 0.04 * s.A * 250 / 1.1 / 1e3;
+          // beams: small frame-action axial (< 4 % of squash load) does not make them struts – designed for bending (axial added to section check margin)
+          r = DS.beamColumn(s, 'E250', { N: incidental ? 0.0001 : Ndes, Mz: Mz / 1e6 * (incidental ? 1 + (-Ndes) / (s.A * 250 / 1.1 / 1e3) : 1), My: My / 1e6, V: V / 1e3 }, { KLz: KL, KLy: KL, LLT: LLT, slLimit: col ? 180 : (m.role === 'tie' ? 350 : 0) });
+          if (incidental) r.checks.push({ name: 'Axial (incidental, < 4 % Nd)', clause: 'cl 9.3.1', demand: -Ndes, capacity: s.A * 250 / 1.1 / 1e3, unit: 'kN', ratio: -Ndes / (s.A * 250 / 1.1 / 1e3), note: 'bending moment increased by P/Nd' });
+          r.forces = { N: Ndes, Mz: Mz / 1e6, My: My / 1e6, V: V / 1e3 };
         }
         r.combo = cb.id + ' ' + cb.d;
         if (!worst || r.util > worst.util) worst = r;
@@ -204,6 +282,7 @@
         worst.checks.push({ name: 'Deflection LL (span/300)', clause: 'Table 6', demand: dmax, capacity: lim, unit: 'mm', ratio: dmax / lim, note: 'from 3D analysis, span between supports ' + Math.round(span) });
         worst.util = Math.max(worst.util, dmax / lim);
       }
+      if (m.role === 'runway' && s.Iz) { var cdx = (cranes.filter(function (c) { return c.obj === m.obj; })[0] || {}).data; if (cdx) { var dv = MOD.runwayDefl(cdx.Pmax, cdx.c, m.L, s.Iz), lv = m.L / 750; worst.checks.push({ name: 'Deflection L/750 (crane wheels, service)', clause: 'Table 6', demand: dv, capacity: lv, unit: 'mm', ratio: dv / lv, note: 'two wheels symmetric about mid-span' }); worst.util = Math.max(worst.util, dv / lv); } }
       m.res = worst; m.Mu = worst.forces ? worst.forces.Mz : 0; m.Vu = worst.forces ? worst.forces.V : 0; m.udl = elems[m.elems[0]].dl + elems[m.elems[0]].ll; m.span = m.L;
       if (m.role === 'column') m.P = worst.forces ? Math.abs(Math.min(worst.forces.N, 0)) : 0;
     });
@@ -259,7 +338,7 @@
       clashes.push({ a: A, b: Bm, d: sd2.d, at: sd2.p });
       if (clashes.length > 200) break;
     }
-    B.d3 = { settings: st, nodes: nodes.length, elems: elems.length, combos: combos, pdelta: pdelta, drift: drift, bases: bases, joints: joints, jointTypes: jointTypes, clashes: clashes,
+    B.d3 = { cranes: cranes, crCases: crCases, equipment: equip.map(function (q) { return { obj: q.it.obj, legsOnBeams: q.hits.filter(Boolean).length, legs: q.it.legs.length, W: q.it.W, Wop: q.it.Wop, dyn: q.it.dyn }; }), rodsOff: rodOff, settings: st, nodes: nodes.length, elems: elems.length, combos: combos, pdelta: pdelta, drift: drift, bases: bases, joints: joints, jointTypes: jointTypes, clashes: clashes,
       seismic: { Ah: Ah, T: Tn, W: Wtot, VB: VB, Q: Q }, warnings: warn, bandwidth: res._bw, dof: res._n };
     B.util = Math.max(0, Math.max.apply(null, B.members.filter(function (m) { return m.res; }).map(function (m) { return m.res.util; }).concat([0])));
     return B;

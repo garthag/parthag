@@ -405,7 +405,7 @@
     var B = DET.bom, s = B.summary;
     var h = '<div class="kpis">' + kpi(t(s.secWt) + ' t', 'rolled / CF sections') + kpi(t(s.plWt) + ' t', 'plates') + kpi(kg(s.boltWt) + ' kg', 'bolts (incl. 5 % spare)') +
       kpi(t(s.netWt) + ' t', 'net steel') + kpi(t(s.grossWt) + ' t', 'with ' + R.inp.wastagePct + ' % wastage') + kpi(t(s.buyWt) + ' t', 'to procure (cutting plan)') + kpi(kg(s.paint) + ' m²', 'painting area') + '</div>';
-    h += '<div class="card"><button data-csv="bom">⬇ BOM (CSV)</button> <button data-csv="proc">⬇ Procurement list (CSV)</button> <button data-csv="bolts">⬇ Bolt list (CSV)</button> <button data-csv="cut">⬇ Cutting plan (CSV)</button> <button id="ncZip" class="primary">⬇ CNC files – DSTV .nc1 (ZIP)</button></div>';
+    h += '<div class="card"><button data-csv="bom">⬇ BOM (CSV)</button> <button data-csv="proc">⬇ Procurement list (CSV)</button> <button data-csv="bolts">⬇ Bolt list (CSV)</button> <button data-csv="cut">⬇ Cutting plan (CSV)</button> <button id="ncZip" class="primary">⬇ CNC files – DSTV .nc1 (ZIP)</button> <button id="bIfc" class="primary" title="IFC4 BIM model for Tekla / Revit / Navisworks / BIM viewers">⬇ BIM model – IFC4 (.ifc)</button></div>';
     if (window.NC) {
       var nopt = Drawings.nestOpt || { sheetW: 2500, sheetL: 6300, kerf: 4, edge: 10 }, nres = NC.nest(NC.buildingPlates(DET, R.inp), nopt);
       h += '<div class="card"><h3>Plate nesting (CNC profile cutting) <span class="muted small">drawings ' + (R.inp.drawingPrefix || 'SD') + '-NS-xx</span></h3>' +
@@ -442,11 +442,13 @@
     if ($('#ncZip')) $('#ncZip').addEventListener('click', function () {
       downloadBytes(fileBase() + '_DSTV_NC1.zip', NC.zip(NC.buildingFiles(DET, R.inp)), 'application/zip');
     });
+    if ($('#bIfc')) $('#bIfc').addEventListener('click', exportIfc);
     if ($('#nsGo')) $('#nsGo').addEventListener('click', function () {
       Drawings.nestOpt = { sheetW: +$('#nsW').value || 2500, sheetL: +$('#nsL').value || 6300, kerf: +$('#nsK').value || 0, edge: +$('#nsE').value || 0 };
       run();
     });
   }
+  function exportIfc() { try { var f = IFC.fromBuilding(R, DET); download(fileBase() + '_BIM.ifc', f.text, 'application/x-step'); status('IFC4 BIM model exported – ' + Object.keys(f.counts).map(function (k) { return f.counts[k] + ' ' + k.replace('IFC', '').toLowerCase(); }).join(', '), 'ok'); } catch (e) { alert('IFC export failed: ' + e.message); } }
   function downloadBytes(name, bytes, type) { download(name, bytes, type); }
   function csv(rows) { return rows.map(function (r) { return r.map(function (c) { c = String(c === undefined ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'); }
   function download(name, text, type) {
@@ -477,7 +479,7 @@
   /* ---------------- 7. Drawings ---------------- */
   function renderDrawings() {
     var h = '<div class="viewer"><div class="bar"><button class="small" id="dPrev">◀</button><b id="dName"></b><button class="small" id="dNext">▶</button><span style="flex:1"></span>' +
-      '<button class="small primary" id="dPdf">⬇ PDF (all sheets)</button><button class="small" id="dSvg">⬇ SVG</button><button class="small" id="dDxf">⬇ DXF (this sheet)</button><button class="small" id="dDxfAll">⬇ DXF (all sheets)</button><button class="small primary" id="dPrint">🖨 Print / PDF all (A3)</button></div><div id="dView"></div></div>';
+      '<button class="small primary" id="dPdf">⬇ PDF (all sheets)</button><button class="small" id="dSvg">⬇ SVG</button><button class="small" id="dDxf">⬇ DXF (this sheet)</button><button class="small" id="dDxfAll">⬇ DXF (all sheets)</button><button class="small" id="dIfc">⬇ IFC (BIM)</button><button class="small primary" id="dPrint">🖨 Print / PDF all (A3)</button></div><div id="dView"></div></div>';
     h += '<div class="sheetlist">' + SHEETS.map(function (s, i) { return '<div class="thumb" data-sh="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title.replace('Fabrication drawing – ', 'Fab ')) + '</span></div></div>'; }).join('') + '</div>';
     $('#tab-drawings').innerHTML = h;
     function show() { $('#dView').innerHTML = SHEETS[curSheet].svg(); $('#dName').textContent = SHEETS[curSheet].no + ' – ' + SHEETS[curSheet].title + '  (' + (curSheet + 1) + '/' + SHEETS.length + ')'; }
@@ -486,6 +488,7 @@
     $('#dNext').onclick = function () { curSheet = (curSheet + 1) % SHEETS.length; show(); };
     $('#dSvg').onclick = function () { download(SHEETS[curSheet].no + '.svg', SHEETS[curSheet].svg({ width: '420mm', height: '297mm' }), 'image/svg+xml'); };
     $('#dDxf').onclick = function () { download(SHEETS[curSheet].no + '.dxf', SHEETS[curSheet].dxf(), 'application/dxf'); };
+    $('#dIfc').onclick = exportIfc;
     $('#dDxfAll').onclick = function () { download(fileBase() + '_all_drawings.dxf', Drawings.dxfAll(SHEETS), 'application/dxf'); };
     $('#dPrint').onclick = function () { printSheets(); };
     $('#dPdf').onclick = function () { PDFExport.download(SHEETS, fileBase() + '_drawings.pdf', R.inp.projectName); };
