@@ -149,9 +149,9 @@
     // panel chain dims along bottom chord
     var bx = o.geo.bot.map(function (n) { return o.geo.nodes[n].x; }).filter(function (x) { return x <= xmax; });
     var yd = v.Y(-M.hbB / 2) + 6;
-    for (var i = 1; i < bx.length; i++) sh.dim(v.X(bx[i - 1]), yd, v.X(bx[i]), yd, -0.01, f0(bx[i] - bx[i - 1]));
-    sh.dim(v.X(0), yd + 7, v.X(half ? g.L / 2 : g.L), yd + 7, -0.01, half ? 'HALF SPAN ' + f0(g.L / 2) + ' (SPAN ' + f0(g.L) + ')' : 'SPAN ' + f0(g.L));
-    sh.dim(v.X(-150), v.Y(0), v.X(-150), v.Y(g.D), 5, f0(g.D));
+    for (var i = 1; i < bx.length; i++) sh.dim(v.X(bx[i - 1]), yd, v.X(bx[i]), yd, -0.01, f0(bx[i] - bx[i - 1]), 0, { k: 'spacing', v: bx[i] - bx[i - 1], t: 'Panel length (bottom chord)' });
+    sh.dim(v.X(0), yd + 7, v.X(half ? g.L / 2 : g.L), yd + 7, -0.01, half ? 'HALF SPAN ' + f0(g.L / 2) + ' (SPAN ' + f0(g.L) + ')' : 'SPAN ' + f0(g.L), 0, { k: 'L', v: g.L, t: 'Girder span (full)' });
+    sh.dim(v.X(-150), v.Y(0), v.X(-150), v.Y(g.D), 5, f0(g.D), 0, { k: 'D', v: g.D, t: 'Girder depth (chord c/c)' });
     var th = o.summary.thetaDeg;
     sh.text(v.X(o.geo.s * 0.5), v.Y(g.D * 0.5), 'θ = ' + th.toFixed(1) + '°', 2.2, 'middle', 'tr');
     sh.text(v.X(xmax / 2), v.Y(g.D + M.hbT / 2) - 3, 'TC1  ' + g.topChord + (g.type === 'BOX' ? ' (web horizontal)' : ''), 2.4, 'middle', 'tb');
@@ -170,7 +170,7 @@
     chordSec(tc, -g.D * sc / 2); chordSec(bc, g.D * sc / 2);
     var lw = (box ? tc.h : 0) * sc / 2;
     [-1, box ? 1 : null].forEach(function (sd) { if (sd === null) return; var xx = cx + sd * (lw + 0.8); sh.line(xx, cy - g.D * sc / 2, xx, cy + g.D * sc / 2, 'b'); });
-    sh.dim(cx + 12, cy - g.D * sc / 2, cx + 12, cy + g.D * sc / 2, -3, f0(g.D));
+    sh.dim(cx + 12, cy - g.D * sc / 2, cx + 12, cy + g.D * sc / 2, -3, f0(g.D), 0, { k: 'D', v: g.D, t: 'Girder depth (chord c/c)' });
     if (box) sh.dim(cx - lw, cy + g.D * sc / 2 + 6, cx + lw, cy + g.D * sc / 2 + 6, -2, f0(tc.h));
     sh.text(cx, cy + g.D * sc / 2 + 14, box ? 'LACING ' + g.lacing + ' ON BOTH FACES' : 'LACING ' + g.lacing + ' (' + g.lacingType + ')', 2, 'middle');
     // plan (half) below

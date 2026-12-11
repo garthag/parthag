@@ -477,13 +477,31 @@
   }
 
   /* ---------------- 7. Drawings ---------------- */
+  /** associative dimension edited on a drawing: change the building input it comes from, re-design, redraw */
+  function dimChange(b, v) {
+    var inp = state.inp, W = +inp.width * 1000, H = +inp.eaveHeight * 1000, ch = {}, m = v / 1000;
+    if (b.k === 'width') { if (v < 3000 || v > 80000) return 'Span must be 3 000 – 80 000 mm.'; ch.width = m; }
+    else if (b.k === 'eaveHeight') { if (v < 2000 || v > 40000) return 'Eave height must be 2 000 – 40 000 mm.'; ch.eaveHeight = m; }
+    else if (b.k === 'ridge' || b.k === 'rise') { var rise = b.k === 'ridge' ? v - H : v; if (rise <= 0) return 'The ridge must be above the eave (' + H + ' mm).'; var n = W / 2 / rise; if (n < 1.5 || n > 60) return 'That gives a slope of 1:' + n.toFixed(1) + ' – keep it between 1:1.5 and 1:60.'; ch.slopeRatio = Math.round(n * 100) / 100; }
+    else if (b.k === 'bay') { var nb = R && R.geom ? R.geom.nBays : Math.round(+inp.length / +inp.baySpacing); if (v < 2000 || v > 15000) return 'Bay spacing must be 2 000 – 15 000 mm.'; ch.baySpacing = m; ch.length = Math.round(nb * v) / 1000; }
+    else if (b.k === 'length') { if (v < 3000) return 'Length must be at least 3 000 mm.'; ch.length = m; }
+    else if (b.k === 'gableColSpacing') { if (v < 2000 || v > 12000) return 'Gable column spacing must be 2 000 – 12 000 mm.'; ch.gableColSpacing = m; }
+    else return 'This dimension is not editable.';
+    var no = SHEETS[curSheet] && SHEETS[curSheet].no;
+    Object.keys(ch).forEach(function (k) { state.inp[k] = ch[k]; }); state.override = {}; save(); renderInput(); renderStock(); run();
+    var idx = SHEETS.map(function (s) { return s.no; }).indexOf(no); if (idx >= 0 && idx !== curSheet) { curSheet = idx; renderDrawings(); }
+    status2('✎ ' + Object.keys(ch).map(function (k) { return k + ' = ' + ch[k]; }).join(', ') + ' – re-designed and all drawings updated.');
+  }
+  function status2(msg) { var el = $('#status'); if (el && el.firstChild) el.firstChild.innerHTML = msg + '<br>' + el.firstChild.innerHTML; }
+
   function renderDrawings() {
-    var h = '<div class="viewer"><div class="bar"><button class="small" id="dPrev">◀</button><b id="dName"></b><button class="small" id="dNext">▶</button><span style="flex:1"></span>' +
+    var h = '<div class="viewer"><div class="bar"><button class="small" id="dPrev">◀</button><b id="dName"></b><button class="small" id="dNext">▶</button><span class="dimhint">✎ click an underlined dimension to change it</span><span style="flex:1"></span>' +
       '<button class="small primary" id="dPdf">⬇ PDF (all sheets)</button><button class="small" id="dSvg">⬇ SVG</button><button class="small" id="dDxf">⬇ DXF (this sheet)</button><button class="small" id="dDxfAll">⬇ DXF (all sheets)</button><button class="small" id="dIfc">⬇ IFC (BIM)</button><button class="small primary" id="dPrint">🖨 Print / PDF all (A3)</button></div><div id="dView"></div></div>';
     h += '<div class="sheetlist">' + SHEETS.map(function (s, i) { return '<div class="thumb" data-sh="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title.replace('Fabrication drawing – ', 'Fab ')) + '</span></div></div>'; }).join('') + '</div>';
     $('#tab-drawings').innerHTML = h;
     function show() { $('#dView').innerHTML = SHEETS[curSheet].svg(); $('#dName').textContent = SHEETS[curSheet].no + ' – ' + SHEETS[curSheet].title + '  (' + (curSheet + 1) + '/' + SHEETS.length + ')'; }
     show();
+    if (Drawings.editable) Drawings.editable($('#dView'), dimChange);
     $('#dPrev').onclick = function () { curSheet = (curSheet + SHEETS.length - 1) % SHEETS.length; show(); };
     $('#dNext').onclick = function () { curSheet = (curSheet + 1) % SHEETS.length; show(); };
     $('#dSvg').onclick = function () { download(SHEETS[curSheet].no + '.svg', SHEETS[curSheet].svg({ width: '420mm', height: '297mm' }), 'image/svg+xml'); };

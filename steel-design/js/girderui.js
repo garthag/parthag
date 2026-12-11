@@ -148,6 +148,18 @@
       body();
     } catch (e) { console.error(e); $('#gBody').innerHTML = '<div class="bar" style="background:var(--badbg);color:var(--bad);padding:10px;border-radius:8px">Error: ' + esc(e.message) + '</div>'; }
   }
+  /** associative dimension edited on a member drawing: change the input, re-design, redraw the same sheet */
+  function dimChange(b, v) {
+    var ch = {};
+    if (b.k === 'L') { if (v < 1000 || v > 60000) return 'Use 1 000 – 60 000 mm.'; ch.L = Math.round(v); }
+    else if (b.k === 'D') { if (v < 200 || v > 6000) return 'Use 200 – 6 000 mm.'; ch.D = Math.round(v); }
+    else if (b.k === 'spacing') { var cur = R && R.summary && R.summary.panel ? R.summary.panel : +inp.spacing; ch.spacingMode = 'spacing'; ch.spacing = Math.round(cur * v / b.v); if (ch.spacing < 150) return 'Panel too short.'; }
+    else if (b.k === 'W') { var S2 = Math.round(v - (b.dS || 0)); if (S2 < 0) return 'Too narrow for the chosen section (min ' + Math.round(b.dS) + ' mm).'; ch.spacingMode = 'manual'; ch.S = S2; }
+    else return 'This dimension is not editable.';
+    var no = SH[cur] && SH[cur].no;
+    Object.keys(ch).forEach(function (k) { inp[k] = ch[k]; }); save(); render(); run();
+    var idx = SH.map(function (s) { return s.no; }).indexOf(no); if (idx >= 0 && idx !== cur) { cur = idx; body(); }
+  }
   function gantryInputs() {
     return '<div class="card"><h3>1 · Crane data <span class="muted small">IS 875-2 / IS 807</span></h3>' + F('mark', 'Girder mark', '', 'text') + F('title', 'Title', '', 'text') +
       '<div class="row3">' + F('W', 'Crane capacity W', 'kN') + F('Wc', 'Crab / trolley', 'kN') + F('Wb', 'Crane bridge', 'kN') + '</div>' +
@@ -230,10 +242,11 @@
       b.innerHTML = t;
       $('#gCsv').onclick = function () { var rows = [['Mark', 'Description', 'Profile', 'Qty', 'L mm', 'B mm', 'kg each', 'kg/girder', 'kg total']].concat(R.bom.map(function (x) { return [x.mark, x.desc, x.profile, x.qty, x.L, x.B || '', fx(x.unit, 2), fx(x.wt, 1), fx(x.wt * inp.qty, 1)]; })); dl(inp.mark + '_BOM.csv', rows.map(function (r) { return r.map(function (c) { c = String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'), 'text/csv'); };
     } else if (sub === 'dwg') {
-      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="gdPrev">◀</button><b id="gdName"></b><button class="small" id="gdNext">▶</button><span style="flex:1"></span><button class="small primary" id="gdPdf">⬇ PDF</button><button class="small" id="gdSvg">⬇ SVG</button><button class="small" id="gdDxf">⬇ DXF</button><button class="small" id="gdDxfAll">⬇ DXF (all)</button><button class="small primary" id="gdIfc" title="IFC4 BIM model">⬇ IFC (BIM)</button><button class="small primary" id="gdPrint">🖨 Print / PDF (A3)</button></div><div id="gdView"></div></div><div class="sheetlist">' +
+      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="gdPrev">◀</button><b id="gdName"></b><button class="small" id="gdNext">▶</button><span class="dimhint">✎ click an underlined dimension to change it</span><span style="flex:1"></span><button class="small primary" id="gdPdf">⬇ PDF</button><button class="small" id="gdSvg">⬇ SVG</button><button class="small" id="gdDxf">⬇ DXF</button><button class="small" id="gdDxfAll">⬇ DXF (all)</button><button class="small primary" id="gdIfc" title="IFC4 BIM model">⬇ IFC (BIM)</button><button class="small primary" id="gdPrint">🖨 Print / PDF (A3)</button></div><div id="gdView"></div></div><div class="sheetlist">' +
         SH.map(function (s, i) { return '<div class="thumb" data-gs="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
       function show() { $('#gdView').innerHTML = SH[cur].svg(); $('#gdName').textContent = SH[cur].no + ' – ' + SH[cur].title + ' (' + (cur + 1) + '/' + SH.length + ')'; }
       show();
+      if (Drawings.editable) Drawings.editable($('#gdView'), dimChange);
       $('#gdPrev').onclick = function () { cur = (cur + SH.length - 1) % SH.length; show(); };
       $('#gdNext').onclick = function () { cur = (cur + 1) % SH.length; show(); };
       $('#gdPdf').onclick = function () { PDFExport.download(SH, (inp.mark || mode) + '_drawings.pdf', inp.title + ' ' + inp.mark); };

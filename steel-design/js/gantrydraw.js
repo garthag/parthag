@@ -87,7 +87,7 @@
     var s = Math.min(250 / (L + 300), 70 / (M.Ht + railH(o) + 200)), X = function (x) { return 30 + (x + 60) * s; }, Y = function (y) { return 110 - y * s; };
     M.polys.forEach(function (p) { if (p.pts[0][0] > L + 200) return; sh.pl(p.pts.map(function (q) { return [X(q[0]), Y(q[1])]; }), p.layer === 'member' ? 'm' : 't', true, fill(p.layer)); });
     M.lines.forEach(function (l) { if (l.a[0] > L + 300 || l.layer === 'workline') return; sh.line(X(l.a[0]), Y(l.a[1]), X(l.b[0]), Y(l.b[1]), l.layer === 'weld' ? 'r' : 'h'); });
-    sh.dim(X(0), Y(-20), X(L), Y(-20), 8, 'SPAN ' + L); sh.dim(X(L), Y(0), X(L), Y(M.Ht), 6, f0(M.Ht));
+    sh.dim(X(0), Y(-20), X(L), Y(-20), 8, 'SPAN ' + L, 0, { k: 'L', v: L, t: 'Gantry girder span' }); sh.dim(X(L), Y(0), X(L), Y(M.Ht), 6, f0(M.Ht));
     sh.text(X(L / 2), Y(M.Ht + railH(o)) - 6, 'ELEVATION – ' + g.mark + ' (No. off ' + g.qty + ')', 2.6, 'middle', 'tb');
     sh.leader(X(L * 0.3), Y(M.Ht - 5), X(L * 0.3) + 15, Y(M.Ht) - 14, 'G2 ' + o.C.name);
     sh.leader(X(L * 0.6), Y(o.I.h / 2), X(L * 0.6) + 15, Y(o.I.h / 2) - 14, 'G1 ' + o.I.name);

@@ -193,6 +193,20 @@ Pick a model from the **model library**, then give its dimensions.
 - **CSV:** BOM, procurement list, bolt list and cutting plan.
 - **Print:** the design report and drawings.
 
+## Editable (associative) dimensions on drawings
+In every drawing viewer, the dimensions that define the structure are underlined. Click one, type the new value in mm and press Enter. The model changes, the design is re-run, and **all** sheets, the BOM and the 3D model are regenerated with the new size. You stay on the same sheet.
+
+| Drawings | Editable dimensions | What changes |
+|---|---|---|
+| Building (portal, PEB, truss) | span, eave height, ridge height / truss rise, bay spacing, overall length, gable-column spacing | span, eave height, roof slope (from the ridge or rise), bay spacing (the length follows: no. of bays × new bay), length, gable spacing |
+| 3D modeller plans and elevations | grid spacing (X and Y), storey height between levels | moves the grid line or level, as Tekla does: everything beyond it shifts, members between the two lines stretch, and members before it stay |
+| Lattice / box girder | span, depth, panel length | girder span, depth, panel spacing |
+| Built-up column | length, overall width | column length, chord spacing S (set to manual) |
+| Gantry girder | span | girder span |
+| Bridge / gallery designer (cross-section) | W, D | bridge width and truss depth |
+
+Values outside a sensible range are refused, with the reason shown in the edit box. Exported SVG, PDF and DXF files carry plain dimensions.
+
 ## Section handbook (SP 6 / IS 808)
 The **📘 Sections** tab is a built-in steel table book:
 - **362 sections in 19 series:** ISJB, ISLB, ISMB, ISWB, ISHB, ISJC, ISLC, ISMC, all IS 808 equal angles (20×20×3 … 200×200×25) and unequal angles (30×20×3 … 200×150×18), NPB / WPB (IS 12778), SHS / RHS (IS 4923), CHS (IS 1161), cold-formed Z / C (IS 811), double angles and round bars.
@@ -292,6 +306,7 @@ The engines also run in Node, for example `require('./js/girder.js').run({...})`
 - Foundations are isolated pad footings only (no combined footings, piles or rafts). They assume uniform soil and a bearing capacity from your soil report.
 - 3D modeller crane runways: the rails sit on the column centre line (no bracket eccentricity moment), one crane per runway, and longitudinal braking goes into the runway girders and bracing without a separate surge girder design.
 - IFC export is an analytical-level BIM: straight extruded members on their work lines (bridges use their physical offsets), no end cuts, copes, bolts, welds or connection plates other than base plates.
+- Editable dimensions cover the main geometry only. Derived values (base-plate sizes, purlin / girt positions, section depths) come from the design and are changed through the inputs or sections.
 - Bridges and galleries:
   - static design only: no footbridge vibration / dynamic check and no fatigue check of the deck
   - the gallery wind is a simplified force coefficient on the clad face

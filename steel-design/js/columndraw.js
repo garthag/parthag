@@ -133,7 +133,7 @@
     if (o.lace || o.batt) [-1, 1].forEach(function (s2) { var y = cy - s2 * (P.H / 2 + 6) * sc; sh.line(cx - P.W / 2 * sc, y, cx + P.W / 2 * sc, y, o.batt ? 'b' : 'r'); });
     if (withBase) { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { sh.circ(cx + q[0] * (o.base.B / 2 - 40) * sc, cy + q[1] * (o.base.L / 2 - 40) * sc, Math.max((o.base.d + 6) * sc / 2, 0.6), 'm'); }); }
     sh.text(cx, cy - Math.max(P.H, withBase ? o.base.L : 0) / 2 * sc - 4, title, 2.3, 'middle', 'tb');
-    sh.dim(cx - P.W / 2 * sc, cy + P.H / 2 * sc + 3, cx + P.W / 2 * sc, cy + P.H / 2 * sc + 3, -2.5, f0(P.W));
+    sh.dim(cx - P.W / 2 * sc, cy + P.H / 2 * sc + 3, cx + P.W / 2 * sc, cy + P.H / 2 * sc + 3, -2.5, f0(P.W), 0, o.inp.type === 'SINGLE' ? null : { k: 'W', v: P.W, dS: P.W - o.S, t: 'Overall width of the built-up column' });
     if (o.inp.type !== 'SINGLE') sh.text(cx, cy + P.H / 2 * sc + 11, 'S = ' + o.S + (o.inp.type === 'CH_BB' ? ' (back-to-back gap)' : o.inp.type === 'CH_FF' ? ' (face-to-face, overall)' : o.inp.type === 'I_TWIN' ? ' (c/c)' : ' (box)'), 1.9, 'middle');
   }
   function notes(o) {
@@ -149,7 +149,7 @@
     drawPolys(sh, M, vf, function (p) { var xs0 = p.pts[0][0]; return xs0 < M.views.xs - P.H; });
     M.lines.forEach(function (l) { if (l.a[0] > xs - P.H) return; if (l.layer === 'weld') sh.line(vf.X(l.a[0]), vf.Y(l.a[1]), vf.X(l.b[0]), vf.Y(l.b[1]), 'r'); });
     sh.text(vf.X(0), 24, 'FRONT ELEVATION (' + (o.batt ? 'BATTEN' : o.lace ? 'LACING' : 'FLANGE') + ' FACE)', 2.3, 'middle', 'tb');
-    sh.dim(vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(0), vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(g.L), 4, 'L = ' + g.L);
+    sh.dim(vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(0), vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(g.L), 4, 'L = ' + g.L, 0, { k: 'L', v: g.L, t: 'Column length' });
     if (o.lace) { sh.dim(vf.X(P.W / 2 + 60), vf.Y(o.base.t + o.lace.tie.D), vf.X(P.W / 2 + 60), vf.Y(o.base.t + o.lace.tie.D + o.lacePitch), -4, f0(o.lacePitch)); sh.text(vf.X(P.W / 2 + 90), vf.Y(g.L * 0.55), 'LACING ' + o.lace.sec.name + ' @ ' + f0(o.lacePitch) + ', θ = ' + g.theta + '°', 2, 'start', 'tb', -90); }
     if (o.batt) sh.text(vf.X(P.W / 2 + 90), vf.Y(g.L * 0.55), 'BATTENS PL ' + o.batt.t + ' @ ' + o.batt.C + ' c/c', 2, 'start', 'tb', -90);
     // side elevation

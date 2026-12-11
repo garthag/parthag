@@ -214,6 +214,13 @@ kbd{display:inline-block;font:11px/1.4 ui-monospace,Consolas,monospace;padding:1
 @media (max-width:980px){.bd-body{grid-template-columns:1fr}.bd-cards{grid-template-columns:1fr}}
 .ux-pkhead>b{flex:none;max-width:220px}.ux-pkhead select{flex:none;width:auto}.ux-pkhead input{min-width:200px;width:auto}
 kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
+/* ===== associative dimensions ===== */
+.sheet text.dk,.bd-sec text.dk{cursor:pointer;text-decoration:underline dotted}
+.sheet text.dk:hover,.bd-sec text.dk:hover{fill:#e8590c;font-weight:bold}
+.dimbox{position:fixed;z-index:1200;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:10px 12px;width:320px}
+.dimbox-h{font-weight:700;margin-bottom:6px;color:#0f2a4a}.dimbox-r{display:flex;gap:6px;align-items:center}.dimbox-r input{flex:1;font-size:16px;padding:5px 8px;min-width:0}
+.dimbox-n{font-size:11px;color:var(--mute);margin-top:6px}.dimbox-e{font-size:12px;color:var(--bad);margin-top:4px}
+.dimhint{font-size:12px;color:#e8590c;margin-left:8px}
 
 </style>
 </head>
@@ -3301,7 +3308,9 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     circ: function (x, y, r, c) { this.el.push({ t: 'c', p: [x, y, r], c: c || 'm' }); return this; },
     text: function (x, y, s, sz, anchor, c, rot) { this.el.push({ t: 't', p: [x, y], s: String(s), sz: sz || 2.5, a: anchor || 'start', c: c || 'tx', r: rot || 0 }); return this; },
     // dimension between sheet points (x1,y1)-(x2,y2), offset (sheet mm) perpendicular, label
-    dim: function (x1, y1, x2, y2, off, label, c) {
+    // bind (optional) = { k: key, v: value in mm, ...extra } makes the dimension editable: the viewer lets the user
+    // click it and type a new value, and the drawing is regenerated from the changed model (associative dimension).
+    dim: function (x1, y1, x2, y2, off, label, c, bind) {
       var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy); if (L < 0.01) return this;
       var nx = -dy / L, ny = dx / L;
       var a1 = [x1 + nx * off, y1 + ny * off], a2 = [x2 + nx * off, y2 + ny * off];
@@ -3317,6 +3326,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
       var ar = ang * Math.PI / 180;
       var tx = (a1[0] + a2[0]) / 2 + Math.sin(ar) * up, ty = (a1[1] + a2[1]) / 2 - Math.cos(ar) * up;
       this.text(tx, ty, label, 2.2, 'middle', 'dt', ang);
+      if (bind && bind.k) this.el[this.el.length - 1].bind = bind;
       return this;
     },
     leader: function (x1, y1, x2, y2, label, sz) {
@@ -3383,7 +3393,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
         if (e.t === 'l') out.push('<line x1="' + f1(e.p[0]) + '" y1="' + f1(e.p[1]) + '" x2="' + f1(e.p[2]) + '" y2="' + f1(e.p[3]) + '" class="' + e.c + '"/>');
         else if (e.t === 'p') out.push('<' + (e.z ? 'polygon' : 'polyline') + ' points="' + e.pts.map(function (p) { return f1(p[0]) + ',' + f1(p[1]); }).join(' ') + '" class="' + e.c + '"' + (e.fill ? ' style="fill:' + (e.fill === true ? '#333' : e.fill) + '"' : '') + '/>');
         else if (e.t === 'c') out.push('<circle cx="' + f1(e.p[0]) + '" cy="' + f1(e.p[1]) + '" r="' + f1(Math.max(e.p[2], 0.2)) + '" class="' + e.c + '"/>');
-        else if (e.t === 't') out.push('<text x="' + f1(e.p[0]) + '" y="' + f1(e.p[1]) + '" font-size="' + e.sz + '" text-anchor="' + e.a + '" class="' + e.c + '"' + (e.r ? ' transform="rotate(' + f1(e.r) + ' ' + f1(e.p[0]) + ' ' + f1(e.p[1]) + ')"' : '') + '>' + esc(e.s) + '</text>');
+        else if (e.t === 't') out.push('<text x="' + f1(e.p[0]) + '" y="' + f1(e.p[1]) + '" font-size="' + e.sz + '" text-anchor="' + e.a + '" class="' + e.c + (e.bind && !opts.plain && !opts.height ? ' dk" data-dk="' + esc(JSON.stringify(e.bind)).replace(/"/g, '&quot;') + '"' : '"') + (e.r ? ' transform="rotate(' + f1(e.r) + ' ' + f1(e.p[0]) + ' ' + f1(e.p[1]) + ')"' : '') + '>' + esc(e.s) + '</text>');
       });
       out.push('</svg>');
       return out.join('');
@@ -3533,9 +3543,9 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     // girts
     o.lay.girtPos.forEach(function (y) { [0, Wm].forEach(function (x, i) { sh.rect(X(x + (i ? 1 : -1) * col.h / 2) + (i ? 0 : -1.8), Y(y * 1000) - 0.8, 1.8, 1.6, 'k'); }); });
     // dims
-    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)');
-    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE ' + f0(Hm));
-    sh.dim(X(Wm + 1300), Y(0), X(Wm + 1300), Y(Hr), -6, 'RIDGE ' + f0(Hr));
+    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)', 0, { k: 'width', v: Wm });
+    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE ' + f0(Hm), 0, { k: 'eaveHeight', v: Hm });
+    sh.dim(X(Wm + 1300), Y(0), X(Wm + 1300), Y(Hr), -6, 'RIDGE ' + f0(Hr), 0, { k: 'ridge', v: Hr });
     sh.text(X(Wm * 0.25), Y(Hm + Wm * 0.25 * Math.tan(th)) - 10, 'SLOPE 1:' + inp.slopeRatio + ' (' + g.thetaDeg.toFixed(2) + '°)', 2.4, 'middle');
     // marks
     sh.leader(X(0), Y(Hm * 0.45), X(0) - 18, Y(Hm * 0.45) - 8, 'C1/C2 ' + col.name);
@@ -3593,9 +3603,9 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     sh.line(X(0), Y(0) + 0.8, X(Lm), Y(0) + 0.8, 'b'); sh.line(X(0), Y(Wm) - 0.8, X(Lm), Y(Wm) - 0.8, 'b');
     sh.text(X(Lm * 0.5), Y(0) + 4.5, 'ES1 eave strut ' + o.groups.STR.sec.name, 2.2, 'middle');
     // dims
-    var xx = 0; for (i = 0; i < g.nBays; i++) { sh.dim(X(xx), Y(-1500), X(xx + g.bay * 1000), Y(-1500), -2, f0(g.bay * 1000)); xx += g.bay * 1000; }
-    sh.dim(X(0), Y(-2600), X(Lm), Y(-2600), -3, 'OVERALL ' + f0(Lm));
-    sh.dim(X(Lm + 1900), Y(0), X(Lm + 1900), Y(Wm), -4, f0(Wm));
+    var xx = 0; for (i = 0; i < g.nBays; i++) { sh.dim(X(xx), Y(-1500), X(xx + g.bay * 1000), Y(-1500), -2, f0(g.bay * 1000), 0, { k: 'bay', v: g.bay * 1000, i: i }); xx += g.bay * 1000; }
+    sh.dim(X(0), Y(-2600), X(Lm), Y(-2600), -3, 'OVERALL ' + f0(Lm), 0, { k: 'length', v: Lm });
+    sh.dim(X(Lm + 1900), Y(0), X(Lm + 1900), Y(Wm), -4, f0(Wm), 0, { k: 'width', v: Wm });
     sh.text(20, 222, 'LEGEND', 2.6, 'start', 'tb');
     sh.line(20, 227, 32, 227, 'k'); sh.text(34, 228, 'P1 purlin ' + o.groups.PUR.sec.name + ' (' + lay.nPurlinLines + ' lines / slope @ ' + f0(lay.purlinSp * 1000) + ' along slope)', 2.1);
     sh.line(20, 231, 32, 231, 'r'); sh.text(34, 232, 'RB1 roof X-bracing ' + o.groups.RBR.sec.name + ' (tension only) – end bays', 2.1);
@@ -3624,8 +3634,8 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
       sh.text(X((x0 + x1) / 2), Y(Hm / 2) - 2, 'WB1', 2.4, 'middle', 'tr');
     });
     sh.line(X(-800), Y(0), X(Lm + 800), Y(0), 't');
-    sh.dim(X(0), Y(-1100), X(Lm), Y(-1100), -3, f0(Lm));
-    sh.dim(X(-1100), Y(0), X(-1100), Y(Hm), 3, f0(Hm));
+    sh.dim(X(0), Y(-1100), X(Lm), Y(-1100), -3, f0(Lm), 0, { k: 'length', v: Lm });
+    sh.dim(X(-1100), Y(0), X(-1100), Y(Hm), 3, f0(Hm), 0, { k: 'eaveHeight', v: Hm });
     var gy = lay.girtPos.map(function (y) { return y * 1000; });
     for (i = 0; i < gy.length; i++) sh.dim(X(Lm + 400), Y(i ? gy[i - 1] : 0), X(Lm + 400), Y(gy[i]), -2, f0(gy[i] - (i ? gy[i - 1] : 0)));
     // gable
@@ -3637,7 +3647,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
       sh.line(X2(xg), Y2(0), X2(xg), Y2(hg), 'm'); sh.text(X2(xg) + 1, Y2(hg * 0.5), 'GC' + Math.min(i, lay.nGableSpans - i), 2, 'start');
     }
     gy.forEach(function (y) { sh.line(X2(0), Y2(y), X2(Wm), Y2(y), 'k'); });
-    for (i = 0; i < lay.nGableSpans; i++) sh.dim(X2(i * lay.gcs * 1000), Y2(-900), X2((i + 1) * lay.gcs * 1000), Y2(-900), -3, f0(lay.gcs * 1000));
+    for (i = 0; i < lay.nGableSpans; i++) sh.dim(X2(i * lay.gcs * 1000), Y2(-900), X2((i + 1) * lay.gcs * 1000), Y2(-900), -3, f0(lay.gcs * 1000), 0, { k: 'gableColSpacing', v: lay.gcs * 1000 });
     sh.text(X2(Wm / 2), Y2(Hr) - 4, 'GABLE COLUMNS ' + o.groups.GCL.sec.name, 2.2, 'middle');
     notes(sh, 20, 222, [
       'G1 side girts ' + o.groups.GRT.sec.name + ', ' + lay.nGirtRows + ' rows @ ' + f0(lay.girtSp * 1000) + ' c/c; first girt at ' + f0(lay.girtPos[0] * 1000) + ' above FFL.',
@@ -3660,7 +3670,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     }
     [0, Wm].forEach(function (y, k) { sh.line(X(-1500), Y(y), X(Lm + 1500), Y(y), 'c'); sh.text(X(-1500) - 2, Y(y) + 1, k ? 'B' : 'A', 2.4, 'end', 'tb'); });
     for (i = 1; i < o.lay.nGableSpans; i++) [0, Lm].forEach(function (x) { sh.rect(X(x) - 1, Y(i * o.lay.gcs * 1000) - 1, 2, 2, 't', '#ddd'); });
-    sh.dim(X(0), Y(-1700), X(Lm), Y(-1700), -3, f0(Lm)); sh.dim(X(Lm + 1600), Y(0), X(Lm + 1600), Y(Wm), -3, f0(Wm));
+    sh.dim(X(0), Y(-1700), X(Lm), Y(-1700), -3, f0(Lm), 0, { k: 'length', v: Lm }); sh.dim(X(Lm + 1600), Y(0), X(Lm + 1600), Y(Wm), -3, f0(Wm), 0, { k: 'width', v: Wm });
     // base plate detail
     var sc = Math.min(120 / bp.L, 80 / bp.B, 0.25);
     var cx = 330, cy = 75;
@@ -3943,9 +3953,9 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     var c = Math.cos(g.theta), sn = Math.sin(g.theta);
     [[Lt * c * 1000, 1], [Wm - Lt * c * 1000, -1]].forEach(function (q) { var y = Hm + Lt * sn * 1000; sh.circ(X(q[0]), Y(y), 1.2, 'r'); sh.text(X(q[0]), Y(y) - 4, 'SP1 SPLICE', 2, 'middle', 'tr'); });
     o.lay.purlinPos.forEach(function (s) { [s * c * 1000, Wm - s * c * 1000].forEach(function (x) { sh.rect(X(x) - 0.8, Y(Hm + Math.min(x, Wm - x) * Math.tan(g.theta) + rp.dK / 2 / c) - 2.2, 1.6, 2.2, 'k'); }); });
-    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)');
-    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE ' + f0(Hm));
-    sh.dim(X(Wm + 1300), Y(0), X(Wm + 1300), Y(Hr), -6, 'RIDGE ' + f0(Hr));
+    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)', 0, { k: 'width', v: Wm });
+    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE ' + f0(Hm), 0, { k: 'eaveHeight', v: Hm });
+    sh.dim(X(Wm + 1300), Y(0), X(Wm + 1300), Y(Hr), -6, 'RIDGE ' + f0(Hr), 0, { k: 'ridge', v: Hr });
     sh.dim(X(0), Y(Hm + 1800), X(Lt * c * 1000), Y(Hm + Lt * sn * 1000 + 1800), -3, 'TAPER ' + f0(Lt * 1000) + ' (along slope)');
     sh.leader(X(0), Y(Hm * 0.4), X(0) + 25, Y(Hm * 0.4) - 10, 'C1/C2 ' + o.groups.COL.sec.name);
     sh.leader(X(Wm * 0.22), Y(Hm + Wm * 0.22 * Math.tan(g.theta)), X(Wm * 0.22) + 4, Y(Hm) + 18, 'RK1/RK2 ' + o.groups.RAF.sec.name);
@@ -3986,9 +3996,9 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     var tg = model.tg;
     var bx = tg.bottom.map(function (n) { return model.nodes[n].x * 1000; }).sort(function (a, b) { return a - b; }).filter(function (x, i, arr) { return i === 0 || x - arr[i - 1] > 1; });
     for (var i = 1; i < bx.length; i++) sh.dim(X(bx[i - 1]), Y(-450), X(bx[i]), Y(-450), -2, f0(bx[i] - bx[i - 1]));
-    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)');
-    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE (TRUSS SEAT) ' + f0(Hm));
-    sh.dim(X(Wm + 1300), Y(Hm), X(Wm + 1300), Y(Hr), -6, 'RISE ' + f0(Hr - Hm));
+    sh.dim(X(0), Y(-900), X(Wm), Y(-900), 6, 'SPAN ' + f0(Wm) + ' (c/c of columns)', 0, { k: 'width', v: Wm });
+    sh.dim(X(-1300), Y(0), X(-1300), Y(Hm), 6, 'EAVE (TRUSS SEAT) ' + f0(Hm), 0, { k: 'eaveHeight', v: Hm });
+    sh.dim(X(Wm + 1300), Y(Hm), X(Wm + 1300), Y(Hr), -6, 'RISE ' + f0(Hr - Hm), 0, { k: 'rise', v: Hr - Hm });
     sh.text(X(Wm * 0.25), Y(Hr + 500), 'SLOPE 1:' + inp.slopeRatio + ' (' + g.thetaDeg.toFixed(2) + '°)   AXIAL FORCE ENVELOPE (kN): + TENSION / − COMPRESSION', 2.2, 'start');
     sh.leader(X(0), Y(Hm * 0.4), X(0) - 20, Y(Hm * 0.4) - 10, 'C1/C2 ' + col.name);
     notes(sh, 20, 222, [
@@ -4051,7 +4061,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     // dims
     var bx = model.tg.bottom.map(function (n) { return nodes[n].x * 1000; }).sort(function (a, b) { return a - b; }).filter(function (x, i, arr) { return i === 0 || x - arr[i - 1] > 1; });
     for (var i = 1; i < bx.length; i++) sh.dim(X(bx[i - 1]), Y(y0 - 300), X(bx[i]), Y(y0 - 300), -2, f0(bx[i] - bx[i - 1]));
-    sh.dim(X(0), Y(y0 - 480), X(Wm), Y(y0 - 480), -2, 'SPAN (WORK POINTS) ' + f0(Wm));
+    sh.dim(X(0), Y(y0 - 480), X(Wm), Y(y0 - 480), -2, 'SPAN (WORK POINTS) ' + f0(Wm), 0, { k: 'width', v: Wm });
     var apex = nodes[model.apexNode];
     sh.dim(X(Wm + 150), Y(y0), X(Wm + 150), Y(apex.y * 1000), -5, f0(apex.y * 1000 - y0));
     sh.text(X(Wm / 2), Y(y1 + 300), 'TOP CHORD ' + o.groups.TC.sec.name + ' (CONT. ' + T.tcCut + ' EACH SIDE)   BOTTOM CHORD ' + o.groups.BC.sec.name, 2.1, 'middle');
@@ -4250,7 +4260,43 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     return s.join('');
   }
 
-  var api = { company: null, all: all, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll, view: view, partTable: partTable, notes: notes };
+  /* ---------- associative (editable) dimensions in the on-screen viewer ----------
+   * editable(host, fn): clicking a dimension drawn with a bind opens a small box; the new value is passed to
+   * fn(bind, newValue). fn changes the model and regenerates the drawings; it may return an error text. */
+  var DIM_NAMES = { width: 'Span / width', eaveHeight: 'Eave height', ridge: 'Ridge height', rise: 'Roof rise', bay: 'Bay spacing (all bays, length follows)', length: 'Overall length', gableColSpacing: 'Gable column spacing',
+    gx: 'Grid spacing (X)', gy: 'Grid spacing (Y)', lv: 'Storey height', L: 'Length / span', D: 'Depth', spacing: 'Panel spacing', S: 'Overall width (chord spacing)', W: 'Width', H: 'Height' };
+  function editable(host, fn) {
+    if (!host || typeof document === 'undefined') return;
+    host._dimFn = fn;
+    if (host._dimBound) return; host._dimBound = true;
+    host.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-dk]') : null; if (!t) return;
+      var b; try { b = JSON.parse(t.getAttribute('data-dk')); } catch (er) { return; }
+      e.preventDefault(); e.stopPropagation(); openBox(b, e.clientX, e.clientY, host);
+    });
+  }
+  function openBox(b, x, y, host) {
+    var old = document.getElementById('dimBox'); if (old) old.parentNode.removeChild(old);
+    var d = document.createElement('div'); d.id = 'dimBox'; d.className = 'dimbox';
+    var name = b.t || DIM_NAMES[b.k] || b.k, v = Math.round(b.v);
+    d.innerHTML = '<div class="dimbox-h">✎ ' + esc(name) + '</div><div class="dimbox-r"><input type="number" step="any" value="' + v + '"><span>mm</span><button class="small primary" data-ok>Apply</button><button class="small" data-x>✕</button></div><div class="dimbox-n">Now ' + v + ' mm · Enter = apply · Esc = cancel. The model, design and all drawings update.</div><div class="dimbox-e"></div>';
+    document.body.appendChild(d);
+    var W = window.innerWidth, H = window.innerHeight; d.style.left = Math.max(8, Math.min(x + 8, W - 330)) + 'px'; d.style.top = Math.max(8, Math.min(y + 8, H - 130)) + 'px';
+    var inp = d.querySelector('input'), close = function () { if (d.parentNode) d.parentNode.removeChild(d); document.removeEventListener('mousedown', outside, true); };
+    var outside = function (ev) { if (!d.contains(ev.target)) close(); };
+    setTimeout(function () { document.addEventListener('mousedown', outside, true); }, 0);
+    var apply = function () {
+      var nv = +inp.value; if (!(nv > 0)) { d.querySelector('.dimbox-e').textContent = 'Enter a positive value.'; return; }
+      if (Math.abs(nv - b.v) < 0.5) { close(); return; }
+      var err; try { err = host._dimFn && host._dimFn(b, nv); } catch (ex) { err = ex.message; }
+      if (err) { d.querySelector('.dimbox-e').textContent = err; return; }
+      close();
+    };
+    d.querySelector('[data-ok]').onclick = apply; d.querySelector('[data-x]').onclick = close;
+    inp.onkeydown = function (ev) { if (ev.key === 'Enter') apply(); if (ev.key === 'Escape') close(); };
+    inp.focus(); inp.select();
+  }
+  var api = { company: null, all: all, editable: editable, Sheet: Sheet, frameDiagram: frameDiagram, ishape: ishape, dxfAll: dxfAll, view: view, partTable: partTable, notes: notes };
   if (node) module.exports = api; else root.Drawings = api;
 })(this);
 
@@ -5372,9 +5418,9 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     // panel chain dims along bottom chord
     var bx = o.geo.bot.map(function (n) { return o.geo.nodes[n].x; }).filter(function (x) { return x <= xmax; });
     var yd = v.Y(-M.hbB / 2) + 6;
-    for (var i = 1; i < bx.length; i++) sh.dim(v.X(bx[i - 1]), yd, v.X(bx[i]), yd, -0.01, f0(bx[i] - bx[i - 1]));
-    sh.dim(v.X(0), yd + 7, v.X(half ? g.L / 2 : g.L), yd + 7, -0.01, half ? 'HALF SPAN ' + f0(g.L / 2) + ' (SPAN ' + f0(g.L) + ')' : 'SPAN ' + f0(g.L));
-    sh.dim(v.X(-150), v.Y(0), v.X(-150), v.Y(g.D), 5, f0(g.D));
+    for (var i = 1; i < bx.length; i++) sh.dim(v.X(bx[i - 1]), yd, v.X(bx[i]), yd, -0.01, f0(bx[i] - bx[i - 1]), 0, { k: 'spacing', v: bx[i] - bx[i - 1], t: 'Panel length (bottom chord)' });
+    sh.dim(v.X(0), yd + 7, v.X(half ? g.L / 2 : g.L), yd + 7, -0.01, half ? 'HALF SPAN ' + f0(g.L / 2) + ' (SPAN ' + f0(g.L) + ')' : 'SPAN ' + f0(g.L), 0, { k: 'L', v: g.L, t: 'Girder span (full)' });
+    sh.dim(v.X(-150), v.Y(0), v.X(-150), v.Y(g.D), 5, f0(g.D), 0, { k: 'D', v: g.D, t: 'Girder depth (chord c/c)' });
     var th = o.summary.thetaDeg;
     sh.text(v.X(o.geo.s * 0.5), v.Y(g.D * 0.5), 'θ = ' + th.toFixed(1) + '°', 2.2, 'middle', 'tr');
     sh.text(v.X(xmax / 2), v.Y(g.D + M.hbT / 2) - 3, 'TC1  ' + g.topChord + (g.type === 'BOX' ? ' (web horizontal)' : ''), 2.4, 'middle', 'tb');
@@ -5393,7 +5439,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     chordSec(tc, -g.D * sc / 2); chordSec(bc, g.D * sc / 2);
     var lw = (box ? tc.h : 0) * sc / 2;
     [-1, box ? 1 : null].forEach(function (sd) { if (sd === null) return; var xx = cx + sd * (lw + 0.8); sh.line(xx, cy - g.D * sc / 2, xx, cy + g.D * sc / 2, 'b'); });
-    sh.dim(cx + 12, cy - g.D * sc / 2, cx + 12, cy + g.D * sc / 2, -3, f0(g.D));
+    sh.dim(cx + 12, cy - g.D * sc / 2, cx + 12, cy + g.D * sc / 2, -3, f0(g.D), 0, { k: 'D', v: g.D, t: 'Girder depth (chord c/c)' });
     if (box) sh.dim(cx - lw, cy + g.D * sc / 2 + 6, cx + lw, cy + g.D * sc / 2 + 6, -2, f0(tc.h));
     sh.text(cx, cy + g.D * sc / 2 + 14, box ? 'LACING ' + g.lacing + ' ON BOTH FACES' : 'LACING ' + g.lacing + ' (' + g.lacingType + ')', 2, 'middle');
     // plan (half) below
@@ -5898,7 +5944,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     if (o.lace || o.batt) [-1, 1].forEach(function (s2) { var y = cy - s2 * (P.H / 2 + 6) * sc; sh.line(cx - P.W / 2 * sc, y, cx + P.W / 2 * sc, y, o.batt ? 'b' : 'r'); });
     if (withBase) { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { sh.circ(cx + q[0] * (o.base.B / 2 - 40) * sc, cy + q[1] * (o.base.L / 2 - 40) * sc, Math.max((o.base.d + 6) * sc / 2, 0.6), 'm'); }); }
     sh.text(cx, cy - Math.max(P.H, withBase ? o.base.L : 0) / 2 * sc - 4, title, 2.3, 'middle', 'tb');
-    sh.dim(cx - P.W / 2 * sc, cy + P.H / 2 * sc + 3, cx + P.W / 2 * sc, cy + P.H / 2 * sc + 3, -2.5, f0(P.W));
+    sh.dim(cx - P.W / 2 * sc, cy + P.H / 2 * sc + 3, cx + P.W / 2 * sc, cy + P.H / 2 * sc + 3, -2.5, f0(P.W), 0, o.inp.type === 'SINGLE' ? null : { k: 'W', v: P.W, dS: P.W - o.S, t: 'Overall width of the built-up column' });
     if (o.inp.type !== 'SINGLE') sh.text(cx, cy + P.H / 2 * sc + 11, 'S = ' + o.S + (o.inp.type === 'CH_BB' ? ' (back-to-back gap)' : o.inp.type === 'CH_FF' ? ' (face-to-face, overall)' : o.inp.type === 'I_TWIN' ? ' (c/c)' : ' (box)'), 1.9, 'middle');
   }
   function notes(o) {
@@ -5914,7 +5960,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     drawPolys(sh, M, vf, function (p) { var xs0 = p.pts[0][0]; return xs0 < M.views.xs - P.H; });
     M.lines.forEach(function (l) { if (l.a[0] > xs - P.H) return; if (l.layer === 'weld') sh.line(vf.X(l.a[0]), vf.Y(l.a[1]), vf.X(l.b[0]), vf.Y(l.b[1]), 'r'); });
     sh.text(vf.X(0), 24, 'FRONT ELEVATION (' + (o.batt ? 'BATTEN' : o.lace ? 'LACING' : 'FLANGE') + ' FACE)', 2.3, 'middle', 'tb');
-    sh.dim(vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(0), vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(g.L), 4, 'L = ' + g.L);
+    sh.dim(vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(0), vf.X(-Math.max(P.W, o.base.B) / 2 - 80), vf.Y(g.L), 4, 'L = ' + g.L, 0, { k: 'L', v: g.L, t: 'Column length' });
     if (o.lace) { sh.dim(vf.X(P.W / 2 + 60), vf.Y(o.base.t + o.lace.tie.D), vf.X(P.W / 2 + 60), vf.Y(o.base.t + o.lace.tie.D + o.lacePitch), -4, f0(o.lacePitch)); sh.text(vf.X(P.W / 2 + 90), vf.Y(g.L * 0.55), 'LACING ' + o.lace.sec.name + ' @ ' + f0(o.lacePitch) + ', θ = ' + g.theta + '°', 2, 'start', 'tb', -90); }
     if (o.batt) sh.text(vf.X(P.W / 2 + 90), vf.Y(g.L * 0.55), 'BATTENS PL ' + o.batt.t + ' @ ' + o.batt.C + ' c/c', 2, 'start', 'tb', -90);
     // side elevation
@@ -6235,7 +6281,7 @@ kbd{white-space:nowrap}.ux-bigsearch span{flex:1;text-align:left}
     var s = Math.min(250 / (L + 300), 70 / (M.Ht + railH(o) + 200)), X = function (x) { return 30 + (x + 60) * s; }, Y = function (y) { return 110 - y * s; };
     M.polys.forEach(function (p) { if (p.pts[0][0] > L + 200) return; sh.pl(p.pts.map(function (q) { return [X(q[0]), Y(q[1])]; }), p.layer === 'member' ? 'm' : 't', true, fill(p.layer)); });
     M.lines.forEach(function (l) { if (l.a[0] > L + 300 || l.layer === 'workline') return; sh.line(X(l.a[0]), Y(l.a[1]), X(l.b[0]), Y(l.b[1]), l.layer === 'weld' ? 'r' : 'h'); });
-    sh.dim(X(0), Y(-20), X(L), Y(-20), 8, 'SPAN ' + L); sh.dim(X(L), Y(0), X(L), Y(M.Ht), 6, f0(M.Ht));
+    sh.dim(X(0), Y(-20), X(L), Y(-20), 8, 'SPAN ' + L, 0, { k: 'L', v: L, t: 'Gantry girder span' }); sh.dim(X(L), Y(0), X(L), Y(M.Ht), 6, f0(M.Ht));
     sh.text(X(L / 2), Y(M.Ht + railH(o)) - 6, 'ELEVATION – ' + g.mark + ' (No. off ' + g.qty + ')', 2.6, 'middle', 'tb');
     sh.leader(X(L * 0.3), Y(M.Ht - 5), X(L * 0.3) + 15, Y(M.Ht) - 14, 'G2 ' + o.C.name);
     sh.leader(X(L * 0.6), Y(o.I.h / 2), X(L * 0.6) + 15, Y(o.I.h / 2) - 14, 'G1 ' + o.I.name);
@@ -7635,6 +7681,18 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       body();
     } catch (e) { console.error(e); $('#gBody').innerHTML = '<div class="bar" style="background:var(--badbg);color:var(--bad);padding:10px;border-radius:8px">Error: ' + esc(e.message) + '</div>'; }
   }
+  /** associative dimension edited on a member drawing: change the input, re-design, redraw the same sheet */
+  function dimChange(b, v) {
+    var ch = {};
+    if (b.k === 'L') { if (v < 1000 || v > 60000) return 'Use 1 000 – 60 000 mm.'; ch.L = Math.round(v); }
+    else if (b.k === 'D') { if (v < 200 || v > 6000) return 'Use 200 – 6 000 mm.'; ch.D = Math.round(v); }
+    else if (b.k === 'spacing') { var cur = R && R.summary && R.summary.panel ? R.summary.panel : +inp.spacing; ch.spacingMode = 'spacing'; ch.spacing = Math.round(cur * v / b.v); if (ch.spacing < 150) return 'Panel too short.'; }
+    else if (b.k === 'W') { var S2 = Math.round(v - (b.dS || 0)); if (S2 < 0) return 'Too narrow for the chosen section (min ' + Math.round(b.dS) + ' mm).'; ch.spacingMode = 'manual'; ch.S = S2; }
+    else return 'This dimension is not editable.';
+    var no = SH[cur] && SH[cur].no;
+    Object.keys(ch).forEach(function (k) { inp[k] = ch[k]; }); save(); render(); run();
+    var idx = SH.map(function (s) { return s.no; }).indexOf(no); if (idx >= 0 && idx !== cur) { cur = idx; body(); }
+  }
   function gantryInputs() {
     return '<div class="card"><h3>1 · Crane data <span class="muted small">IS 875-2 / IS 807</span></h3>' + F('mark', 'Girder mark', '', 'text') + F('title', 'Title', '', 'text') +
       '<div class="row3">' + F('W', 'Crane capacity W', 'kN') + F('Wc', 'Crab / trolley', 'kN') + F('Wb', 'Crane bridge', 'kN') + '</div>' +
@@ -7717,10 +7775,11 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       b.innerHTML = t;
       $('#gCsv').onclick = function () { var rows = [['Mark', 'Description', 'Profile', 'Qty', 'L mm', 'B mm', 'kg each', 'kg/girder', 'kg total']].concat(R.bom.map(function (x) { return [x.mark, x.desc, x.profile, x.qty, x.L, x.B || '', fx(x.unit, 2), fx(x.wt, 1), fx(x.wt * inp.qty, 1)]; })); dl(inp.mark + '_BOM.csv', rows.map(function (r) { return r.map(function (c) { c = String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'), 'text/csv'); };
     } else if (sub === 'dwg') {
-      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="gdPrev">◀</button><b id="gdName"></b><button class="small" id="gdNext">▶</button><span style="flex:1"></span><button class="small primary" id="gdPdf">⬇ PDF</button><button class="small" id="gdSvg">⬇ SVG</button><button class="small" id="gdDxf">⬇ DXF</button><button class="small" id="gdDxfAll">⬇ DXF (all)</button><button class="small primary" id="gdIfc" title="IFC4 BIM model">⬇ IFC (BIM)</button><button class="small primary" id="gdPrint">🖨 Print / PDF (A3)</button></div><div id="gdView"></div></div><div class="sheetlist">' +
+      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="gdPrev">◀</button><b id="gdName"></b><button class="small" id="gdNext">▶</button><span class="dimhint">✎ click an underlined dimension to change it</span><span style="flex:1"></span><button class="small primary" id="gdPdf">⬇ PDF</button><button class="small" id="gdSvg">⬇ SVG</button><button class="small" id="gdDxf">⬇ DXF</button><button class="small" id="gdDxfAll">⬇ DXF (all)</button><button class="small primary" id="gdIfc" title="IFC4 BIM model">⬇ IFC (BIM)</button><button class="small primary" id="gdPrint">🖨 Print / PDF (A3)</button></div><div id="gdView"></div></div><div class="sheetlist">' +
         SH.map(function (s, i) { return '<div class="thumb" data-gs="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
       function show() { $('#gdView').innerHTML = SH[cur].svg(); $('#gdName').textContent = SH[cur].no + ' – ' + SH[cur].title + ' (' + (cur + 1) + '/' + SH.length + ')'; }
       show();
+      if (Drawings.editable) Drawings.editable($('#gdView'), dimChange);
       $('#gdPrev').onclick = function () { cur = (cur + SH.length - 1) % SH.length; show(); };
       $('#gdNext').onclick = function () { cur = (cur + 1) % SH.length; show(); };
       $('#gdPdf').onclick = function () { PDFExport.download(SH, (inp.mark || mode) + '_drawings.pdf', inp.title + ' ' + inp.mark); };
@@ -8575,6 +8634,25 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
 
   function addObj(model, o) { o.id = model.nextId++; if (!o.sec && TYPES[o.type]) o.sec = TYPES[o.type].sec; model.objects.push(o); return o; }
   function moveObj(o, d) { ['a', 'b'].forEach(function (k) { if (o[k]) o[k] = add3(o[k], d); }); }
+  /** apply fn(point) to every model point of an object (a, b, handrail points) */
+  function mapObjPts(o, fn) {
+    ['a', 'b'].forEach(function (k) { if (Array.isArray(o[k]) && o[k].length === 3) o[k] = fn(o[k].slice()); });
+    if (Array.isArray(o.pts)) o.pts = o.pts.map(function (p) { return Array.isArray(p) && p.length === 3 ? fn(p.slice()) : p; });
+  }
+  /** change the spacing between grid lines i-1 and i (axis 'x' | 'y') or levels i-1 and i (axis 'z') to sp.
+   *  Like moving a grid line in Tekla: everything beyond line i shifts by the change, points between the two
+   *  lines stretch in proportion, points before line i-1 stay. Returns the shift (mm). */
+  function setSpacing(model, axis, i, sp) {
+    var k = axis === 'x' ? 0 : axis === 'y' ? 1 : 2, arr = axis === 'z' ? model.levels.map(function (l) { return l.z; }) : model.grids[axis];
+    if (!(i > 0 && i < arr.length) || !(sp > 0)) throw new Error('bad spacing');
+    var c0 = arr[i - 1], c1 = arr[i], old = c1 - c0, d = sp - old, tol = 1;
+    if (Math.abs(d) < 0.5) return 0;
+    var f = function (c) { return c <= c0 + tol ? c : c >= c1 - tol ? c + d : c0 + (c - c0) * sp / old; };
+    if (axis === 'z') model.levels.forEach(function (l) { l.z = Math.round(f(l.z)); });
+    else model.grids[axis] = arr.map(function (c) { return Math.round(f(c)); });
+    model.objects.forEach(function (o) { mapObjPts(o, function (p) { p[k] = Math.round(f(p[k]) * 10) / 10; return p; }); });
+    return d;
+  }
   function copyObjs(model, ids, d, count) {
     var out = [];
     for (var c = 1; c <= (count || 1); c++) ids.forEach(function (id) { var src = model.objects.filter(function (o) { return o.id === id; })[0]; if (!src) return; var n = clone(src); moveObj(n, [d[0] * c, d[1] * c, d[2] * c]); out.push(addObj(model, n)); });
@@ -8773,7 +8851,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     return made;
   }
   var api = { autoSize: autoSize, sampleBridge: sampleBridge, BRIDGE_USES: BRIDGE_USES, BRIDGE_FORMS: BRIDGE_FORMS, BRIDGE_GROUPS: BRIDGE_GROUPS, oriOptions: oriOptions, memberFrame: memberFrame, memberPhys: memberPhys, centroidShift: centroidShift, bridgeGeom: bridgeGeom, bridgeSec: bridgeSec, secKind: secKind, sampleIndustrial: sampleIndustrial, craneData: craneData, craneRails: craneRails, equipLegs: equipLegs, beamUnder: beamUnder, runwayDefl: runwayDefl, HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
-    addObj: addObj, moveObj: moveObj, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
+    addObj: addObj, moveObj: moveObj, setSpacing: setSpacing, mapObjPts: mapObjPts, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
   if (node) module.exports = api; else root.Modeller = api;
 })(this);
 
@@ -9564,8 +9642,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     var dy = -(mny - pad * 0.45), tk = fs * 0.4;
     h.push('<g stroke="#ffb3c0" fill="#ffb3c0" font-size="' + fs + '" text-anchor="middle"><line x1="' + (-G.W / 2) + '" y1="' + dy + '" x2="' + (G.W / 2) + '" y2="' + dy + '" vector-effect="non-scaling-stroke"/>' +
       [-G.W / 2, G.W / 2].map(function (x) { return '<line x1="' + (x - tk) + '" y1="' + (dy + tk) + '" x2="' + (x + tk) + '" y2="' + (dy - tk) + '" vector-effect="non-scaling-stroke"/>'; }).join('') +
-      '<text x="0" y="' + (dy + fs * 1.2) + '" stroke="none">W = ' + Math.round(G.W) + ' (work lines)</text>');
-    if (G.form !== 'GIRDER') { var dx = mxx + pad * 0.45; h.push('<line x1="' + dx + '" y1="0" x2="' + dx + '" y2="' + (-G.D) + '" vector-effect="non-scaling-stroke"/>' + [0, -G.D].map(function (y) { return '<line x1="' + (dx - tk) + '" y1="' + (y + tk) + '" x2="' + (dx + tk) + '" y2="' + (y - tk) + '" vector-effect="non-scaling-stroke"/>'; }).join('') + '<text x="' + (dx + fs * 0.4) + '" y="' + (-G.D / 2) + '" stroke="none" transform="rotate(-90 ' + (dx + fs * 0.4) + ' ' + (-G.D / 2) + ')">D = ' + Math.round(G.D) + '</text>'); }
+      '<text class="dk" data-dk="' + esc(JSON.stringify({ k: 'W', v: G.W, t: 'Bridge width W (work lines)' })) + '" x="0" y="' + (dy + fs * 1.2) + '" stroke="none">W = ' + Math.round(G.W) + ' (work lines)</text>');
+    if (G.form !== 'GIRDER') { var dx = mxx + pad * 0.45; h.push('<line x1="' + dx + '" y1="0" x2="' + dx + '" y2="' + (-G.D) + '" vector-effect="non-scaling-stroke"/>' + [0, -G.D].map(function (y) { return '<line x1="' + (dx - tk) + '" y1="' + (y + tk) + '" x2="' + (dx + tk) + '" y2="' + (y - tk) + '" vector-effect="non-scaling-stroke"/>'; }).join('') + '<text class="dk" data-dk="' + esc(JSON.stringify({ k: 'D', v: G.D, t: 'Truss depth D (chord work lines)' })) + '" x="' + (dx + fs * 0.4) + '" y="' + (-G.D / 2) + '" stroke="none" transform="rotate(-90 ' + (dx + fs * 0.4) + ' ' + (-G.D / 2) + ')">D = ' + Math.round(G.D) + '</text>'); }
     h.push('</g><text x="' + (vx + fs * 0.5) + '" y="' + (vy + fs * 1.3) + '" font-size="' + fs * 0.9 + '" fill="#9fb0c3">Section at mid-span (s = ' + Math.round(sc) + ') · looking along the bridge · cut members solid</text></svg>');
     return h.join('');
   }
@@ -9600,7 +9678,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
         var ut = gm.reduce(function (a, m) { return Math.max(a, m.res ? m.res.util : 0); }, 0), kg = gm.reduce(function (a, m) { return a + (m.wt || 0); }, 0);
         h += '<tr><td><span class="bd-sw" style="background:' + (GRPCOL[g[0]] || '#9fc3ff') + '"></span>' + esc(g[1]) + '</td><td><input data-bs="' + g[0] + '" list="mSecs" value="' + esc(sec) + '"' + ((o.secs || {})[g[0]] ? '' : ' class="bd-def" title="default for this use – type to override"') + '></td><td><select data-bo="' + g[0] + '"' + (opts.length < 2 ? ' disabled' : '') + '>' + opts.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === cur ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select></td><td class="num">' + gm.length + '</td><td class="num">' + fx(kg, 0) + '</td><td><div class="bd-bar" title="' + fx(ut) + '"><i style="width:' + Math.min(100, ut * 100) + '%;background:' + ucol(ut) + '"></i><span>' + (ut ? fx(ut) : '–') + '</span></div></td></tr>';
       });
-      h += '</tbody></table></div><div class="bd-right"><h4>Cross-section (true profiles & positions)</h4>' + bridgeSection(o) +
+      h += '</tbody></table></div><div class="bd-right"><h4>Cross-section (true profiles & positions) <span class="dimhint">✎ click W or D to change</span></h4>' + bridgeSection(o) +
         '<div class="bd-sum"><div><span>Steel</span><b>' + fx(wt / 1000, 2) + ' t</b></div><div><span>Max util</span><b style="color:' + ucol(worst) + '">' + fx(worst) + '</b></div>' +
         (br ? '<div><span>LL deflection</span><b style="color:' + (br.dLL > br.lim ? 'var(--bad)' : 'inherit') + '">' + fx(br.dLL, 1) + ' / ' + fx(br.lim, 1) + ' mm</b></div><div><span>Camber (DL+LL)</span><b>' + br.camber + ' mm</b></div>' : '<div><span>3D analysis</span><b class="muted">off</b></div>') + '</div>' +
         '<p class="small muted">Work lines pass through the section centroids. Cross girders sit flush with the bottom-chord top, stringers are seated on the cross girders, top struts are flush with the top-chord top and plan bracing is fixed under the flanges. Channels and angles face outward as standard; change the orientation per group on the left. Checks: IS 800 member design, LL deflection L/600, pony-truss U-frame (KL = 2.5 panel), gallery wind IS 875-3.</p></div></div></div>';
@@ -9614,6 +9692,7 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       $$('[data-bs]', back).forEach(function (e) { e.onchange = function () { var g = e.getAttribute('data-bs'), v = e.value.trim(); if (v && !Sections.get(v)) { log('✖ Unknown section ' + v); e.style.borderColor = 'var(--bad)'; return; } o.secs = o.secs || {}; if (v) o.secs[g] = v; else delete o.secs[g]; upd(); }; });
       $$('[data-bo]', back).forEach(function (e) { e.onchange = function () { o.ori = o.ori || {}; o.ori[e.getAttribute('data-bo')] = e.value; upd(); }; });
       if (window.SmartUI && SmartUI.decorate) SmartUI.decorate(back);
+      if (Drawings.editable) Drawings.editable($('.bd-right', back), function (b, v) { if (v < 800 || v > 12000) return 'Use 800 – 12 000 mm.'; o[b.k] = Math.round(v); upd(); });
     }
     paint();
     return { close: close };
@@ -9694,6 +9773,16 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     $('#mpCopy').onclick = function () { var dy = model.grids.y[1] - model.grids.y[0] || 6000; runCmd('COPY 0,' + dy); };
   }
 
+  /** associative dimension edited on a modeller drawing: move the grid line / level, everything attached follows */
+  function dimChange(b, v) {
+    var ax = b.k === 'gx' ? 'x' : b.k === 'gy' ? 'y' : b.k === 'lv' ? 'z' : null; if (!ax) return 'This dimension is not editable.';
+    if (v < 100 || v > 100000) return 'Use 100 – 100 000 mm.';
+    var no = SH[curSheet] && SH[curSheet].no, d = Modeller.setSpacing(model, ax, b.i, v);
+    commit(); vb = null; draw(); props();
+    out = 'dwg'; outBody();
+    var idx = SH.map(function (s) { return s.no; }).indexOf(no); if (idx >= 0 && idx !== curSheet) { curSheet = idx; outBody(); }
+    log('✎ ' + (b.t || b.k) + ' ' + Math.round(b.v) + ' → ' + Math.round(v) + ' mm (' + (d > 0 ? '+' : '') + Math.round(d) + '): grid, levels and objects moved, re-analysed, drawings updated.');
+  }
   /* ---------------- lower panels ---------------- */
   function outBody() {
     var b = $('#mOutBody'); if (!b) return;
@@ -9755,8 +9844,9 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
     } else if (out === 'dwg') {
       SH = sheets();
       if (curSheet >= SH.length) curSheet = 0;
-      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="mdPrev">◀</button><b id="mdName"></b><button class="small" id="mdNext">▶</button><span style="flex:1"></span><button class="small primary" id="mdPdf">⬇ PDF</button><button class="small" id="mdDxf">⬇ DXF (all)</button><button class="small" id="mdSvg">⬇ SVG</button><button class="small primary" id="mdIfc" title="IFC4 BIM model for Tekla / Revit / Navisworks / BIM viewers">⬇ IFC (BIM)</button></div><div id="mdView"></div></div><div class="sheetlist">' + SH.map(function (s, i) { return '<div class="thumb" data-ms="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
+      b.innerHTML = '<div class="viewer"><div class="bar"><button class="small" id="mdPrev">◀</button><b id="mdName"></b><button class="small" id="mdNext">▶</button><span class="dimhint">✎ click a grid / storey dimension to change it – objects move with the grid</span><span style="flex:1"></span><button class="small primary" id="mdPdf">⬇ PDF</button><button class="small" id="mdDxf">⬇ DXF (all)</button><button class="small" id="mdSvg">⬇ SVG</button><button class="small primary" id="mdIfc" title="IFC4 BIM model for Tekla / Revit / Navisworks / BIM viewers">⬇ IFC (BIM)</button></div><div id="mdView"></div></div><div class="sheetlist">' + SH.map(function (s, i) { return '<div class="thumb" data-ms="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title) + '</span></div></div>'; }).join('') + '</div>';
       var show = function () { $('#mdView').innerHTML = SH[curSheet].svg(); $('#mdName').textContent = SH[curSheet].no + ' – ' + SH[curSheet].title; };
+      if (Drawings.editable) Drawings.editable($('#mdView'), dimChange);
       show();
       $('#mdPrev').onclick = function () { curSheet = (curSheet + SH.length - 1) % SH.length; show(); };
       $('#mdNext').onclick = function () { curSheet = (curSheet + 1) % SH.length; show(); };
@@ -9818,8 +9908,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
       var pad = 2500, v = fit(X0 - pad, Y0 - pad, X1 + pad, Y1 + pad), sh = sheet('ST-P' + (li + 1), 'Framing plan @ ' + l.name, 'FRAMING PLAN AT ' + l.name + ' (EL ' + (l.z >= 0 ? '+' : '') + (l.z / 1000).toFixed(3) + ')');
       g.x.forEach(function (x, i) { sh.line(v.X(x), v.Y(Y0 - pad * 0.7), v.X(x), v.Y(Y1 + pad * 0.7), 'c'); sh.circ(v.X(x), v.Y(Y1 + pad * 0.7) - 3.5, 3.2, 'm'); sh.text(v.X(x), v.Y(Y1 + pad * 0.7) - 2.6, g.lx[i], 2.6, 'middle', 'tb'); });
       g.y.forEach(function (y, i) { sh.line(v.X(X0 - pad * 0.7), v.Y(y), v.X(X1 + pad * 0.7), v.Y(y), 'c'); sh.circ(v.X(X0 - pad * 0.7) - 3.5, v.Y(y), 3.2, 'm'); sh.text(v.X(X0 - pad * 0.7) - 3.5, v.Y(y) + 1, g.ly[i], 2.6, 'middle', 'tb'); });
-      for (var i = 1; i < g.x.length; i++) sh.dim(v.X(g.x[i - 1]), v.Y(Y0 - pad * 0.8), v.X(g.x[i]), v.Y(Y0 - pad * 0.8), -2, String(g.x[i] - g.x[i - 1]));
-      for (i = 1; i < g.y.length; i++) sh.dim(v.X(X1 + pad * 0.8), v.Y(g.y[i - 1]), v.X(X1 + pad * 0.8), v.Y(g.y[i]), -2, String(g.y[i] - g.y[i - 1]));
+      for (var i = 1; i < g.x.length; i++) sh.dim(v.X(g.x[i - 1]), v.Y(Y0 - pad * 0.8), v.X(g.x[i]), v.Y(Y0 - pad * 0.8), -2, String(g.x[i] - g.x[i - 1]), 0, { k: 'gx', i: i, v: g.x[i] - g.x[i - 1], t: 'Grid spacing ' + g.lx[i - 1] + ' – ' + g.lx[i] });
+      for (i = 1; i < g.y.length; i++) sh.dim(v.X(X1 + pad * 0.8), v.Y(g.y[i - 1]), v.X(X1 + pad * 0.8), v.Y(g.y[i]), -2, String(g.y[i] - g.y[i - 1]), 0, { k: 'gy', i: i, v: g.y[i] - g.y[i - 1], t: 'Grid spacing ' + g.ly[i - 1] + ' – ' + g.ly[i] });
       var lab = {};
       mem.forEach(function (m) {
         if (m.role === 'column') { var s2 = Sections.get(m.sec) || { b: 250, h: 300 }; sh.rect(v.X(m.a[0] - s2.b / 2), v.Y(m.a[1] + s2.h / 2), Math.max(s2.b * v.s, 1.2), Math.max(s2.h * v.s, 1.2), 'm', '#5a7fb8'); var k = 'c' + Math.round(m.a[0]) + Math.round(m.a[1]); if (!lab[k]) { lab[k] = 1; sh.text(v.X(m.a[0]) + 2, v.Y(m.a[1]) - 2, mmark(m), 1.7, 'start', 'tr'); } return; }
@@ -9851,7 +9941,8 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
           var ang = Math.atan2(-(m.b[2] - m.a[2]), m.b[u] - m.a[u]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
           sh.text(v.X(mx), v.Y(mz) - 0.8, mmark(m) + ' ' + m.sec, 1.6, 'middle', 'tx', ang);
         });
-        for (var i = 1; i < hs.length; i++) sh.dim(v.X(hs[i - 1]), v.Y(z0 - pad * 0.85), v.X(hs[i]), v.Y(z0 - pad * 0.85), -2, String(hs[i] - hs[i - 1]));
+        for (var i = 1; i < hs.length; i++) sh.dim(v.X(hs[i - 1]), v.Y(z0 - pad * 0.85), v.X(hs[i]), v.Y(z0 - pad * 0.85), -2, String(hs[i] - hs[i - 1]), 0, { k: ax[0] === 'y' ? 'gx' : 'gy', i: i, v: hs[i] - hs[i - 1], t: 'Grid spacing ' + hl[i - 1] + ' – ' + hl[i] });
+        for (i = 1; i < model.levels.length; i++) { var lz0 = model.levels[i - 1].z, lz1 = model.levels[i].z; if (lz1 > z1 + 1) break; sh.dim(v.X(H0 - pad * 0.45), v.Y(lz0), v.X(H0 - pad * 0.45), v.Y(lz1), 2, String(lz1 - lz0), 0, { k: 'lv', i: i, v: lz1 - lz0, t: 'Storey height ' + model.levels[i - 1].name + ' – ' + model.levels[i].name }); }
         Drawings.notes(sh, 20, 222, ['All dimensions in mm. Steel IS 2062 E250.', 'Bracing, handrails (IS 3696) and stairs shown in elevation where they lie on the grid line.']);
         out2.push(sh);
       });
@@ -10401,13 +10492,31 @@ window.SQL_WASM_B64="AGFzbQEAAAABoARFYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGACf38
   }
 
   /* ---------------- 7. Drawings ---------------- */
+  /** associative dimension edited on a drawing: change the building input it comes from, re-design, redraw */
+  function dimChange(b, v) {
+    var inp = state.inp, W = +inp.width * 1000, H = +inp.eaveHeight * 1000, ch = {}, m = v / 1000;
+    if (b.k === 'width') { if (v < 3000 || v > 80000) return 'Span must be 3 000 – 80 000 mm.'; ch.width = m; }
+    else if (b.k === 'eaveHeight') { if (v < 2000 || v > 40000) return 'Eave height must be 2 000 – 40 000 mm.'; ch.eaveHeight = m; }
+    else if (b.k === 'ridge' || b.k === 'rise') { var rise = b.k === 'ridge' ? v - H : v; if (rise <= 0) return 'The ridge must be above the eave (' + H + ' mm).'; var n = W / 2 / rise; if (n < 1.5 || n > 60) return 'That gives a slope of 1:' + n.toFixed(1) + ' – keep it between 1:1.5 and 1:60.'; ch.slopeRatio = Math.round(n * 100) / 100; }
+    else if (b.k === 'bay') { var nb = R && R.geom ? R.geom.nBays : Math.round(+inp.length / +inp.baySpacing); if (v < 2000 || v > 15000) return 'Bay spacing must be 2 000 – 15 000 mm.'; ch.baySpacing = m; ch.length = Math.round(nb * v) / 1000; }
+    else if (b.k === 'length') { if (v < 3000) return 'Length must be at least 3 000 mm.'; ch.length = m; }
+    else if (b.k === 'gableColSpacing') { if (v < 2000 || v > 12000) return 'Gable column spacing must be 2 000 – 12 000 mm.'; ch.gableColSpacing = m; }
+    else return 'This dimension is not editable.';
+    var no = SHEETS[curSheet] && SHEETS[curSheet].no;
+    Object.keys(ch).forEach(function (k) { state.inp[k] = ch[k]; }); state.override = {}; save(); renderInput(); renderStock(); run();
+    var idx = SHEETS.map(function (s) { return s.no; }).indexOf(no); if (idx >= 0 && idx !== curSheet) { curSheet = idx; renderDrawings(); }
+    status2('✎ ' + Object.keys(ch).map(function (k) { return k + ' = ' + ch[k]; }).join(', ') + ' – re-designed and all drawings updated.');
+  }
+  function status2(msg) { var el = $('#status'); if (el && el.firstChild) el.firstChild.innerHTML = msg + '<br>' + el.firstChild.innerHTML; }
+
   function renderDrawings() {
-    var h = '<div class="viewer"><div class="bar"><button class="small" id="dPrev">◀</button><b id="dName"></b><button class="small" id="dNext">▶</button><span style="flex:1"></span>' +
+    var h = '<div class="viewer"><div class="bar"><button class="small" id="dPrev">◀</button><b id="dName"></b><button class="small" id="dNext">▶</button><span class="dimhint">✎ click an underlined dimension to change it</span><span style="flex:1"></span>' +
       '<button class="small primary" id="dPdf">⬇ PDF (all sheets)</button><button class="small" id="dSvg">⬇ SVG</button><button class="small" id="dDxf">⬇ DXF (this sheet)</button><button class="small" id="dDxfAll">⬇ DXF (all sheets)</button><button class="small" id="dIfc">⬇ IFC (BIM)</button><button class="small primary" id="dPrint">🖨 Print / PDF all (A3)</button></div><div id="dView"></div></div>';
     h += '<div class="sheetlist">' + SHEETS.map(function (s, i) { return '<div class="thumb" data-sh="' + i + '">' + s.svg() + '<div class="cap"><b>' + esc(s.no) + '</b><span class="muted">' + esc(s.title.replace('Fabrication drawing – ', 'Fab ')) + '</span></div></div>'; }).join('') + '</div>';
     $('#tab-drawings').innerHTML = h;
     function show() { $('#dView').innerHTML = SHEETS[curSheet].svg(); $('#dName').textContent = SHEETS[curSheet].no + ' – ' + SHEETS[curSheet].title + '  (' + (curSheet + 1) + '/' + SHEETS.length + ')'; }
     show();
+    if (Drawings.editable) Drawings.editable($('#dView'), dimChange);
     $('#dPrev').onclick = function () { curSheet = (curSheet + SHEETS.length - 1) % SHEETS.length; show(); };
     $('#dNext').onclick = function () { curSheet = (curSheet + 1) % SHEETS.length; show(); };
     $('#dSvg').onclick = function () { download(SHEETS[curSheet].no + '.svg', SHEETS[curSheet].svg({ width: '420mm', height: '297mm' }), 'image/svg+xml'); };

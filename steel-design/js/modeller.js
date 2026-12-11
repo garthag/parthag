@@ -566,6 +566,25 @@
 
   function addObj(model, o) { o.id = model.nextId++; if (!o.sec && TYPES[o.type]) o.sec = TYPES[o.type].sec; model.objects.push(o); return o; }
   function moveObj(o, d) { ['a', 'b'].forEach(function (k) { if (o[k]) o[k] = add3(o[k], d); }); }
+  /** apply fn(point) to every model point of an object (a, b, handrail points) */
+  function mapObjPts(o, fn) {
+    ['a', 'b'].forEach(function (k) { if (Array.isArray(o[k]) && o[k].length === 3) o[k] = fn(o[k].slice()); });
+    if (Array.isArray(o.pts)) o.pts = o.pts.map(function (p) { return Array.isArray(p) && p.length === 3 ? fn(p.slice()) : p; });
+  }
+  /** change the spacing between grid lines i-1 and i (axis 'x' | 'y') or levels i-1 and i (axis 'z') to sp.
+   *  Like moving a grid line in Tekla: everything beyond line i shifts by the change, points between the two
+   *  lines stretch in proportion, points before line i-1 stay. Returns the shift (mm). */
+  function setSpacing(model, axis, i, sp) {
+    var k = axis === 'x' ? 0 : axis === 'y' ? 1 : 2, arr = axis === 'z' ? model.levels.map(function (l) { return l.z; }) : model.grids[axis];
+    if (!(i > 0 && i < arr.length) || !(sp > 0)) throw new Error('bad spacing');
+    var c0 = arr[i - 1], c1 = arr[i], old = c1 - c0, d = sp - old, tol = 1;
+    if (Math.abs(d) < 0.5) return 0;
+    var f = function (c) { return c <= c0 + tol ? c : c >= c1 - tol ? c + d : c0 + (c - c0) * sp / old; };
+    if (axis === 'z') model.levels.forEach(function (l) { l.z = Math.round(f(l.z)); });
+    else model.grids[axis] = arr.map(function (c) { return Math.round(f(c)); });
+    model.objects.forEach(function (o) { mapObjPts(o, function (p) { p[k] = Math.round(f(p[k]) * 10) / 10; return p; }); });
+    return d;
+  }
   function copyObjs(model, ids, d, count) {
     var out = [];
     for (var c = 1; c <= (count || 1); c++) ids.forEach(function (id) { var src = model.objects.filter(function (o) { return o.id === id; })[0]; if (!src) return; var n = clone(src); moveObj(n, [d[0] * c, d[1] * c, d[2] * c]); out.push(addObj(model, n)); });
@@ -764,6 +783,6 @@
     return made;
   }
   var api = { autoSize: autoSize, sampleBridge: sampleBridge, BRIDGE_USES: BRIDGE_USES, BRIDGE_FORMS: BRIDGE_FORMS, BRIDGE_GROUPS: BRIDGE_GROUPS, oriOptions: oriOptions, memberFrame: memberFrame, memberPhys: memberPhys, centroidShift: centroidShift, bridgeGeom: bridgeGeom, bridgeSec: bridgeSec, secKind: secKind, sampleIndustrial: sampleIndustrial, craneData: craneData, craneRails: craneRails, equipLegs: equipLegs, beamUnder: beamUnder, runwayDefl: runwayDefl, HR_STYLES: HR_STYLES, handrailOnBeams: handrailOnBeams, TYPES: TYPES, ROLES: ROLES, PLATES: PLATES, newModel: newModel, sample: sample, expand: expand, build: build, analyse: analyse, bom: bom, History: History,
-    addObj: addObj, moveObj: moveObj, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
+    addObj: addObj, moveObj: moveObj, setSpacing: setSpacing, mapObjPts: mapObjPts, copyObjs: copyObjs, offsetObj: offsetObj, mirrorObjs: mirrorObjs, command: command, parsePoint: parsePoint, clone: clone };
   if (node) module.exports = api; else root.Modeller = api;
 })(this);
