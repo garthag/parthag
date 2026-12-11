@@ -8,6 +8,8 @@ It works fully **offline** on site. You can optionally turn on **Google sign-in 
 |---|---|---|---|---|---|
 | ![](docs/screenshots/home.png) | ![](docs/screenshots/dashboard.png) | ![](docs/screenshots/dpr_general.png) | ![](docs/screenshots/dpr_manpower.png) | ![](docs/screenshots/dpr_work.png) | ![](docs/screenshots/pdf_report.png) |
 
+> **Also in this repo:** [`steel-design/`](steel-design/) – *Design of Steel Structure*, an offline browser app for portal-frame steel buildings to IS 800 / IS 875 / IS 1893, with analysis, design from your steel stock, connection detailing, BOM and fabrication drawings (SVG / DXF / PDF).
+
 ## Features
 
 **Projects**
